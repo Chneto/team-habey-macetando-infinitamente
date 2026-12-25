@@ -105,7 +105,240 @@ const withBoss = (page, templateId, scenario) =>
     [templateId, scenario.toString()]
   );
 
+// Cena congelada, só com a suprema testada; cada alvo é { d: distância, a: ângulo }
+const withSupreme = (page, id, targets, scenario) =>
+  page.evaluate(
+    async ([id, targets, source]) => {
+      const { getSkillById } = await import('/src/config/skillsData.js');
+      const s = window.__HABEY_SCENE__;
+      s.isPausedByDebug = true;
+      s.syncPause();
+      const { player: p, combatSystem: c, spawnSystem: sp } = s;
+      for (const e of [...sp.enemies]) e.destroy();
+      sp.enemies.length = 0;
+      p.critChance = 0;
+      p.maxHp = 1000;
+      p.hp = 500;
+      p.activeSkills.clear();
+      const slot = { id, level: 5, data: getSkillById(id), isEvolution: true, cooldownTimer: 1e9, totalDamage: 0 };
+      p.activeSkills.set(id, slot);
+      const foes = targets.map(({ d, a = 0 }) => {
+        sp.spawnEnemyAt(p.sprite.x + Math.cos(a) * d, p.sprite.y + Math.sin(a) * d);
+        const e = sp.enemies.at(-1);
+        e.maxHp = e.hp = 1e7;
+        e.typeData = { ...e.typeData, resistances: {}, vulnerabilities: {} };
+        return e;
+      });
+      const tick = (ms) => {
+        for (let t = 0; t < ms; t += 33) c.update((s.gameTimeMs += 33), 33, p);
+      };
+      const hit = (e, damage = 100) => c.dealDamageToEnemy(e, damage, { element: slot.data.element, slotRef: slot });
+      const lost = () => foes.map((e) => Math.round(1e7 - e.hp));
+      return new Function('ctx', `return (${source})(ctx)`)({ s, p, c, sp, slot, foes, tick, hit, lost });
+    },
+    [id, targets, scenario.toString()]
+  );
+
 const tests = {
+  async 'Quatro Punhos: atordoa comuns, poupa chefes e racha o solo'(page) {
+    const out = await withSupreme(page, 'evo_four_fists_cataclysm', [{ d: 100 }, { d: 300 }], ({ s, c, foes, hit }) => {
+      foes[1].isBoss = true;
+      hit(foes[0]);
+      hit(foes[1]);
+      return [foes[0].stunnedUntil > s.gameTimeMs, foes[1].stunnedUntil > s.gameTimeMs, c.groundZones.length];
+    });
+    assert.deepEqual(out, [true, false, 1]);
+  },
+
+  async 'Sol Interior: a explosão salta para outros grupos'(page) {
+    const lost = await withSupreme(page, 'evo_inner_blazing_sun', [{ d: 50 }, { d: 300 }, { d: 300, a: 2 }], ({ foes, hit, tick, lost }) => {
+      hit(foes[0]);
+      tick(500);
+      return lost();
+    });
+    assert(lost[1] > 0 && lost[2] > 0, `dano ${lost}`);
+  },
+
+  async 'Zero Absoluto: crítico garantido e rosa de cristal'(page) {
+    const out = await withSupreme(page, 'evo_absolute_zero_icicle', [{ d: 100 }, { d: 160 }], ({ p, foes, hit, lost }) => {
+      const dealt = hit(foes[0]);
+      return { crit: dealt === Math.round(100 * p.critDamageMult), rose: lost()[1] > 0 };
+    });
+    assert.deepEqual(out, { crit: true, rose: true });
+  },
+
+  async 'Tempestade de Thor: trovões caem em alvos longe do raio'(page) {
+    const lost = await withSupreme(page, 'evo_infinite_thor_storm', [{ d: 450 }], ({ p, c, slot, tick, lost }) => {
+      c.supremes.onCast(slot, { x: p.sprite.x, y: p.sprite.y, damage: 100 });
+      tick(500);
+      return lost();
+    });
+    assert(lost[0] > 0);
+  },
+
+  async 'Floresta Carnívora: enraíza e cura, com limite por segundo'(page) {
+    const out = await withSupreme(page, 'evo_carnivorous_forest', [{ d: 100 }], ({ s, p, foes, hit }) => {
+      for (let i = 0; i < 50; i++) hit(foes[0]);
+      return { hp: p.hp, held: foes[0].stunnedUntil > s.gameTimeMs };
+    });
+    assert.deepEqual(out, { hp: 515, held: true });
+  },
+
+  async 'Ciclone de Lâminas: as lâminas giram em volta do mago'(page) {
+    const out = await withSupreme(page, 'evo_blade_cyclone', [], ({ s, p, c, slot, tick }) => {
+      c.castSkillFromOrigin(p.sprite.x, p.sprite.y, p, slot, s.gameTimeMs, true);
+      p.sprite.x += 400;
+      tick(600);
+      const d = c.playerProjectiles.map((b) => Math.hypot(b.x - p.sprite.x, b.y - p.sprite.y));
+      return { count: d.length, near: d.every((v) => v < 330) };
+    });
+    assert(out.count >= 5 && out.near, JSON.stringify(out));
+  },
+
+  async 'Horizonte de Eventos: suga gemas de XP'(page) {
+    const pulled = await withSupreme(page, 'evo_event_horizon', [], ({ s, p, c, slot, tick }) => {
+      p.lastMoveDir = { x: 1, y: 0 };
+      const gem = s.gemManager.spawnGem(p.sprite.x + 300, p.sprite.y, 5);
+      const far = s.gemManager.spawnGem(p.sprite.x - 900, p.sprite.y, 5);
+      c.castSkillFromOrigin(p.sprite.x, p.sprite.y, p, slot, s.gameTimeMs, true);
+      tick(700);
+      return [gem.magnetized, far.magnetized];
+    });
+    assert.deepEqual(pulled, [true, false]);
+  },
+
+  async 'Deus Sol: cura a cada 4 s e gira em dois anéis'(page) {
+    const out = await withSupreme(page, 'evo_sun_god_judgment', [], ({ p, c, slot, tick }) => {
+      tick(3900);
+      const hp = p.hp;
+      const radii = c.orbitalSprites.get(slot.id).map((h) => Math.round(Math.hypot(h.x - p.sprite.x, h.y - p.sprite.y)));
+      tick(300);
+      return { hp, later: p.hp, rings: new Set(radii).size };
+    });
+    assert.deepEqual(out, { hp: 550, later: 600, rings: 2 });
+  },
+
+  async 'Dilúvio Bioquímico: dissolve metade da armadura no primeiro toque'(page) {
+    const armor = await withSupreme(page, 'evo_biochemical_deluge', [{ d: 100 }], ({ foes, hit }) => {
+      hit(foes[0]);
+      return foes[0].armorReduction;
+    });
+    assert.equal(armor, 0.5);
+  },
+
+  async 'Espaço-Tempo: os ecos somam dano triplo'(page) {
+    const out = await withSupreme(page, 'evo_spacetime_collapse', [{ d: 100 }], ({ s, foes, hit, tick, lost }) => {
+      const dealt = hit(foes[0]);
+      const held = foes[0].stunnedUntil > s.gameTimeMs;
+      tick(700);
+      return { times: lost()[0] / dealt, held };
+    });
+    assert.deepEqual(out, { times: 3, held: true });
+  },
+
+  async 'Apocalipse Dourado: cada abate vale 1 de ouro, até 400'(page) {
+    const gold = await withSupreme(page, 'evo_golden_stellar_apocalypse', [], ({ p, c, slot }) => {
+      const before = p.goldEarned;
+      for (let i = 0; i < 450; i++) c.supremes.onKill(slot, 0, 0);
+      return p.goldEarned - before;
+    });
+    assert.equal(gold, 400);
+  },
+
+  async 'Avatar dos Ancestrais: o terremoto alcança a tela toda'(page) {
+    const lost = await withSupreme(page, 'evo_ancestors_avatar', [{ d: 600 }, { d: 600, a: 3 }], ({ tick, lost }) => {
+      tick(100);
+      return lost();
+    });
+    assert(lost.every((v) => v > 0), `dano ${lost}`);
+  },
+
+  async 'Titã Vulcânico: abre uma fenda com três erupções'(page) {
+    const xs = await withSupreme(page, 'fusion_volcanic_tectonic_titan', [{ d: 100 }], ({ p, c, foes, hit, tick }) => {
+      hit(foes[0]);
+      const own = () => c.groundZones.filter((z) => z.slotRef);
+      tick(400);
+      return own().map((z) => Math.round(z.x - p.sprite.x));
+    });
+    assert.deepEqual(xs, [100, 220, 340]);
+  },
+
+  async 'Nove Ventos: congela, e quem morre estilhaça nos vizinhos'(page) {
+    const out = await withSupreme(page, 'fusion_nine_winds_blizzard', [{ d: 200 }, { d: 290 }], ({ s, foes, c, slot }) => {
+      const strike = (damage) => c.dealDamageToEnemy(foes[0], damage, { slotRef: slot });
+      strike(10);
+      const held = foes[0].stunnedUntil > s.gameTimeMs;
+      const before = foes[1].hp;
+      strike(1e8);
+      return { held, dead: foes[0].isDead, shattered: foes[1].hp < before };
+    });
+    assert.deepEqual(out, { held: true, dead: true, shattered: true });
+  },
+
+  async 'Plasma Corrosivo: a nuvem eletrocuta quem está fora dela'(page) {
+    const out = await withSupreme(page, 'fusion_corrosive_plasma_cloud', [{ d: 100 }, { d: 300 }], ({ foes, hit, tick, lost }) => {
+      hit(foes[0]);
+      const armor = foes[0].armorReduction;
+      const before = lost()[1];
+      tick(600);
+      return { armor, shocked: lost()[1] > before };
+    });
+    assert.deepEqual(out, { armor: 0.4, shocked: true });
+  },
+
+  async 'Singularidade Paradoxal: congela e abre raios em cruz'(page) {
+    const out = await withSupreme(page, 'fusion_paradox_singularity', [{ d: 0 }, { d: 290, a: 0.5 }, { d: 290, a: 1.28 }], ({ s, c, foes, slot, lost }) => {
+      c.dealDamageToEnemy(foes[0], 100, { slotRef: slot });
+      const [, onRay, between] = lost();
+      return { held: foes[0].stunnedUntil > s.gameTimeMs, onRay: onRay > 0, between: between > 0 };
+    });
+    assert.deepEqual(out, { held: true, onRay: true, between: false });
+  },
+
+  async 'Fúria de Gaia: o totem vivo dispara raízes em volta'(page) {
+    const out = await withSupreme(page, 'fusion_primordial_gaia_wrath', [], ({ s, p, c, slot, tick }) => {
+      c.castSkillFromOrigin(p.sprite.x, p.sprite.y, p, slot, s.gameTimeMs, true);
+      const totem = c.groundZones.find((z) => z.slotRef === slot);
+      const before = c.playerProjectiles.length;
+      tick(totem.tickInterval * 0.3);
+      return c.playerProjectiles.length - before;
+    });
+    assert.equal(out, 6);
+  },
+
+  async 'Firmamento Solar: os martelos chamam meteoros'(page) {
+    const meteors = await withSupreme(page, 'fusion_solar_firmament_wrath', [], ({ s, p, c, slot }) => {
+      let n = 0;
+      c.castMeteorStrike = () => n++;
+      c.castSkillFromOrigin(p.sprite.x, p.sprite.y, p, slot, s.gameTimeMs, true);
+      delete c.castMeteorStrike;
+      return n;
+    });
+    assert.equal(meteors, 3);
+  },
+
+  async 'Relatório: arma mais reações é igual ao dano sofrido'(page) {
+    const wrong = await withSupreme(page, 'rock_barrage', [{ d: 100 }, { d: 140 }], ({ c, slot, foes, lost }) => {
+      const elements = ['fire', 'ice', 'lightning', 'poison', 'earth', 'wind', 'arcane'];
+      const bad = [];
+      let reacted = 0;
+      for (const a of elements) {
+        for (const b of elements) {
+          for (const e of foes) Object.assign(e, { hp: 1e7, activeElement: null, armorReduction: 0, vulnerabilityBonus: 0 });
+          foes[0].activeElement = a;
+          slot.totalDamage = 0;
+          c.reactionDamageTotal = 0;
+          c.dealDamageToEnemy(foes[0], 200, { element: b, slotRef: slot });
+          const suffered = lost()[0] + lost()[1];
+          if (c.reactionDamageTotal > 0) reacted++;
+          if (suffered !== slot.totalDamage + c.reactionDamageTotal) bad.push(`${a}+${b}: ${suffered} x ${slot.totalDamage + c.reactionDamageTotal}`);
+        }
+      }
+      return { bad, reacted: reacted > 5 };
+    });
+    assert.deepEqual(wrong, { bad: [], reacted: true });
+  },
+
   async 'Cada chefe tem golpes próprios e um terceiro na fase 2'(page) {
     const kits = {};
     for (const id of ['boss_malakor_ash_titan', 'boss_vorath_void_sovereign', 'boss_kryos_eternal_winter']) {

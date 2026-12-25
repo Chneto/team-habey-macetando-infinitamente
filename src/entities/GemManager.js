@@ -106,6 +106,12 @@ export class GemManager {
     }
   }
 
+  attractGemsNear(x, y, radius) {
+    for (const g of this.gems) {
+      if (g.active && !g.magnetized && Math.hypot(g.x - x, g.y - y) <= radius) g.magnetized = true;
+    }
+  }
+
   findNearestGem(x, y, maxRadius = 260) {
     let best = null;
     let bestDistSq = maxRadius * maxRadius;
