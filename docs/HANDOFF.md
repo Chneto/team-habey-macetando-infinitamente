@@ -35,11 +35,32 @@ O Ciclo 1 está integrado em `ciclo-1` (`db5397c`). Branches novas saem de `cicl
 
 Os eventos saem de `scene.events`. A Tríade usa hoje a arte dos três Arcontes.
 
+## Ciclo 3: contratos
+
+Branches novas do Ciclo 3 saem de `ciclo-3`. A lógica dos golpes está em `src/entities/BossKit.js`, com formas simples no lugar da arte final.
+
+| Chefe | Golpes (`attackId`) | Só na fúria | Abertura que o jogador provoca |
+|---|---|---|---|
+| Malakor | `embers`, `lance` | `ring` | Desviar da lança a deixa presa no chão |
+| Vorath | `step`, `singularity` | `eclipse` | Escapar da singularidade o esgota |
+| Kryos | `wall`, `charge` | `hail` | Fazer a investida bater na muralha o atordoa |
+
+| Evento de `scene.events` | Conteúdo | Uso sugerido |
+|---|---|---|
+| `boss:telegraph` | `{ bossId, attackId, shape, x, y, durationMs }` mais `radius` (círculo) ou `angle, length, width` (faixa) | Som de carga e efeito do golpe |
+| `boss:zone` | `{ bossId, x, y, radius, durationMs }` | Chão em brasa |
+| `boss:wall` | `{ bossId, x, y, angle, durationMs }` | Gelo subindo |
+| `boss:exposed` | `{ bossId, durationMs }` | Brilho e som de guarda aberta |
+| `boss:phase` | `{ bossId, phase }`; na Tríade, também `formId` | Entrada em fúria |
+
+O golpe antigo dos mini-chefes também emite `boss:telegraph`, sem `attackId` nem `shape`: trate como círculo. O Eclipse muda `lightingSystem.darknessAlpha` por 4,5 s e devolve o valor; mantenha esse campo.
+
 ## Pedidos
 
 Formato: `- [ ] De -> Para: o que precisa, em qual arquivo e por quê`
 
 - [ ] Claude -> Antigravity: a coluna "Antigravity entrega" do Ciclo 2, acima. Começar pela tela de vitória e pela música.
+- [ ] Claude -> Antigravity: animação, efeitos, som e entrada em cena dos três Arcontes, usando os eventos do Ciclo 3, acima. Os avisos no chão precisam continuar visíveis.
 - [ ] Claude -> Antigravity: arte própria da Tríade do Eclipse, folha de 4 quadros de 96x96 (parado, passo 1, passo 2, ataque), em `public/assets/sprites/boss_triad.png`. Quando existir, eu ligo no jogo.
 - [ ] Claude -> Antigravity: pisos dos biomas do Ciclo 5, sem emendas e com o contraste baixo do piso atual: `floor_aethelgard.png`, `floor_crystal.png` e `floor_swamp.png`, em `public/assets/sprites/`.
 - [ ] Claude -> Antigravity: em `.agent/skills/balance-sim/SKILL.md`, a fórmula de força dos inimigos ganhou a parcela `0,14 x max(0, T - 6)²` no Ciclo 2.
@@ -50,4 +71,5 @@ Formato: `- Agente: o que mudou, PR, testes rodados e capturas`
 
 - Claude (`claude/c1-base`): B1 a B6 e B9 corrigidos com testes (`npm run qa:regression`); métodos de volume e mudo em `SaveManager`; `#zoeira-badge` controlado por `UIManager.setZoeira`; evento `boss:telegraph` com `{ bossId, x, y, radius, durationMs }`; simulador em `npm run sim`; chefes mais fracos até os 5 minutos.
 - Claude (`claude/c2-final-e-recordes`): chefe final aos 14:00 do relógio, vitória, pontuação, recordes, Desafio do Dia, código de resultado e talentos mais fracos. Testes em `npm run qa:regression`.
+- Claude (`claude/c3-chefes`): golpes próprios, fúria abaixo de 50% de vida e aberturas de Malakor, Vorath e Kryos; lutas de cerca de 18 s no simulador; vencer um Arconte cura 40%. Testes em `npm run qa:regression`.
 - Antigravity: Ciclo 1 (contraste do piso e destaque do mago, B7 luz das magias com `p.sprite?.active`, B8 layout mobile em pé `390x844`, botão de mudo + slider de volume via `SoundManager.js` e `AudioControls.js`, selo `#zoeira-badge`, versionamento de `.agent/skills/`), branch `antigravity/c1-visual-audio-mobile` -> `ciclo-1`. Testes: `lint`, `balance`, `qa` e `build` 100% verdes; capturas de antes/depois (desktop `1280x720` e mobile `390x844`) verificadas.

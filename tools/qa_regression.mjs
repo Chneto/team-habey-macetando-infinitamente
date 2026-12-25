@@ -77,7 +77,150 @@ const drawSequence = (page, noise) =>
     return out;
   }, noise);
 
+// Congela a cena e avança só o chefe, quadro a quadro, para o resultado não depender da máquina
+const withBoss = (page, templateId, scenario) =>
+  page.evaluate(
+    async ([templateId, source]) => {
+      const { default: Boss } = await import('/src/entities/Boss.js');
+      const { MAIN_BOSS_TEMPLATES } = await import('/src/config/enemiesData.js');
+      const s = window.__HABEY_SCENE__;
+      s.isPausedByDebug = true;
+      s.syncPause();
+      s.spawnSystem.killAllEnemiesOnScreen(false);
+      const p = s.player;
+      p.maxHp = p.hp = 1e6;
+      const template = MAIN_BOSS_TEMPLATES.find((b) => b.id === templateId);
+      const boss = new Boss(s, p.sprite.x + 300, p.sprite.y, { ...template, affixIds: [] }, 5, 0, true);
+      s.spawnSystem.enemies.push(boss);
+      const seen = [];
+      s.events.on('boss:telegraph', (e) => seen.push(e.attackId));
+      const tick = (ms) => {
+        for (let t = 0; t < ms; t += 33) {
+          s.gameTimeMs += 33;
+          boss.kit.update(s.gameTimeMs, 33);
+        }
+      };
+      return new Function('ctx', `return (${source})(ctx)`)({ s, p, boss, kit: boss.kit, seen, tick });
+    },
+    [templateId, scenario.toString()]
+  );
+
 const tests = {
+  async 'Cada chefe tem golpes próprios e um terceiro na fase 2'(page) {
+    const kits = {};
+    for (const id of ['boss_malakor_ash_titan', 'boss_vorath_void_sovereign', 'boss_kryos_eternal_winter']) {
+      kits[id] = await withBoss(page, id, ({ boss, kit, tick }) => {
+        const used = { base: new Set(), enraged: new Set() };
+        for (const name of kit.attacks.enraged) {
+          const run = kit[name];
+          kit[name] = function () {
+            used[this.enraged ? 'enraged' : 'base'].add(name);
+            return run.call(this);
+          };
+        }
+        tick(12000);
+        boss.hp = boss.maxHp * 0.4;
+        tick(16000);
+        boss.destroy();
+        return { base: [...used.base], enraged: [...used.enraged] };
+      });
+      assert.deepEqual([kits[id].base.length, kits[id].enraged.length], [2, 3], id);
+    }
+    const all = Object.values(kits).flatMap((k) => k.enraged);
+    assert.equal(new Set(all).size, 9, 'nenhum golpe pode se repetir entre chefes');
+  },
+
+  async 'Malakor: desviar da lança abre a guarda, ser atingido não'(page) {
+    const out = await withBoss(page, 'boss_malakor_ash_titan', ({ s, p, boss, kit, tick }) => {
+      const normal = boss.getElementMultiplier(null);
+      kit.timer = 1e9;
+      p.invincibleUntil = 0;
+      kit.lance();
+      tick(1100);
+      const afterHit = { hurt: p.hp < 1e6, open: s.gameTimeMs < boss.exposedUntil };
+      kit.lance();
+      p.sprite.y += 200;
+      tick(1100);
+      return { afterHit, open: s.gameTimeMs < boss.exposedUntil, bonus: boss.getElementMultiplier(null) / normal };
+    });
+    assert.deepEqual(out, { afterHit: { hurt: true, open: false }, open: true, bonus: 1.5 });
+  },
+
+  async 'Vorath: a singularidade puxa, solta, e a luz volta se ele cair no eclipse'(page) {
+    const out = await withBoss(page, 'boss_vorath_void_sovereign', ({ s, p, boss, kit, tick }) => {
+      kit.timer = 1e9;
+      const light = s.lightingSystem.darknessAlpha;
+      const x = p.sprite.x;
+      kit.singularity();
+      tick(700);
+      const pulled = Math.round(p.sprite.x - x);
+      p.sprite.x -= 400;
+      tick(1400);
+      const open = s.gameTimeMs < boss.exposedUntil;
+      kit.eclipse();
+      const dark = s.lightingSystem.darknessAlpha > light;
+      boss.destroy();
+      return { pulled, released: kit.pull === null, open, dark, restored: s.lightingSystem.darknessAlpha === light };
+    });
+    assert(out.pulled > 40, `puxou só ${out.pulled} px`);
+    assert.deepEqual({ ...out, pulled: 0 }, { pulled: 0, released: true, open: true, dark: true, restored: true });
+  },
+
+  async 'Kryos: a muralha segura projéteis e a investida contra ela o atordoa'(page) {
+    const out = await withBoss(page, 'boss_kryos_eternal_winter', ({ s, boss, kit, tick }) => {
+      kit.timer = 1e9;
+      kit.wall();
+      const w = kit.walls[2];
+      s.combatSystem.spawnEnemyProjectile(w.x, w.y, w.x + 10, w.y, 1, 5, 0xffffff);
+      const bolt = s.combatSystem.enemyProjectiles.at(-1);
+      tick(40);
+      const blocked = bolt.elapsed >= 4000;
+      kit.charge();
+      tick(900);
+      // A física está parada: move o chefe como ela faria
+      for (let i = 0; i < 40 && kit.charging; i++) {
+        boss.sprite.x += (kit.charging.vx * 33) / 1000;
+        boss.sprite.y += (kit.charging.vy * 33) / 1000;
+        tick(33);
+      }
+      return { blocked, walls: kit.walls.length, open: s.gameTimeMs < boss.exposedUntil };
+    });
+    assert.deepEqual(out, { blocked: true, walls: 0, open: true });
+  },
+
+  async 'Abertura encurta a luta e vencer um Arconte devolve 40% da vida'(page) {
+    const out = await withBoss(page, 'boss_malakor_ash_titan', ({ s, p, boss, kit }) => {
+      kit.timer = 1e9;
+      boss.affixTimer = 1e9;
+      const perSecond = () => {
+        boss.damageBudget = 0;
+        boss.update(s.gameTimeMs, 1000, p);
+        return boss.limitDamage(1e9);
+      };
+      const closed = perSecond();
+      boss.exposedUntil = s.gameTimeMs + 5000;
+      const open = perSecond();
+      p.hp = p.maxHp * 0.1;
+      s.spawnSystem.onEnemyKilled(boss);
+      return { ratio: +(open / closed).toFixed(2), hp: +(p.hp / p.maxHp).toFixed(2) };
+    });
+    assert.deepEqual(out, { ratio: 2.5, hp: 0.5 });
+  },
+
+  async 'Chefe derrotado leva seus golpes embora'(page) {
+    const left = await withBoss(page, 'boss_malakor_ash_titan', ({ s, p, boss, kit, tick }) => {
+      kit.timer = 1e9;
+      const before = s.children.length;
+      kit.embers();
+      tick(1100);
+      kit.lance();
+      const during = s.children.length;
+      kit.destroy();
+      return { grew: during > before, left: s.children.length - before, hp: p.hp > 0, alive: !boss.isDead };
+    });
+    assert.deepEqual(left, { grew: true, left: 0, hp: true, alive: true });
+  },
+
   async 'Mesma seed gera a mesma sequência em dois navegadores'(page) {
     await startDaily(page);
     const other = await page.context().browser().newContext({ viewport: { width: 900, height: 600 } });

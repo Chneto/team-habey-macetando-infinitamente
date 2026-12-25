@@ -50,12 +50,15 @@ function playMatch({ mage, matchSeed, capSec }) {
   s.lightingSystem = null;
 
   let titanAt = null;
+  const duels = new Map(); // chefe com golpes próprios -> { from, to }
   s.__finalAt = null;
   s.events.off('boss:final').on('boss:final', () => (s.__finalAt = Math.round(s.gameTimeMs / 1000)));
   let telegraphs = [];
   s.events.off('boss:telegraph').on('boss:telegraph', (t) => {
     telegraphs.push({ ...t, reactAt: s.gameTimeMs + 300, endsAt: s.gameTimeMs + t.durationMs });
   });
+  let zones = [];
+  s.events.off('boss:zone').on('boss:zone', (z) => zones.push({ ...z, endsAt: s.gameTimeMs + z.durationMs }));
   const hurt = {}; // dano recebido por origem
   const takeDamage = s.player.takeDamage;
   s.player.takeDamage = function (...a) {
@@ -65,6 +68,7 @@ function playMatch({ mage, matchSeed, capSec }) {
       const stack = new Error().stack;
       let source = 'golpe de área';
       if (stack.includes('detonateHazard')) source = 'cristal/gêiser';
+      else if (stack.includes('BossKit')) source = 'golpe próprio de chefe';
       else if (stack.includes('CombatSystem.update')) source = 'projétil';
       else if (stack.includes('SpawnSystem.update')) {
         const touching = s.spawnSystem.enemies.find((e) => e.sprite && e.damage === a[0] && Math.hypot(e.sprite.x - this.sprite.x, e.sprite.y - this.sprite.y) < 38);
@@ -81,6 +85,8 @@ function playMatch({ mage, matchSeed, capSec }) {
         const p = s.player;
         const enemies = s.spawnSystem.enemies;
         if (titanAt === null && enemies.some((e) => e.isMilestoneBoss)) titanAt = Math.round(s.gameTimeMs / 1000);
+        for (const e of enemies) if (e.kit && !duels.has(e)) duels.set(e, { from: s.gameTimeMs });
+        for (const [e, d] of duels) if (e.isDead) d.to ??= s.gameTimeMs;
         if (s.isGameOver || s.gameTimeMs >= capSec * 1000) {
           return done({
             mage,
@@ -92,6 +98,11 @@ function playMatch({ mage, matchSeed, capSec }) {
             kills: p.kills,
             titanAt,
             boss: enemies.find((e) => e.isFinalBoss) ? 'FINAL' : enemies.find((e) => e.isMilestoneBoss) ? 'Titã' : enemies.find((e) => e.isBoss) ? 'Chefe' : enemies.find((e) => e.isMiniBoss) ? 'Mini' : '-',
+            duels: [...duels].map(([e, d]) => ({
+              name: e.isMilestoneBoss ? 'Titãs' : e.template.name.split(',')[0],
+              beaten: Boolean(d.to),
+              sec: ((d.to ?? s.gameTimeMs) - d.from) / 1000
+            })),
             hurt
           });
         }
@@ -142,9 +153,28 @@ function playMatch({ mage, matchSeed, capSec }) {
           const dx = p.sprite.x - t.x;
           const dy = p.sprite.y - t.y;
           const d = Math.hypot(dx, dy) || 1;
+          if (t.shape === 'line') {
+            // Faixa no chão: sai de lado
+            const along = dx * Math.cos(t.angle) + dy * Math.sin(t.angle);
+            const side = dy * Math.cos(t.angle) - dx * Math.sin(t.angle);
+            if (s.gameTimeMs < t.reactAt || along < 0 || along > t.length || Math.abs(side) > t.width / 2 + 20) continue;
+            const dir = side >= 0 ? 0.08 : -0.08;
+            ax -= Math.sin(t.angle) * dir;
+            ay += Math.cos(t.angle) * dir;
+            continue;
+          }
           if (s.gameTimeMs < t.reactAt || d > t.radius + 10) continue;
           ax += (dx / d) * 0.08;
           ay += (dy / d) * 0.08;
+        }
+        zones = zones.filter((z) => z.endsAt > s.gameTimeMs && s.spawnSystem.getActiveBoss());
+        for (const z of zones) {
+          const dx = p.sprite.x - z.x;
+          const dy = p.sprite.y - z.y;
+          const d = Math.hypot(dx, dy) || 1;
+          if (d > z.radius + 15) continue;
+          ax += (dx / d) * 0.05;
+          ay += (dy / d) * 0.05;
         }
         const len = Math.hypot(ax, ay);
         s.joystickVec.x = len > 1e-4 ? ax / len : 0;
@@ -240,6 +270,14 @@ for (const mage of mages) {
     low ? '  ABAIXO DA META' : ''
   );
 }
+const duels = {};
+for (const d of results.flatMap((r) => r.duels)) {
+  duels[d.name] ??= { met: 0, beaten: 0, secs: [] };
+  duels[d.name].secs.push(d.sec);
+  duels[d.name].met += 1;
+  if (d.beaten) duels[d.name].beaten += 1;
+}
+console.log('chefes vencidos:', Object.entries(duels).map(([k, v]) => `${k} ${v.beaten}/${v.met} (${Math.round(median(v.secs))} s)`).join(', ') || 'nenhum apareceu');
 const sources = {};
 for (const r of results) for (const [k, v] of Object.entries(r.hurt)) sources[k] = (sources[k] || 0) + v;
 const totalHurt = Object.values(sources).reduce((a, b) => a + b, 0) || 1;

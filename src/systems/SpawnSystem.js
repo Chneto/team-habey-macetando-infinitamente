@@ -681,6 +681,10 @@ export class SpawnSystem {
       if (enemy.isMilestoneBoss) {
         saveManager.unlockAchievement('boss_slayer');
         this.scene.uiManager?.showBanner(`🏆 TITÃ DE ASCENSÃO DERROTADO! +${goldReward} OURO!`, '#fbbf24');
+      } else if (wasMainBoss && player) {
+        // A luta é dura; vencê-la devolve fôlego para a onda seguinte
+        player.heal(Math.round(player.maxHp * 0.4));
+        this.scene.uiManager?.showBanner(`🏆 ${enemy.template.name.split(',')[0].toUpperCase()} DERROTADO! +40% DE VIDA!`, '#4ade80');
       }
       // Check if any Boss/Mini-Boss remains alive
       const stillHasMainBoss = this.enemies.some((e) => !e.isDead && e.isBoss);

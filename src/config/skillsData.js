@@ -187,7 +187,7 @@ export const ACTIVE_SKILLS = [
     element: 'wind',
     targeting: 'boomerang',
     icon: '🌪️',
-    baseDamage: 24,
+    baseDamage: 30,
     cooldown: 1100,
     projectiles: 1,
     speed: 460,
