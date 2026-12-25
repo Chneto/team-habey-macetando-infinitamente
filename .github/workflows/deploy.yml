@@ -54,7 +54,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        suite: ['qa:e2e', 'qa:regression']
+        suite: ['qa:e2e -- menu', 'qa:e2e -- combat', 'qa:e2e -- saves', 'qa:regression']
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4

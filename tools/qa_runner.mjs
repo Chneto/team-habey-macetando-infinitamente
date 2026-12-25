@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import os from 'node:os';
 import { spawn } from 'node:child_process';
 import { chromium } from 'playwright';
 
@@ -56,10 +57,20 @@ async function runQaSuite() {
       launchOptions.executablePath = process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH;
     }
     browser = await chromium.launch(launchOptions);
-    // Cada parte usa um contexto isolado (save próprio) e todas rodam ao mesmo tempo.
-    const outcomes = await Promise.allSettled(
-      [checkMenuAndRun, checkCombatAndVisuals, checkSaves].map((part) => runPart(browser, part))
-    );
+    // Cada parte usa um contexto isolado (save próprio). Uma só: npm run qa:e2e -- combat
+    const parts = { menu: checkMenuAndRun, combat: checkCombatAndVisuals, saves: checkSaves };
+    const only = process.argv[2];
+    if (only && !parts[only]) throw new Error(`Parte desconhecida: ${only}. Use ${Object.keys(parts).join(', ')}`);
+    const queue = only ? [parts[only]] : Object.values(parts);
+
+    // Renderização por software é pesada: com poucos núcleos, uma parte por vez
+    const outcomes = [];
+    const worker = async () => {
+      for (let part = queue.shift(); part; part = queue.shift()) {
+        outcomes.push(...(await Promise.allSettled([runPart(browser, part)])));
+      }
+    };
+    await Promise.all(Array.from({ length: os.cpus().length >= 8 ? 3 : 1 }, worker));
     const failed = outcomes.filter((o) => o.status === 'rejected');
     for (const f of failed) console.error('❌ [auto-qa-runner]', f.reason);
     if (failed.length) throw new Error(`${failed.length} parte(s) do QA falharam`);
@@ -94,7 +105,7 @@ async function runPart(browser, part) {
 
     await page.goto(URL, { waitUntil: 'networkidle' });
     // Wait for Phaser BootScene -> MenuScene transition
-    await page.waitForSelector('#char-grid .char-card', { timeout: 10000 });
+    await page.waitForSelector('#char-grid .char-card', { timeout: 30000 });
 
     await part(page, browser);
 
@@ -151,7 +162,7 @@ async function checkMenuAndRun(page) {
     // Start the Game Run with Petrus
     await page.click('#btn-start-game');
     await page.waitForFunction(() => Boolean(window.__HABEY_SCENE__ && window.__HABEY_SCENE__.player), {
-      timeout: 10000
+      timeout: 30000
     });
 
     // XP natural e o Tomo do Despertar (baú) abririam outro level-up por cima dos botões testados
@@ -583,12 +594,12 @@ async function checkCombatAndVisuals(page) {
     });
     await page.reload({ waitUntil: 'networkidle' });
 
-    await page.waitForSelector('#char-grid .char-card[data-char-id="chronos"]', { state: 'visible', timeout: 10000 });
+    await page.waitForSelector('#char-grid .char-card[data-char-id="chronos"]', { state: 'visible', timeout: 30000 });
     await page.click('#char-grid .char-card[data-char-id="chronos"]');
     await page.click('#btn-start-game');
     await page.waitForFunction(
       () => Boolean(window.__HABEY_SCENE__ && window.__HABEY_SCENE__.player?.characterData?.id === 'chronos'),
-      { timeout: 10000 }
+      { timeout: 30000 }
     );
 
     const chronosState = await page.evaluate(() => {
@@ -959,7 +970,7 @@ async function checkSaves(page, browser) {
       return raw;
     });
     await page.reload({ waitUntil: 'networkidle' });
-    await page.waitForSelector('#char-grid .char-card', { timeout: 10000 });
+    await page.waitForSelector('#char-grid .char-card', { timeout: 30000 });
     const futureSaveCheck = await page.evaluate(async () => {
       const { saveManager } = await import('/src/systems/SaveManager.js');
       const beforeSave = localStorage.getItem('team_habey_save_v1');
@@ -986,7 +997,7 @@ async function checkSaves(page, browser) {
       localStorage.setItem('team_habey_save_v1', '{invalid-json');
     });
     await recoveryPage.goto(URL, { waitUntil: 'networkidle' });
-    await recoveryPage.waitForSelector('#char-grid .char-card', { timeout: 10000 });
+    await recoveryPage.waitForSelector('#char-grid .char-card', { timeout: 30000 });
     const recoveryCheck = await recoveryPage.evaluate(() => {
       const save = JSON.parse(localStorage.getItem('team_habey_save_v1'));
       const backupKeys = Object.keys(localStorage).filter((key) =>
