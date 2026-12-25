@@ -15,7 +15,8 @@
     "qa": "npm run qa:e2e && npm run qa:regression",
     "qa:e2e": "node tools/qa_runner.mjs",
     "qa:regression": "node tools/qa_regression.mjs",
-    "sim": "node tools/sim_bot.mjs"
+    "sim": "node tools/sim_bot.mjs",
+    "jogar": "node tools/build_standalone.mjs"
   },
   "dependencies": {
     "phaser": "^3.80.1"
