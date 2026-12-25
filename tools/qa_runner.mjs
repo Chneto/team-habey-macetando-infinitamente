@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import os from 'node:os';
 import { spawn } from 'node:child_process';
 import { chromium } from 'playwright';
+import { warmUpWebGL } from './warm_browser.mjs';
 
 const PORT = 5179;
 const URL = `http://127.0.0.1:${PORT}/`;
@@ -57,6 +58,7 @@ async function runQaSuite() {
       launchOptions.executablePath = process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH;
     }
     browser = await chromium.launch(launchOptions);
+    await warmUpWebGL(browser);
     // Cada parte usa um contexto isolado (save próprio). Uma só: npm run qa:e2e -- combat
     const parts = { menu: checkMenuAndRun, combat: checkCombatAndVisuals, saves: checkSaves };
     const only = process.argv[2];

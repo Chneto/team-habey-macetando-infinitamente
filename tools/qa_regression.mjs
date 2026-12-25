@@ -1,8 +1,10 @@
 // Regressões de controle, pausa, chefes, janela e modo zoeira.
 // Cada teste usa um navegador isolado e todos rodam ao mesmo tempo.
 import assert from 'node:assert/strict';
+import os from 'node:os';
 import { spawn } from 'node:child_process';
 import { chromium } from 'playwright';
+import { warmUpWebGL } from './warm_browser.mjs';
 
 const PORT = Number(process.env.QA_REGRESSION_PORT || 5181);
 const URL = `http://127.0.0.1:${PORT}/`;
@@ -12,11 +14,31 @@ const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const isHidden = (page, id) => page.evaluate((x) => document.getElementById(x).classList.contains('hidden'), id);
 const readSave = (page) => page.evaluate((key) => JSON.parse(localStorage.getItem(key)), SAVE_KEY);
 
-async function advancesBy(page, ms = 500) {
+async function advancesBy(page, ms) {
   const before = await page.evaluate(() => window.__HABEY_SCENE__.runSeconds);
   await sleep(ms);
   return (await page.evaluate(() => window.__HABEY_SCENE__.runSeconds)) - before;
 }
+
+// Espera o resultado, não um tempo fixo: em máquina lenta um quadro pode passar de 500 ms
+async function assertRuns(page, message) {
+  const start = await page.evaluate(() => window.__HABEY_SCENE__.runSeconds);
+  await page
+    .waitForFunction((t) => window.__HABEY_SCENE__.runSeconds > t, start, { timeout: 15000 })
+    .catch(() => assert.fail(message));
+}
+
+const waitForTitan = (page, level) =>
+  page
+    .waitForFunction(
+      (lv) => window.__HABEY_SCENE__.spawnSystem.enemies.some((e) => e.milestoneLevel === lv && e.isMilestoneBoss),
+      level,
+      { timeout: 15000 }
+    )
+    .catch(() => assert.fail(`o Titã do nível ${level} não apareceu`));
+
+const livingTitans = (page) =>
+  page.evaluate(() => window.__HABEY_SCENE__.spawnSystem.enemies.filter((e) => e.isMilestoneBoss).map((e) => e.milestoneLevel));
 
 const tests = {
   async 'ESC abre e fecha a pausa'(page) {
@@ -27,7 +49,7 @@ const tests = {
     await page.keyboard.press('Escape');
     await sleep(150);
     assert.equal(await isHidden(page, 'pause-modal'), true, 'o segundo ESC deve fechar a pausa');
-    assert((await advancesBy(page)) > 0, 'a partida deve continuar');
+    await assertRuns(page, 'a partida deve continuar');
   },
 
   async 'ESC na loja aberta pela pausa fecha só a loja'(page) {
@@ -45,7 +67,7 @@ const tests = {
     await sleep(150);
     assert.equal(await isHidden(page, 'pause-modal'), true, 'a pausa não deve abrir sobre o level-up');
     await page.locator('#levelup-cards-container .lvl-card').first().click();
-    assert((await advancesBy(page)) > 0, 'a partida deve continuar após a escolha');
+    await assertRuns(page, 'a partida deve continuar após a escolha');
   },
 
   async 'Painel DEV não religa a física de um jogo pausado'(page) {
@@ -59,7 +81,7 @@ const tests = {
     const paused = await page.evaluate(() => window.__HABEY_SCENE__.physics.world.isPaused);
     assert.equal(paused, true, 'a física deve continuar parada');
     await page.click('#btn-pause-resume');
-    assert((await advancesBy(page)) > 0, 'a partida deve continuar');
+    await assertRuns(page, 'a partida deve continuar');
   },
 
   async 'Buffs não expiram durante a pausa'(page) {
@@ -91,32 +113,31 @@ const tests = {
   },
 
   async 'Titã do nível 10 aparece mesmo pulando do 5 ao 15'(page) {
-    const levels = await page.evaluate(async () => {
+    await page.evaluate(() => {
       const s = window.__HABEY_SCENE__;
       s.player.isGodMode = true;
       s.player.level = 5;
       s.player.gainInstantLevels(10);
       while (s.pendingLevelUps > 0) s.uiManager.selectLevelUpCard(s.uiManager.currentChoices[0]);
-      await new Promise((r) => setTimeout(r, 400));
-      return s.spawnSystem.enemies.filter((e) => e.isMilestoneBoss).map((e) => e.milestoneLevel);
     });
-    assert.deepEqual(levels, [10]);
+    await waitForTitan(page, 10);
+    assert.deepEqual(await livingTitans(page), [10]);
   },
 
   async 'Dois marcos pulados geram um Titã por vez'(page) {
-    const seen = await page.evaluate(async () => {
+    await page.evaluate(() => {
       const s = window.__HABEY_SCENE__;
-      const wait = (ms) => new Promise((r) => setTimeout(r, ms));
       s.player.isGodMode = true;
       s.player.level = 25;
-      await wait(300);
-      const titans = () => s.spawnSystem.enemies.filter((e) => e.isMilestoneBoss);
-      const first = titans().map((e) => e.milestoneLevel);
-      titans().forEach((e) => s.spawnSystem.onEnemyKilled(e));
-      await wait(300);
-      return [first, titans().map((e) => e.milestoneLevel)];
     });
-    assert.deepEqual(seen, [[10], [20]]);
+    await waitForTitan(page, 10);
+    assert.deepEqual(await livingTitans(page), [10]);
+    await page.evaluate(() => {
+      const { spawnSystem } = window.__HABEY_SCENE__;
+      spawnSystem.enemies.filter((e) => e.isBoss || e.isMiniBoss).forEach((e) => spawnSystem.onEnemyKilled(e));
+    });
+    await waitForTitan(page, 20);
+    assert.deepEqual(await livingTitans(page), [20]);
   },
 
   async 'Lança de Gelo insiste no mesmo alvo em vez de espalhar dano'(page) {
@@ -136,7 +157,7 @@ const tests = {
 
   async 'Redimensionar a janela ajusta piso e iluminação'(page) {
     await page.setViewportSize({ width: 1800, height: 1000 });
-    await sleep(500);
+    await page.waitForFunction(() => window.__HABEY_SCENE__.lightingSystem.width === 1800, null, { timeout: 15000 }).catch(() => {});
     const size = await page.evaluate(() => {
       const s = window.__HABEY_SCENE__;
       return { floor: [s.floorTile.width, s.floorTile.height], light: [s.lightingSystem.width, s.lightingSystem.height] };
@@ -176,7 +197,7 @@ const tests = {
     });
     await page.click('#btn-pause-game');
     await page.click('#btn-pause-select-char');
-    await sleep(300);
+    await page.waitForFunction(() => window.__HABEY_GAME__.scene.isActive('MenuScene'), null, { timeout: 15000 });
     const menu = await page.evaluate(() => ({
       gold: Number(document.querySelector('.menu-gold-amount').textContent),
       unlocked: document.querySelectorAll('#char-grid .char-card.unlocked').length
@@ -196,7 +217,7 @@ const tests = {
     assert.equal(await page.evaluate(() => window.__HABEY_SCENE__.isZoeira), true);
     await page.click('#btn-pause-game');
     await page.click('#btn-pause-restart');
-    await sleep(400);
+    await page.waitForFunction(() => !window.__HABEY_SCENE__.isZoeira && window.__HABEY_SCENE__.runSeconds > 0, null, { timeout: 15000 });
     await page.evaluate(() => {
       const s = window.__HABEY_SCENE__;
       s.spawnSystem.breakTreasureChest(0);
@@ -228,6 +249,7 @@ try {
     executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH || undefined,
     args: ['--no-sandbox', '--disable-dev-shm-usage', '--use-gl=swiftshader']
   });
+  await warmUpWebGL(browser);
 
   const queue = Object.entries(tests);
   const worker = async () => {
@@ -253,7 +275,7 @@ try {
       }
     }
   };
-  await Promise.all(Array.from({ length: 4 }, worker));
+  await Promise.all(Array.from({ length: os.cpus().length >= 8 ? 4 : 2 }, worker));
 } finally {
   await browser?.close();
   server.kill();

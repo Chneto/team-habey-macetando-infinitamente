@@ -5,6 +5,7 @@
 import os from 'node:os';
 import { spawn } from 'node:child_process';
 import { chromium } from 'playwright';
+import { warmUpWebGL } from './warm_browser.mjs';
 
 const ALL = ['petrus', 'ignis', 'crya', 'volt', 'sylas', 'zephyr', 'nyx', 'solarius', 'alchemius', 'chronos'];
 const args = Object.fromEntries(process.argv.slice(2).map((a) => a.replace(/^--/, '').split('=')));
@@ -172,6 +173,7 @@ try {
     executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH || undefined,
     args: ['--no-sandbox', '--disable-dev-shm-usage', '--use-gl=swiftshader']
   });
+  await warmUpWebGL(browser);
   const queue = [];
   for (let i = 0; i < runs; i++) for (const mage of mages) queue.push({ mage, matchSeed: seed * 1000 + i, capSec });
 
