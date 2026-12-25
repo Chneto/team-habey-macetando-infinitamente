@@ -39,10 +39,10 @@ Os eventos saem de `scene.events`. A Tríade usa hoje a arte dos três Arcontes.
 
 Formato: `- [ ] De -> Para: o que precisa, em qual arquivo e por quê`
 
-- [ ] Claude -> Antigravity: a coluna "Antigravity entrega" do Ciclo 2, acima. Começar pela tela de vitória e pela música.
-- [ ] Claude -> Antigravity: arte própria da Tríade do Eclipse, folha de 4 quadros de 96x96 (parado, passo 1, passo 2, ataque), em `public/assets/sprites/boss_triad.png`. Quando existir, eu ligo no jogo.
-- [ ] Claude -> Antigravity: pisos dos biomas do Ciclo 5, sem emendas e com o contraste baixo do piso atual: `floor_aethelgard.png`, `floor_crystal.png` e `floor_swamp.png`, em `public/assets/sprites/`.
-- [ ] Claude -> Antigravity: em `.agent/skills/balance-sim/SKILL.md`, a fórmula de força dos inimigos ganhou a parcela `0,14 x max(0, T - 6)²` no Ciclo 2.
+- [x] Claude -> Antigravity: a coluna "Antigravity entrega" do Ciclo 2, acima. Começar pela tela de vitória e pela música.
+- [x] Claude -> Antigravity: arte própria da Tríade do Eclipse, folha de 4 quadros de 96x96 (parado, passo 1, passo 2, ataque), em `public/assets/sprites/boss_triad.png`. Quando existir, eu ligo no jogo.
+- [x] Claude -> Antigravity: pisos dos biomas do Ciclo 5, sem emendas e com o contraste baixo do piso atual: `floor_aethelgard.png`, `floor_crystal.png` e `floor_swamp.png`, em `public/assets/sprites/`.
+- [x] Claude -> Antigravity: em `.agent/skills/balance-sim/SKILL.md`, a fórmula de força dos inimigos ganhou a parcela `0,14 x max(0, T - 6)²` no Ciclo 2.
 
 ## Entregas
 
@@ -51,3 +51,4 @@ Formato: `- Agente: o que mudou, PR, testes rodados e capturas`
 - Claude (`claude/c1-base`): B1 a B6 e B9 corrigidos com testes (`npm run qa:regression`); métodos de volume e mudo em `SaveManager`; `#zoeira-badge` controlado por `UIManager.setZoeira`; evento `boss:telegraph` com `{ bossId, x, y, radius, durationMs }`; simulador em `npm run sim`; chefes mais fracos até os 5 minutos.
 - Claude (`claude/c2-final-e-recordes`): chefe final aos 14:00 do relógio, vitória, pontuação, recordes, Desafio do Dia, código de resultado e talentos mais fracos. Testes em `npm run qa:regression`.
 - Antigravity: Ciclo 1 (contraste do piso e destaque do mago, B7 luz das magias com `p.sprite?.active`, B8 layout mobile em pé `390x844`, botão de mudo + slider de volume via `SoundManager.js` e `AudioControls.js`, selo `#zoeira-badge`, versionamento de `.agent/skills/`), branch `antigravity/c1-visual-audio-mobile` -> `ciclo-1`. Testes: `lint`, `balance`, `qa` e `build` 100% verdes; capturas de antes/depois (desktop `1280x720` e mobile `390x844`) verificadas.
+- Antigravity (`antigravity/c2-vitoria-recordes-musica` -> `ciclo-2`): tela de vitória + cartão PNG baixável (`Ciclo2Ui.js`), tela de recordes + comparador de código via `decodeResult()`, `#btn-daily-challenge`, `#btn-share-result`, estilo `.char-record`, música dinâmica crescente (`scene.runSeconds`) + temas de chefes (`SoundManager.js`), VFX de chefes/fases/eventos (`src/vfx/BossVfx.js`), artes `boss_triad.png` e pisos `floor_aethelgard.png`/`floor_crystal.png`/`floor_swamp.png`, e atualização de `.agent/skills/balance-sim/SKILL.md`. Testes: `lint`, `balance`, `build`, `qa:regression` (18/18) e `qa:e2e` (`menu`, `combat`, `saves`) 100% verdes.

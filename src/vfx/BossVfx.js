@@ -1,0 +1,268 @@
+import soundManager from '../systems/SoundManager.js';
+import { FINAL_BOSS_SEC } from '../systems/RunResult.js';
+
+const BOSS_LABELS = {
+  boss_triad: { title: 'TRÍADE DO ECLIPSE', subtitle: 'CHEFE FINAL • 3 FORMAS', color: '#fde047', theme: 'final' },
+  boss_malakor: { title: 'MALAKOR, O TIRANO ÍGNEO', subtitle: 'ARCONTE DO FOGO', color: '#fb923c', theme: 'malakor' },
+  boss_vorath: { title: 'VORATH, TECELÃO DO ABISMO', subtitle: 'ARCONTE DO VAZIO', color: '#c084fc', theme: 'vorath' },
+  boss_kryos: { title: 'KRYOS, SOBERANO GLACIAL', subtitle: 'ARCONTE DO GELO', color: '#38bdf8', theme: 'kryos' }
+};
+
+const FORM_COLORS = {
+  boss_malakor: 0xf97316,
+  boss_vorath: 0xa855f7,
+  boss_kryos: 0x38bdf8,
+  malakor: 0xf97316,
+  vorath: 0xa855f7,
+  kryos: 0x38bdf8
+};
+
+export class BossVfx {
+  constructor(scene) {
+    this.scene = scene;
+    this.bannerTimer = null;
+    this.activeTheme = 'normal';
+
+    this.onBossFinal = (payload = {}) => this.handleBossFinal(payload);
+    this.onBossPhase = (payload = {}) => this.handleBossPhase(payload);
+    this.onBossTelegraph = (payload = {}) => this.handleBossTelegraph(payload);
+    this.onBossZone = (payload = {}) => this.handleBossZone(payload);
+    this.onBossWall = (payload = {}) => this.handleBossWall(payload);
+    this.onBossExposed = (payload = {}) => this.handleBossExposed(payload);
+    this.onRunEnded = (payload = {}) => this.handleRunEnded(payload);
+
+    scene.events.on('boss:final', this.onBossFinal);
+    scene.events.on('boss:phase', this.onBossPhase);
+    scene.events.on('boss:telegraph', this.onBossTelegraph);
+    scene.events.on('boss:zone', this.onBossZone);
+    scene.events.on('boss:wall', this.onBossWall);
+    scene.events.on('boss:exposed', this.onBossExposed);
+    scene.events.on('run:ended', this.onRunEnded);
+
+    soundManager.setBossTheme('normal');
+    soundManager.startMusic();
+  }
+
+  update() {
+    if (!this.scene) return;
+    const paused = Boolean(
+      this.scene.isPausedManually ||
+      this.scene.isPausedByLevelUp ||
+      this.scene.isPausedByDebug ||
+      this.scene.isGameOver
+    );
+    soundManager.setMusicPaused(paused);
+    if (paused) return;
+
+    const runSec = Number(this.scene.runSeconds) || 0;
+    const intensity = Math.min(1, Math.max(0, runSec / FINAL_BOSS_SEC));
+    soundManager.setMusicIntensity(intensity);
+
+    const boss = this.scene.spawnSystem?.activeMainBoss;
+    if (boss && !boss.isDead) {
+      const id = boss.typeData?.id || '';
+      const targetTheme = boss.isFinalBoss || id === 'boss_triad'
+        ? 'final'
+        : (BOSS_LABELS[id]?.theme || 'boss');
+      if (this.activeTheme !== targetTheme) {
+        this.activeTheme = targetTheme;
+        soundManager.setBossTheme(targetTheme);
+      }
+    } else if (this.activeTheme !== 'normal') {
+      this.activeTheme = 'normal';
+      soundManager.setBossTheme('normal');
+    }
+  }
+
+  showIntroBanner(title, subtitle, accentColor = '#fde047', durationMs = 2600) {
+    const el = document.getElementById('boss-intro-banner');
+    if (!el || !this.scene?.time) return;
+
+    const titleEl = el.querySelector('.boss-intro-title');
+    const subEl = el.querySelector('.boss-intro-sub');
+    if (titleEl) {
+      titleEl.textContent = title;
+      titleEl.style.color = accentColor;
+    }
+    if (subEl) subEl.textContent = subtitle;
+    el.style.borderColor = accentColor;
+    el.classList.remove('hidden');
+
+    if (this.bannerTimer) {
+      this.bannerTimer.remove(false);
+    }
+    this.bannerTimer = this.scene.time.delayedCall(durationMs, () => {
+      el.classList.add('hidden');
+      this.bannerTimer = null;
+    });
+  }
+
+  spawnShockwave(x, y, color = 0xfde047, maxRadius = 150, durationMs = 460) {
+    if (!this.scene?.add || !this.scene?.tweens) return;
+    const ring = this.scene.add.circle(x, y, 16, color, 0.14).setStrokeStyle(3, color, 0.9).setDepth(21);
+    this.scene.tweens.add({
+      targets: ring,
+      scale: maxRadius / 16,
+      alpha: 0,
+      duration: durationMs,
+      ease: 'Cubic.easeOut',
+      onComplete: () => ring.destroy()
+    });
+  }
+
+  handleBossFinal({ bossId = 'boss_triad' }) {
+    const meta = BOSS_LABELS[bossId] || BOSS_LABELS.boss_triad;
+    this.activeTheme = 'final';
+    soundManager.setBossTheme('final');
+    soundManager.playBossSpawn();
+    this.showIntroBanner(`👑 ${meta.title}`, meta.subtitle, meta.color, 3000);
+
+    const boss = this.scene.spawnSystem?.activeMainBoss;
+    const bx = boss?.sprite?.x ?? this.scene.player?.sprite?.x ?? 0;
+    const by = boss?.sprite?.y ?? this.scene.player?.sprite?.y ?? 0;
+    this.spawnShockwave(bx, by, 0xfde047, 220, 620);
+    this.scene.cameras?.main?.shake(280, 0.008);
+  }
+
+  handleBossPhase({ bossId, phase = 2, formId }) {
+    soundManager.playBossPhaseShift();
+    const boss = this.scene.spawnSystem?.activeMainBoss;
+    const bx = boss?.sprite?.x ?? this.scene.player?.sprite?.x ?? 0;
+    const by = boss?.sprite?.y ?? this.scene.player?.sprite?.y ?? 0;
+    const color = FORM_COLORS[formId] || FORM_COLORS[bossId] || 0xf43f5e;
+
+    this.spawnShockwave(bx, by, color, 185, 520);
+    this.scene.cameras?.main?.shake(220, 0.006);
+
+    if (formId) {
+      const formLabel = BOSS_LABELS[formId]?.title || String(formId).toUpperCase();
+      this.showIntroBanner(`⚡ FORMA ${phase}: ${formLabel}`, 'A TRÍADE DO ECLIPSE MUDA DE ASPECTO!', '#fde047', 2200);
+    } else {
+      const meta = BOSS_LABELS[bossId];
+      this.showIntroBanner(
+        `🔥 ${meta ? meta.title : 'ARCONTE'} — FÚRIA!`,
+        `FASE ${phase} ATIVADA`,
+        meta?.color || '#f43f5e',
+        2000
+      );
+    }
+  }
+
+  handleBossTelegraph({ attackId, shape = 'circle', x, y, radius = 70, angle = 0, length = 220, width = 36, durationMs = 700 }) {
+    soundManager.playBossTelegraph();
+    if (!this.scene?.add || !this.scene?.tweens || typeof x !== 'number' || typeof y !== 'number') return;
+
+    const color = attackId === 'hail' || attackId === 'charge' || attackId === 'wall'
+      ? 0x38bdf8
+      : (attackId === 'singularity' || attackId === 'eclipse' || attackId === 'step' ? 0xc084fc : 0xf97316);
+
+    if (shape === 'line' || shape === 'lane' || shape === 'rect') {
+      const rect = this.scene.add
+        .rectangle(x, y, length, width, color, 0.08)
+        .setStrokeStyle(1.8, color, 0.55)
+        .setRotation(angle)
+        .setDepth(6);
+      this.scene.tweens.add({
+        targets: rect,
+        alpha: 0,
+        duration: Math.max(180, durationMs),
+        onComplete: () => rect.destroy()
+      });
+    } else {
+      const ring = this.scene.add
+        .circle(x, y, Math.max(14, radius), color, 0.05)
+        .setStrokeStyle(2, color, 0.65)
+        .setDepth(6);
+      this.scene.tweens.add({
+        targets: ring,
+        scale: 1.08,
+        alpha: 0,
+        duration: Math.max(180, durationMs),
+        onComplete: () => ring.destroy()
+      });
+    }
+  }
+
+  handleBossZone({ x, y, radius = 80, durationMs = 3000 }) {
+    if (!this.scene?.add || !this.scene?.tweens || typeof x !== 'number' || typeof y !== 'number') return;
+    const ember = this.scene.add
+      .circle(x, y, Math.max(18, radius), 0xf97316, 0.12)
+      .setStrokeStyle(2, 0xfbbf24, 0.5)
+      .setDepth(5);
+    this.scene.tweens.add({
+      targets: ember,
+      alpha: 0.22,
+      yoyo: true,
+      repeat: Math.max(1, Math.floor(durationMs / 400)),
+      duration: 200
+    });
+    this.scene.time.delayedCall(Math.max(250, durationMs), () => {
+      if (ember.active) ember.destroy();
+    });
+  }
+
+  handleBossWall({ x, y, angle = 0, durationMs = 3500 }) {
+    if (!this.scene?.add || !this.scene?.tweens || typeof x !== 'number' || typeof y !== 'number') return;
+    const glow = this.scene.add
+      .rectangle(x, y, 120, 26, 0x38bdf8, 0.18)
+      .setStrokeStyle(2, 0xe0f2fe, 0.8)
+      .setRotation(angle)
+      .setDepth(13);
+    this.scene.tweens.add({
+      targets: glow,
+      scaleY: { from: 0.2, to: 1 },
+      duration: 180,
+      ease: 'Back.easeOut'
+    });
+    this.scene.time.delayedCall(Math.max(250, durationMs), () => {
+      if (glow.active) glow.destroy();
+    });
+  }
+
+  handleBossExposed({ durationMs = 2000 }) {
+    soundManager.playBossExposed();
+    const boss = this.scene.spawnSystem?.activeMainBoss;
+    if (!boss?.sprite?.active || !this.scene?.add || !this.scene?.tweens) return;
+    const halo = this.scene.add
+      .circle(boss.sprite.x, boss.sprite.y, 54, 0xfde047, 0.14)
+      .setStrokeStyle(2.5, 0xfde047, 0.9)
+      .setDepth(21);
+    this.scene.tweens.add({
+      targets: halo,
+      scale: 1.25,
+      alpha: 0,
+      duration: Math.min(800, Math.max(250, durationMs)),
+      onComplete: () => halo.destroy()
+    });
+  }
+
+  handleRunEnded(payload) {
+    soundManager.stopMusic();
+    if (payload?.result?.victory) {
+      soundManager.playVictoryFanfare();
+    }
+    window.dispatchEvent(new CustomEvent('habey:run-ended', { detail: payload }));
+  }
+
+  destroy() {
+    if (this.bannerTimer) {
+      this.bannerTimer.remove(false);
+      this.bannerTimer = null;
+    }
+    const el = document.getElementById('boss-intro-banner');
+    if (el) el.classList.add('hidden');
+
+    if (this.scene?.events) {
+      this.scene.events.off('boss:final', this.onBossFinal);
+      this.scene.events.off('boss:phase', this.onBossPhase);
+      this.scene.events.off('boss:telegraph', this.onBossTelegraph);
+      this.scene.events.off('boss:zone', this.onBossZone);
+      this.scene.events.off('boss:wall', this.onBossWall);
+      this.scene.events.off('boss:exposed', this.onBossExposed);
+      this.scene.events.off('run:ended', this.onRunEnded);
+    }
+    soundManager.stopMusic();
+  }
+}
+
+export default BossVfx;
