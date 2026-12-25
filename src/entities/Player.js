@@ -14,7 +14,8 @@ export class Player {
   constructor(scene, x, y, characterId = 'petrus') {
     this.scene = scene;
     this.characterData = getCharacterById(characterId);
-    this.talentBonuses = saveManager.getTalentBonuses();
+    // No Desafio do Dia ninguém usa talentos: quem jogou mais não começa na frente
+    this.talentBonuses = saveManager.getTalentBonuses(scene.daily ? {} : undefined);
 
     this.sprite = scene.physics.add.sprite(x, y, this.characterData.spriteKey, 0);
     this.sprite.setDepth(15);
@@ -26,6 +27,7 @@ export class Player {
     this.xp = 0;
     this.xpToNext = getXpRequiredForLevel(1);
     this.kills = 0;
+    this.bossesDefeated = 0;
     this.goldEarned = 0;
 
     // Derived Combat & Movement Modifiers

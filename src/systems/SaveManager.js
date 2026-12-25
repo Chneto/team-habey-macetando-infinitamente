@@ -6,6 +6,8 @@ import {
   DUAL_FUSIONS
 } from '../config/skillsData.js';
 
+import { computeScore } from './RunResult.js';
+
 const STORAGE_KEY = 'team_habey_save_v1';
 
 export const TALENT_SHOP_ITEMS = [
@@ -16,8 +18,8 @@ export const TALENT_SHOP_ITEMS = [
     maxLevel: 5,
     baseCost: 120,
     costScale: 1.5,
-    bonusPerLevel: 0.10,
-    description: '+10% de Dano Global por nível em todas as habilidades e reações.'
+    bonusPerLevel: 0.06,
+    description: '+6% de Dano Global por nível em todas as habilidades e reações.'
   },
   {
     id: 'arcane_luck',
@@ -46,8 +48,8 @@ export const TALENT_SHOP_ITEMS = [
     maxLevel: 5,
     baseCost: 140,
     costScale: 1.55,
-    bonusPerLevel: 0.06,
-    description: '-6% de Tempo de recarga de habilidades por nível.'
+    bonusPerLevel: 0.04,
+    description: '-4% de Tempo de recarga de habilidades por nível.'
   },
   {
     id: 'extra_shot',
@@ -88,7 +90,7 @@ export const TALENT_SHOP_ITEMS = [
     costScale: 2.2,
     bonusPerLevel: 1,
     isUltimate: true,
-    description: 'Invoca Clones Espectrais permanentes (1 a 3) que caminham em formação e disparam cópias exatas de todas as suas habilidades ativas!'
+    description: 'Invoca Clones Espectrais permanentes (1 a 3) que caminham em formação e copiam todas as suas habilidades ativas com 35% do dano!'
   }
 ];
 
@@ -132,6 +134,8 @@ export const ACHIEVEMENTS_DATA = [
 ];
 
 const CURRENT_SAVE_VERSION = 2;
+const RECORDS_PER_MAGE = 5;
+const DAILY_RECORDS_KEPT = 30;
 const CORRUPT_BACKUP_KEY = 'habey_elemental_save_corrupt_backup';
 
 function createDefaultSave() {
@@ -158,6 +162,7 @@ function createDefaultSave() {
       bestTimeSeconds: 0,
       highestLevel: 1
     },
+    records: { normal: {}, daily: {} },
     settings: {
       vfxOpacity: 1.0,
       muted: false,
@@ -165,6 +170,36 @@ function createDefaultSave() {
     },
     lastUpdated: Date.now()
   };
+}
+
+function sanitizeResult(r) {
+  if (!r || typeof r !== 'object' || !CHARACTERS_DATA.some((c) => c.id === r.characterId)) return null;
+  if (!/^\d{8}$/.test(r.dateKey)) return null;
+  const clean = {
+    mode: r.mode === 'daily' ? 'daily' : 'normal',
+    dateKey: r.dateKey,
+    characterId: r.characterId,
+    victory: Boolean(r.victory)
+  };
+  for (const k of ['clockSec', 'timeSec', 'level', 'kills', 'bosses']) {
+    if (!Number.isFinite(r[k]) || r[k] < 0) return null;
+    clean[k] = Math.floor(r[k]);
+  }
+  return { ...clean, score: computeScore(clean) };
+}
+
+function sanitizeRecords(raw) {
+  const normal = {};
+  for (const { id } of CHARACTERS_DATA) {
+    const list = Array.isArray(raw?.normal?.[id]) ? raw.normal[id].map(sanitizeResult).filter(Boolean) : [];
+    if (list.length) normal[id] = list.sort((a, b) => b.score - a.score).slice(0, RECORDS_PER_MAGE);
+  }
+  const daily = {};
+  for (const key of Object.keys(raw?.daily || {}).sort().slice(-DAILY_RECORDS_KEPT)) {
+    const best = sanitizeResult(raw.daily[key]);
+    if (best && best.dateKey === key) daily[key] = best;
+  }
+  return { normal, daily };
 }
 
 function migrateAndValidateSave(rawObj) {
@@ -233,6 +268,7 @@ function migrateAndValidateSave(rawObj) {
     grimoireDiscovered,
     achievements,
     stats,
+    records: sanitizeRecords(migrated.records),
     settings,
     lastUpdated: Date.now()
   };
@@ -471,13 +507,12 @@ class SaveManager {
     return true;
   }
 
-  getTalentBonuses() {
-    const t = this.data.talents;
+  getTalentBonuses(t = this.data.talents) {
     return {
-      damageMult: (t.elemental_power || 0) * 0.10,
+      damageMult: (t.elemental_power || 0) * 0.06,
       luckMult: (t.arcane_luck || 0) * 0.10,
       moveSpeedMult: (t.base_speed || 0) * 0.05,
-      cooldownReduction: (t.casting_speed || 0) * 0.06,
+      cooldownReduction: (t.casting_speed || 0) * 0.04,
       extraProjectiles: t.extra_shot || 0,
       petLimitBonus: t.supreme_tamer || 0,
       petPowerMult: (t.supreme_tamer || 0) * 0.20,
@@ -516,6 +551,26 @@ class SaveManager {
     }
     if (kills >= 100) this.unlockAchievement('first_blood');
     this.save();
+  }
+
+  /** Guarda o resultado e informa se é o melhor do mago (ou do dia, no Desafio). */
+  recordResult(result) {
+    if (this.sandboxBackup) return false;
+    const { records } = this.data;
+    const previous = this.getBestResult(result);
+    if (result.mode === 'daily') {
+      if (!previous || result.score > previous.score) records.daily[result.dateKey] = result;
+    } else {
+      records.normal[result.characterId] = [...(records.normal[result.characterId] || []), result];
+    }
+    this.data.records = sanitizeRecords(records);
+    this.save();
+    return !previous || result.score > previous.score;
+  }
+
+  getBestResult({ mode, characterId, dateKey }) {
+    const { normal, daily } = this.data.records;
+    return (mode === 'daily' ? daily[dateKey] : normal[characterId]?.[0]) || null;
   }
 
   setVfxOpacity(opacity) {

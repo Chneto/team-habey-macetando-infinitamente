@@ -1,5 +1,5 @@
 // Simulador: um bot joga partidas aceleradas, sem renderizar, para medir a dificuldade.
-// Uso: npm run sim -- --runs=4 --mages=petrus,ignis --minutes=6 --seed=1 --min-median=5
+// Uso: npm run sim -- --runs=4 --mages=petrus,ignis --minutes=6 --seed=1 --min-median=5 --talents=max
 // A mesma semente repete a mesma partida. O bot foge, coleta e desvia
 // de golpes anunciados com reflexo mediano (300 ms); não planeja rotas nem escolhe cartas.
 import os from 'node:os';
@@ -16,6 +16,9 @@ const seed = Number(args.seed || 1);
 const minMedian = Number(args['min-median'] || 0) * 60;
 // Deixa núcleos livres para o computador continuar utilizável
 const workers = Number(args.workers || Math.max(1, os.cpus().length - 4));
+const talents = args.talents === 'max'
+  ? { elemental_power: 5, arcane_luck: 5, base_speed: 5, casting_speed: 5, extra_shot: 3, supreme_tamer: 3, ethereal_breath: 3, elemental_cloning: 3 }
+  : {};
 const PORT = Number(args.port || 5183);
 const URL = `http://127.0.0.1:${PORT}/`;
 
@@ -47,6 +50,8 @@ function playMatch({ mage, matchSeed, capSec }) {
   s.lightingSystem = null;
 
   let titanAt = null;
+  s.__finalAt = null;
+  s.events.off('boss:final').on('boss:final', () => (s.__finalAt = Math.round(s.gameTimeMs / 1000)));
   let telegraphs = [];
   s.events.off('boss:telegraph').on('boss:telegraph', (t) => {
     telegraphs.push({ ...t, reactAt: s.gameTimeMs + 300, endsAt: s.gameTimeMs + t.durationMs });
@@ -79,12 +84,14 @@ function playMatch({ mage, matchSeed, capSec }) {
         if (s.isGameOver || s.gameTimeMs >= capSec * 1000) {
           return done({
             mage,
-            died: s.isGameOver,
+            died: s.isGameOver && !s.isVictory,
+            won: s.isVictory,
+            finalAt: s.__finalAt,
             sec: Math.round(s.gameTimeMs / 1000),
             level: p.level,
             kills: p.kills,
             titanAt,
-            boss: enemies.find((e) => e.isMilestoneBoss) ? 'Titã' : enemies.find((e) => e.isBoss) ? 'Chefe' : enemies.find((e) => e.isMiniBoss) ? 'Mini' : '-',
+            boss: enemies.find((e) => e.isFinalBoss) ? 'FINAL' : enemies.find((e) => e.isMilestoneBoss) ? 'Titã' : enemies.find((e) => e.isBoss) ? 'Chefe' : enemies.find((e) => e.isMiniBoss) ? 'Mini' : '-',
             hurt
           });
         }
@@ -184,9 +191,9 @@ try {
         console.error('ERRO NA PÁGINA:', e.message);
         process.exitCode = 1;
       });
-      await page.addInitScript(() => {
-        localStorage.setItem('team_habey_save_v1', JSON.stringify({ version: 2, settings: { muted: true } }));
-      });
+      await page.addInitScript((talents) => {
+        localStorage.setItem('team_habey_save_v1', JSON.stringify({ version: 2, talents, settings: { muted: true } }));
+      }, talents);
       await page.goto(URL);
       await page.waitForSelector('#char-grid .char-card');
       await page.click('#btn-start-game');
@@ -206,12 +213,13 @@ const median = (list) => {
 };
 const clock = (sec) => `${Math.floor(sec / 60)}:${String(Math.round(sec % 60)).padStart(2, '0')}`;
 
-console.log('mago        mediana  pior   melhor  vivos  nível  abates  1º Titã  chefe vivo na morte');
+console.log('mago        mediana  pior   melhor  vivos  vitórias  nível  abates  1º Titã  final  chefe vivo na morte');
 for (const mage of mages) {
   const r = results.filter((x) => x.mage === mage);
   const secs = r.map((x) => x.sec);
   const med = median(secs);
   const titans = r.map((x) => x.titanAt).filter((x) => x !== null);
+  const finals = r.map((x) => x.finalAt).filter((x) => x !== null);
   const bosses = {};
   for (const x of r.filter((y) => y.died)) bosses[x.boss] = (bosses[x.boss] || 0) + 1;
   const low = med < minMedian;
@@ -222,9 +230,11 @@ for (const mage of mages) {
     clock(Math.min(...secs)).padStart(6),
     clock(Math.max(...secs)).padStart(7),
     `${r.filter((x) => !x.died).length}/${r.length}`.padStart(6),
+    `${r.filter((x) => x.won).length}/${r.length}`.padStart(9),
     String(median(r.map((x) => x.level))).padStart(6),
     String(median(r.map((x) => x.kills))).padStart(7),
     (titans.length ? clock(median(titans)) : '-').padStart(8),
+    (finals.length ? clock(median(finals)) : '-').padStart(6),
     ' ',
     Object.entries(bosses).map(([k, v]) => `${k}:${v}`).join(' '),
     low ? '  ABAIXO DA META' : ''

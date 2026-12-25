@@ -212,7 +212,7 @@ export const CHARACTERS_DATA = [
     starterSkillId: 'gale_chakram',
     starterSkillName: 'Chakram de Vendaval (Vento)',
     stats: {
-      hp: 90,
+      hp: 105,
       speedMult: 1.25,
       damageMult: 1.00,
       armor: 0,
