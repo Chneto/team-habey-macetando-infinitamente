@@ -15,9 +15,9 @@ Verify the mathematical integrity and combinatorics of **Team Habey: Macetando I
    - **7 Elements** (`earth`, `fire`, `ice`, `lightning`, `wind`, `poison`, `arcane`) and **7 Elemental Reactions** in `src/config/elementsData.js`.
 2. **Formula Verification**:
    - XP Curve: $\text{XP}(L) = \lfloor 15 \times L^{1.28} + L \times 10 \rfloor$.
-   - Endless Enemy Scaling with Kill Cap:
+   - Endless Enemy Scaling with Kill Cap (Ciclo 2+):
      $$\text{BonusKills}(T, K) = \min(K \times 0.0015, T \times 0.25)$$
-     $$\text{ForceMultiplier}(T, K) = 1 + T \times 0.30 + \text{BonusKills}(T, K)$$
+     $$\text{ForceMultiplier}(T, K) = 1 + T \times 0.30 + \text{BonusKills}(T, K) + 0.14 \times \max(0, T - 6)^2$$
 3. **Level-Up Monte Carlo Simulation**:
    - Simulate 100 full runs from Level 1 to Level 60+ across all 10 characters, including Reroll, Banish, Skip, Synergistic Evolution slot liberation, Dual Fusion slot liberation, `consumedSkills` exclusion, and Limit Break fallback when all 5+5 slots are maxed.
 
