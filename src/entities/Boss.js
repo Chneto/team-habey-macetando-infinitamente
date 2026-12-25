@@ -103,7 +103,7 @@ export class Boss extends Enemy {
     super.destroy();
   }
 
-  /** Troca aparência, resistências e fraquezas pelas do Arconte da vez. */
+  /** Troca cor, golpes, resistências e fraquezas pelos do Arconte da vez. */
   assumeForm(index) {
     const form = this.template.forms[index];
     this.formIndex = index;
@@ -112,8 +112,6 @@ export class Boss extends Enemy {
     this.typeData.vulnerabilities = Object.fromEntries(form.vulnerableElements.map((el) => [el, 0.5]));
     this.typeData.color = form.tint;
     this.baseTint = form.tint;
-    this.sprite.anims.stop();
-    this.sprite.setTexture(form.spriteKey, 0);
     this.kit?.destroy();
     this.kit = new BossKit(this, form.id, true);
 

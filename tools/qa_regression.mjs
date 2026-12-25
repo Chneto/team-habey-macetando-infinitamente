@@ -140,6 +140,37 @@ const withSupreme = (page, id, targets, scenario) =>
   );
 
 const tests = {
+  async 'Efeitos de chefe: música, nome e avisos batem com o golpe real'(page) {
+    const out = await page.evaluate(async () => {
+      const { default: sound } = await import('/src/systems/SoundManager.js');
+      const s = window.__HABEY_SCENE__;
+      const seen = {};
+      for (const [i, id] of ['malakor', 'vorath', 'kryos'].entries()) {
+        s.spawnSystem.killAllEnemiesOnScreen(false);
+        s.spawnSystem.mainBossIndex = i;
+        const boss = s.spawnSystem.spawnMainBossNow();
+        s.lightingSystem.bossVfx.update();
+        s.events.emit('boss:phase', { bossId: boss.typeData.id, phase: 2 });
+        seen[id] = [sound.musicTheme, document.querySelector('.boss-intro-title').textContent.toLowerCase().includes(id)];
+      }
+      const added = (emit) => {
+        const before = new Set(s.children.list);
+        emit();
+        return s.children.list.find((c) => !before.has(c));
+      };
+      const line = added(() => s.events.emit('boss:telegraph', { shape: 'line', x: 50, y: 60, angle: 0, length: 600, width: 60, durationMs: 900 })).getBounds();
+      const wall = added(() => s.events.emit('boss:wall', { x: 0, y: 0, angle: 0, durationMs: 900 }));
+      s.spawnSystem.killAllEnemiesOnScreen(false);
+      const triad = s.spawnSystem.spawnFinalBossNow();
+      s.lightingSystem.bossVfx.update();
+      return { ...seen, lineFrom: Math.round(line.left), tallWall: wall.height > wall.width, final: [sound.musicTheme, triad.sprite.texture.key] };
+    });
+    assert.deepEqual(out, {
+      malakor: ['malakor', true], vorath: ['vorath', true], kryos: ['kryos', true],
+      lineFrom: 50, tallWall: true, final: ['final', 'boss_triad']
+    });
+  },
+
   async 'Quatro Punhos: atordoa comuns, poupa chefes e racha o solo'(page) {
     const out = await withSupreme(page, 'evo_four_fists_cataclysm', [{ d: 100 }, { d: 300 }], ({ s, c, foes, hit }) => {
       foes[1].isBoss = true;
@@ -449,6 +480,8 @@ const tests = {
       kit.lance();
       const during = s.children.length;
       kit.destroy();
+      s.spawnSystem.enemies.length = 0;
+      s.lightingSystem.bossVfx.update();
       return { grew: during > before, left: s.children.length - before, hp: p.hp > 0, alive: !boss.isDead };
     });
     assert.deepEqual(left, { grew: true, left: 0, hp: true, alive: true });

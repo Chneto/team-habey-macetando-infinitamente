@@ -1,5 +1,5 @@
 import { CHARACTERS_DATA } from '../config/charactersData.js';
-import { ENEMY_TYPES, MINI_BOSS_TEMPLATES, MAIN_BOSS_TEMPLATES, PETS_DATA } from '../config/enemiesData.js';
+import { ENEMY_TYPES, MINI_BOSS_TEMPLATES, MAIN_BOSS_TEMPLATES, FINAL_BOSS_TEMPLATE, PETS_DATA } from '../config/enemiesData.js';
 import { ELEMENTS } from '../config/elementsData.js';
 
 export class AnimationSystem {
@@ -9,6 +9,7 @@ export class AnimationSystem {
       ...PETS_DATA.map((p) => p.spriteKey),
       ...ENEMY_TYPES.map((e) => e.spriteKey),
       'boss_archon',
+      FINAL_BOSS_TEMPLATE.spriteKey,
       ...MINI_BOSS_TEMPLATES.map((b) => b.spriteKey).filter(Boolean),
       ...MAIN_BOSS_TEMPLATES.map((b) => b.spriteKey).filter(Boolean)
     ]);

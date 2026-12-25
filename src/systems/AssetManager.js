@@ -1,5 +1,5 @@
 import { CHARACTERS_DATA } from '../config/charactersData.js';
-import { ENEMY_TYPES, MINI_BOSS_TEMPLATES, MAIN_BOSS_TEMPLATES, PETS_DATA } from '../config/enemiesData.js';
+import { ENEMY_TYPES, MINI_BOSS_TEMPLATES, MAIN_BOSS_TEMPLATES, FINAL_BOSS_TEMPLATE, PETS_DATA } from '../config/enemiesData.js';
 
 export class AssetManager {
   static preload(scene) {
@@ -31,6 +31,7 @@ export class AssetManager {
 
     const bossKeys = new Set([
       'boss_archon',
+      FINAL_BOSS_TEMPLATE.spriteKey,
       ...MINI_BOSS_TEMPLATES.map((b) => b.spriteKey).filter(Boolean),
       ...MAIN_BOSS_TEMPLATES.map((b) => b.spriteKey).filter(Boolean)
     ]);
@@ -65,7 +66,7 @@ export class AssetManager {
         this.ensureFourFrameSheet(scene, mb.spriteKey, 96, 96, mb.tint || 0x4c1d95, 0xfbbf24);
       }
     }
-    for (const b of MAIN_BOSS_TEMPLATES) {
+    for (const b of [...MAIN_BOSS_TEMPLATES, FINAL_BOSS_TEMPLATE]) {
       if (b.spriteKey) {
         this.ensureFourFrameSheet(scene, b.spriteKey, 96, 96, b.tint || 0x991b1b, 0xfef08a);
       }
