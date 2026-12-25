@@ -116,15 +116,15 @@ export class AssetManager {
     });
 
     this.ensureSingleTexture(scene, 'arcane_floor', 128, 128, (ctx) => {
-      ctx.fillStyle = '#141622';
+      ctx.fillStyle = '#121521';
       ctx.fillRect(0, 0, 128, 128);
-      ctx.strokeStyle = '#23273a';
+      ctx.strokeStyle = '#1a1f30';
       ctx.lineWidth = 2;
       ctx.strokeRect(2, 2, 60, 60);
       ctx.strokeRect(66, 2, 60, 60);
       ctx.strokeRect(2, 66, 60, 60);
       ctx.strokeRect(66, 66, 60, 60);
-      ctx.strokeStyle = 'rgba(139, 92, 246, 0.45)';
+      ctx.strokeStyle = 'rgba(99, 102, 241, 0.14)';
       ctx.beginPath();
       ctx.arc(64, 64, 20, 0, Math.PI * 2);
       ctx.stroke();

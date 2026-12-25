@@ -7,6 +7,49 @@ class SoundManager {
     this.lastHitSoundTime = 0;
   }
 
+  getMuted() {
+    if (typeof saveManager.getMuted === 'function') {
+      return Boolean(saveManager.getMuted());
+    }
+    return Boolean(saveManager.data?.settings?.muted);
+  }
+
+  setMuted(muted) {
+    const next = Boolean(muted);
+    if (typeof saveManager.setMuted === 'function') {
+      saveManager.setMuted(next);
+    } else if (saveManager.data) {
+      saveManager.data.settings = saveManager.data.settings || {};
+      saveManager.data.settings.muted = next;
+      saveManager.save?.();
+    }
+    return next;
+  }
+
+  getVolume() {
+    let vol;
+    if (typeof saveManager.getVolume === 'function') {
+      vol = saveManager.getVolume();
+    } else {
+      vol = saveManager.data?.settings?.volume;
+    }
+    const num = Number(vol);
+    if (!Number.isFinite(num)) return 1;
+    return Math.min(1, Math.max(0, num));
+  }
+
+  setVolume(volume) {
+    const clamped = Math.min(1, Math.max(0, Number(volume) || 0));
+    if (typeof saveManager.setVolume === 'function') {
+      saveManager.setVolume(clamped);
+    } else if (saveManager.data) {
+      saveManager.data.settings = saveManager.data.settings || {};
+      saveManager.data.settings.volume = clamped;
+      saveManager.save?.();
+    }
+    return clamped;
+  }
+
   initContext() {
     if (this.ctx) {
       if (this.ctx.state === 'suspended') {
@@ -25,7 +68,10 @@ class SoundManager {
   }
 
   playTone({ freq = 440, endFreq = null, duration = 0.12, type = 'sine', volume = 0.12, delay = 0 }) {
-    if (saveManager.data?.settings?.muted) return;
+    if (this.getMuted()) return;
+    const masterVolume = this.getVolume();
+    if (masterVolume <= 0) return;
+
     const ctx = this.initContext();
     if (!ctx) return;
 
@@ -33,6 +79,7 @@ class SoundManager {
       const now = ctx.currentTime + delay;
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
+      const effectiveVolume = Math.max(0.001, volume * masterVolume);
 
       osc.type = type;
       osc.frequency.setValueAtTime(freq, now);
@@ -40,7 +87,7 @@ class SoundManager {
         osc.frequency.exponentialRampToValueAtTime(Math.max(20, endFreq), now + duration);
       }
 
-      gain.gain.setValueAtTime(Math.max(0.001, volume), now);
+      gain.gain.setValueAtTime(effectiveVolume, now);
       gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
 
       osc.connect(gain);

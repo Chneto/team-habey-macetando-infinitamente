@@ -31,6 +31,10 @@
         </div>
         <div class="menu-top-actions">
           <div class="gold-pill">💰 Ouro Elemental: <strong class="menu-gold-amount">250</strong></div>
+          <div class="audio-control-box" title="Volume e Mudo">
+            <button type="button" class="btn-audio-mute" aria-label="Silenciar som" aria-pressed="false">🔊</button>
+            <input type="range" class="audio-volume-slider" min="0" max="100" value="100" aria-label="Volume do jogo" />
+          </div>
           <button id="btn-open-shop" class="btn-arcane">🏛️ Loja de Talentos</button>
           <button id="btn-open-grimoire" class="btn-arcane">📖 Grimório & Sinergias</button>
           <button id="btn-start-game" class="btn-primary-glow">⚔️ INICIAR PARTIDA</button>
@@ -84,6 +88,9 @@
 
         <div class="hud-center-clock">
           <div id="hud-timer" class="hud-clock">00:00</div>
+          <div id="zoeira-badge" class="zoeira-badge hidden" role="status" aria-live="polite">
+            🤡 MODO ZOEIRA • SEM RECORDE / SEM OURO
+          </div>
           <div class="hud-counters">
             <span id="hud-kills">💀 0</span>
             <span id="hud-gold">💰 250</span>
@@ -92,6 +99,10 @@
         </div>
 
         <div class="hud-right-controls interactive">
+          <div class="audio-control-box hud-audio-box" title="Controle de Volume e Mudo">
+            <button id="btn-audio-mute" type="button" class="btn-audio-mute" aria-label="Silenciar som" aria-pressed="false">🔊</button>
+            <input id="audio-volume-slider" class="audio-volume-slider" type="range" min="0" max="100" value="100" aria-label="Volume do som" />
+          </div>
           <label class="vfx-slider-box" title="Controle de Poluição Visual (Opacidade de Magias 20% a 100%)">
             <span>✨ VFX: <strong id="vfx-opacity-value">100%</strong></span>
             <input id="vfx-opacity-slider" type="range" min="20" max="100" value="100" />
@@ -179,6 +190,14 @@
           <div class="pause-stat-card">
             <span class="pause-stat-label">💰 Ouro Salvo</span>
             <strong id="pause-run-gold">0</strong>
+          </div>
+        </div>
+
+        <div class="pause-audio-row">
+          <span class="pause-audio-label">🎵 Som: <strong class="audio-volume-value">100%</strong></span>
+          <div class="audio-control-box">
+            <button type="button" class="btn-audio-mute" aria-label="Silenciar som" aria-pressed="false">🔊</button>
+            <input type="range" class="audio-volume-slider" min="0" max="100" value="100" aria-label="Volume do jogo na pausa" />
           </div>
         </div>
 
