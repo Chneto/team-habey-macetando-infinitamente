@@ -16,7 +16,7 @@ export class LightingSystem {
     this.pulsePhase = 0;
     this.secondaryLights = [];
     this.enabled = true;
-    this.darknessAlpha = 0.72; // Intensidade da penumbra gótica
+    this.darknessAlpha = 0.56; // Penumbra gótica equilibrada para legibilidade de combate
 
     this.initLightingCanvas();
   }
@@ -113,24 +113,29 @@ export class LightingSystem {
       }
     }
 
-    // 4. Luzes de Projéteis Flamejantes e Arcanos (Fogo, Raio, Meteoro)
-    for (let i = 0; i < projectiles.length && i < 12; i++) {
+    // 4. Luzes de Projéteis Elementais (B7: usa p.sprite?.active)
+    let litProjectiles = 0;
+    for (let i = 0; i < projectiles.length && litProjectiles < 16; i++) {
       const p = projectiles[i];
-      if (!p || !p.active) continue;
+      if (!p || !p.sprite?.active) continue;
       const elem = p.element || p.weaponData?.element;
-      if (elem === 'fire' || elem === 'lightning' || elem === 'arcane') {
-        const px = p.x - cam.scrollX;
-        const py = p.y - cam.scrollY;
-        if (px >= -50 && px <= w + 50 && py >= -50 && py <= h + 50) {
-          const pRad = elem === 'fire' ? 70 : 55;
-          const pGrad = ctx.createRadialGradient(px, py, 4, px, py, pRad);
-          pGrad.addColorStop(0, 'rgba(0, 0, 0, 0.7)');
+      if (elem === 'fire' || elem === 'lightning' || elem === 'arcane' || elem === 'ice' || elem === 'poison' || elem === 'wind' || elem === 'earth') {
+        const worldX = typeof p.x === 'number' ? p.x : p.sprite.x;
+        const worldY = typeof p.y === 'number' ? p.y : p.sprite.y;
+        const px = worldX - cam.scrollX;
+        const py = worldY - cam.scrollY;
+        if (px >= -70 && px <= w + 70 && py >= -70 && py <= h + 70) {
+          const pRad = elem === 'fire' ? 84 : (elem === 'lightning' || elem === 'arcane' ? 72 : 56);
+          const pGrad = ctx.createRadialGradient(px, py, 6, px, py, pRad);
+          pGrad.addColorStop(0, 'rgba(0, 0, 0, 0.85)');
+          pGrad.addColorStop(0.55, 'rgba(0, 0, 0, 0.45)');
           pGrad.addColorStop(1, 'rgba(0, 0, 0, 0.0)');
 
           ctx.fillStyle = pGrad;
           ctx.beginPath();
           ctx.arc(px, py, pRad, 0, Math.PI * 2);
           ctx.fill();
+          litProjectiles++;
         }
       }
     }
