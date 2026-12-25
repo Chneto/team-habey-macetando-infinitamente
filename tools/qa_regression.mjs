@@ -141,6 +141,43 @@ const withSupreme = (page, id, targets, scenario) =>
   );
 
 const tests = {
+  async 'Orbe Abissal não detona uma explosão por inimigo tocado'(page) {
+    const blasts = await withSupreme(page, 'abyssal_orb', Array.from({ length: 20 }, (_, i) => ({ d: 60 + i })), ({ p, c, slot, s }) => {
+      let n = 0;
+      const blast = c.triggerAoEExplosion;
+      c.triggerAoEExplosion = function (...a) {
+        n += a[5]?.slotRef === slot && !a[5].asReaction ? 1 : 0;
+        return blast.apply(this, a);
+      };
+      slot.level = 1;
+      c.castSkillFromOrigin(p.sprite.x, p.sprite.y, p, slot, s.gameTimeMs);
+      const orb = c.playerProjectiles.at(-1);
+      orb.x = p.sprite.x + 70;
+      orb.y = p.sprite.y;
+      c.checkProjectileHits(orb, s.gameTimeMs);
+      return n;
+    });
+    assert.equal(blasts, 1);
+  },
+
+  async 'Barreira da Nyx: 25 gemas, no máximo uma a cada 6 s'(page) {
+    const out = await page.evaluate(() => {
+      const s = window.__HABEY_SCENE__;
+      s.isPausedByDebug = true;
+      s.syncPause();
+      const p = s.player;
+      p.characterData = { ...p.characterData, id: 'nyx' };
+      const collect = (n) => {
+        for (let i = 0; i < n; i++) p.onGemCollected();
+        return p.barrierCharges;
+      };
+      const seen = [collect(24), collect(1), collect(200)];
+      s.gameTimeMs += 6000;
+      return [...seen, collect(1)];
+    });
+    assert.deepEqual(out, [0, 1, 1, 2]);
+  },
+
   async 'Iluminação cobre a tela com uma máscara pequena'(page) {
     const out = await page.evaluate(() => {
       const { lightSprite: l, canvasTex: c } = window.__HABEY_SCENE__.lightingSystem;

@@ -5,6 +5,9 @@ import soundManager from './SoundManager.js';
 import ElementalReactionMatrix from './combat/ElementalReactionMatrix.js';
 import SupremeEffects, { EFFECTS } from './combat/SupremeEffects.js';
 
+// Projéteis eram 71% de todo o dano recebido no simulador
+const ENEMY_BOLT_DAMAGE = 0.7;
+
 export class CombatSystem {
   constructor(scene) {
     this.scene = scene;
@@ -739,8 +742,8 @@ export class CombatSystem {
           e.slowUntil = Math.max(e.slowUntil, timeMs + 2200);
         }
 
-        // Uma suprema atravessa dezenas de alvos: sem intervalo, cada um detonaria todos os outros
-        const blastReady = !SupremeEffects.isSupreme(p.slotRef) || timeMs >= (p.nextBlastAt || 0);
+        // Supremas e vórtices atravessam dezenas de alvos: sem intervalo, cada um detonaria todos os outros
+        const blastReady = !(p.isVortex || SupremeEffects.isSupreme(p.slotRef)) || timeMs >= (p.nextBlastAt || 0);
         if (p.explodeOnHit && blastReady) {
           p.nextBlastAt = timeMs + 250;
           this.triggerAoEExplosion(p.x, p.y, p.aoeRadius, p.damage, p.element, {
@@ -1097,7 +1100,7 @@ export class CombatSystem {
       y: oy,
       vx: Math.cos(angle) * speed,
       vy: Math.sin(angle) * speed,
-      damage,
+      damage: Math.max(1, Math.round(damage * ENEMY_BOLT_DAMAGE)),
       elapsed: 0
     });
   }
