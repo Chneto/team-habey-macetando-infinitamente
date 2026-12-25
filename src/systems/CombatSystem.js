@@ -96,13 +96,19 @@ export class CombatSystem {
     const enemies = this.scene.spawnSystem?.enemies || [];
     let best = null;
     let bestHp = -1;
+    let bestSq = Infinity;
     const maxSq = maxDist * maxDist;
     for (const e of enemies) {
       if (e.isDead || !e.sprite?.active) continue;
       const dx = e.sprite.x - x;
       const dy = e.sprite.y - y;
-      if (dx * dx + dy * dy <= maxSq && e.hp > bestHp) {
-        bestHp = e.hp;
+      const d2 = dx * dx + dy * dy;
+      if (d2 > maxSq) continue;
+      // Vida base do tipo, não a atual: senão todo alvo ferido é abandonado e ninguém morre
+      const toughness = e.typeData.hp;
+      if (toughness > bestHp || (toughness === bestHp && d2 < bestSq)) {
+        bestHp = toughness;
+        bestSq = d2;
         best = e;
       }
     }
@@ -299,7 +305,7 @@ export class CombatSystem {
 
     let target = null;
     if (skill.targeting === 'highest_hp') {
-      target = this.findHighestHpEnemy(ox, oy, 750);
+      target = this.findHighestHpEnemy(ox, oy, 450);
     } else if (skill.targeting === 'dense_cluster' || skill.targeting === 'lob_pool' || skill.targeting === 'sky_strike') {
       target = this.findDenseClusterEnemy(ox, oy, 680);
     } else {

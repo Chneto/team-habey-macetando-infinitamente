@@ -94,10 +94,10 @@ export const CHARACTERS_DATA = [
     starterSkillId: 'ice_lance',
     starterSkillName: 'Lança de Gelo (Gelo)',
     stats: {
-      hp: 100,
+      hp: 120,
       speedMult: 1.00,
       damageMult: 1.00,
-      armor: 0,
+      armor: 0.05,
       knockbackMult: 1.00,
       critChance: 0.20,
       attackSpeedMult: 1.00,

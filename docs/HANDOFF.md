@@ -28,4 +28,4 @@ _Nenhum pedido aberto._
 
 Formato: `- Agente: o que mudou, PR, testes rodados e capturas`
 
-_Nenhuma entrega ainda._
+- Claude (`claude/c1-base`): B1 a B6 e B9 corrigidos com testes (`npm run qa:regression`); métodos de volume e mudo em `SaveManager`; `#zoeira-badge` controlado por `UIManager.setZoeira`; evento `boss:telegraph` com `{ bossId, x, y, radius, durationMs }`; simulador em `npm run sim`; chefes mais fracos até os 5 minutos.

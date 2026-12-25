@@ -299,6 +299,9 @@ export class Enemy {
             ? [-0.22, 0, 0.22]
             : [0];
 
+        // Chefes disparam em leque: cada projétil vale metade do dano de contato
+        const boltDamage = spreads.length > 1 ? Math.max(1, Math.round(this.damage * 0.5)) : this.damage;
+
         for (const offset of spreads) {
           const ang = baseAng + offset;
           this.scene.combatSystem?.spawnEnemyProjectile(
@@ -307,7 +310,7 @@ export class Enemy {
             this.sprite.x + Math.cos(ang) * 240,
             this.sprite.y + Math.sin(ang) * 240,
             pSpeed,
-            this.damage,
+            boltDamage,
             pColor
           );
         }

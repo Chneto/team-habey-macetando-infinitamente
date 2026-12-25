@@ -154,6 +154,12 @@ async function checkMenuAndRun(page) {
       timeout: 10000
     });
 
+    // XP natural e o Tomo do Despertar (baú) abririam outro level-up por cima dos botões testados
+    await page.evaluate(() => { 
+      window.__HABEY_SCENE__.player.gainXp = () => {};
+      window.__HABEY_SCENE__.spawnSystem.applyChestDropItem = () => {};
+    });
+
     // CHECK 2: Verify Petrus 4 articulated arms, Barragem de Rocha starter weapon, and transparent alpha sprites
     const petrusState = await page.evaluate(() => {
       const scene = window.__HABEY_SCENE__;
@@ -416,9 +422,6 @@ async function checkMenuAndRun(page) {
     const lvlAfter10 = await page.evaluate(() => window.__HABEY_SCENE__.player.level);
     assert.equal(lvlAfter10, lvlBefore10 + 10, 'Button 3 must add +10 levels immediately');
 
-    // XP natural abriria outro level-up por cima dos botões testados a seguir
-    await page.evaluate(() => { window.__HABEY_SCENE__.player.gainXp = () => {}; });
-
     // Resolve queued level-ups by clicking skip until all are processed
     await page.waitForFunction(() => {
       const modal = document.getElementById('levelup-modal');
@@ -473,11 +476,12 @@ async function checkMenuAndRun(page) {
       const s = window.__HABEY_SCENE__;
       return {
         isPausedManually: s.isPausedManually,
-        physicsPaused: s.physics.world.isPaused
+        physicsPaused: s.physics.world.isPaused,
+        why: { levelUp: s.isPausedByLevelUp, debug: s.isPausedByDebug, gameOver: s.isGameOver }
       };
     });
     assert.equal(resumedState.isPausedManually, false, 'Resuming must clear isPausedManually');
-    assert.equal(resumedState.physicsPaused, false, 'Resuming must unpause physics');
+    assert.equal(resumedState.physicsPaused, false, `Resuming must unpause physics: ${JSON.stringify(resumedState.why)}`);
 
     // Test Pause and Return to Character Select
     await page.click('#btn-pause-game');

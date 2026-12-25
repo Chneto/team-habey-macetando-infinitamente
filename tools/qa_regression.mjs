@@ -119,6 +119,21 @@ const tests = {
     assert.deepEqual(seen, [[10], [20]]);
   },
 
+  async 'Lança de Gelo insiste no mesmo alvo em vez de espalhar dano'(page) {
+    const same = await page.evaluate(() => {
+      const s = window.__HABEY_SCENE__;
+      s.spawnSystem.killAllEnemiesOnScreen(false);
+      const { x, y } = s.player.sprite;
+      const type = { id: 'alvo', name: 'Alvo', spriteKey: 'enemy_golem', hp: 100, speed: 10, damage: 1, xp: 1 };
+      const near = s.spawnSystem.spawnEnemyAt(x + 100, y, type);
+      s.spawnSystem.spawnEnemyAt(x + 300, y, type);
+      const first = s.combatSystem.findHighestHpEnemy(x, y);
+      near.hp -= 30;
+      return first === near && s.combatSystem.findHighestHpEnemy(x, y) === near;
+    });
+    assert.equal(same, true, 'um alvo ferido deve continuar sendo o alvo');
+  },
+
   async 'Redimensionar a janela ajusta piso e iluminação'(page) {
     await page.setViewportSize({ width: 1800, height: 1000 });
     await sleep(500);
@@ -147,6 +162,30 @@ const tests = {
     assert.deepEqual(after.unlockedCharacters, before.unlockedCharacters);
     assert.deepEqual(after.stats, before.stats);
     assert.deepEqual(after.achievements, before.achievements);
+  },
+
+  async 'Voltar ao menu descarta o ouro da zoeira e mantém as preferências'(page) {
+    const before = await readSave(page);
+    await page.keyboard.press('KeyP');
+    await page.click('#dbg-btn-10-unlock-all');
+    await page.keyboard.press('KeyP');
+    await page.evaluate(async () => {
+      const { saveManager } = await import('/src/systems/SaveManager.js');
+      saveManager.setVolume(0.3);
+      saveManager.setMuted(true);
+    });
+    await page.click('#btn-pause-game');
+    await page.click('#btn-pause-select-char');
+    await sleep(300);
+    const menu = await page.evaluate(() => ({
+      gold: Number(document.querySelector('.menu-gold-amount').textContent),
+      unlocked: document.querySelectorAll('#char-grid .char-card.unlocked').length
+    }));
+    assert.deepEqual(menu, { gold: before.gold, unlocked: before.unlockedCharacters.length });
+    const after = await readSave(page);
+    assert.equal(after.gold, before.gold);
+    assert.equal(after.settings.volume, 0.3);
+    assert.equal(after.settings.muted, true);
   },
 
   async 'Partida seguinte à zoeira volta a salvar'(page) {

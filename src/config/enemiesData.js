@@ -13,6 +13,23 @@ export function getScaledEnemyHp(baseHp, minuteT, killsK) {
   return Math.round(baseHp * getForceMultiplier(minuteT, killsK));
 }
 
+/**
+ * Força do Titã de cada marco (nível 10, 20, 30...) sobre o chefe em que ele se baseia.
+ * O primeiro chega com cerca de 1 minuto de partida, então começa fraco e cresce até o teto.
+ */
+export function getMilestoneScaling(milestoneLevel) {
+  const step = milestoneLevel / 10;
+  return {
+    hp: Math.min(1.6 + step * 0.45, 0.5 * Math.pow(step, 1.4)),
+    damage: Math.min(1.25 + step * 0.15, 0.7 * Math.pow(step, 0.7))
+  };
+}
+
+/** Chefes que chegam cedo vêm mais fracos; aos 5 minutos têm força total. */
+export function getBossOpeningEase(minuteT) {
+  return Math.min(1, 0.35 + Math.max(0, minuteT) * 0.13);
+}
+
 export function getScaledXpDrop(baseXp, minuteT, killsK) {
   const T = Math.max(0, minuteT);
   const bonus = getBonusKills(T, killsK);

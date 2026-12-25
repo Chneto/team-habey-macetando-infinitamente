@@ -1,5 +1,5 @@
 import Enemy from './Enemy.js';
-import { BOSS_AFFIXES, ENEMY_TYPES } from '../config/enemiesData.js';
+import { BOSS_AFFIXES, ENEMY_TYPES, getBossOpeningEase } from '../config/enemiesData.js';
 import saveManager from '../systems/SaveManager.js';
 
 export class Boss extends Enemy {
@@ -15,12 +15,16 @@ export class Boss extends Enemy {
       }
     }
 
+    const ease = getBossOpeningEase(minuteT);
+
     super(
       scene,
       x,
       y,
       {
         ...template,
+        hp: template.hp * ease,
+        damage: template.damage * ease,
         ranged: true,
         fireInterval: extraConfig.isMilestoneBoss ? 1500 : isMainBoss ? 1900 : 2400,
         projectileSpeed: extraConfig.isMilestoneBoss ? 320 : isMainBoss ? 290 : 250,
@@ -189,10 +193,13 @@ export class Boss extends Enemy {
     innerRing.setStrokeStyle(2, 0xffffff, 0.8);
     innerRing.setDepth(4);
 
+    const durationMs = this.isMilestoneBoss ? 950 : 1150;
+    this.scene.events.emit('boss:telegraph', { bossId: this.typeData.id, x: tx, y: ty, radius, durationMs });
+
     this.scene.tweens.add({
       targets: innerRing,
       radius,
-      duration: this.isMilestoneBoss ? 950 : 1150,
+      duration: durationMs,
       onComplete: () => {
         circle.destroy();
         innerRing.destroy();

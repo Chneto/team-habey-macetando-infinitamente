@@ -1,6 +1,7 @@
 // Simulador: um bot joga partidas aceleradas, sem renderizar, para medir a dificuldade.
 // Uso: npm run sim -- --runs=4 --mages=petrus,ignis --minutes=6 --seed=1 --min-median=5
-// A mesma semente repete a mesma partida. O bot foge e coleta, mas não prevê golpes.
+// A mesma semente repete a mesma partida. O bot foge, coleta e desvia
+// de golpes anunciados com reflexo mediano (300 ms); não planeja rotas nem escolhe cartas.
 import os from 'node:os';
 import { spawn } from 'node:child_process';
 import { chromium } from 'playwright';
@@ -45,12 +46,26 @@ function playMatch({ mage, matchSeed, capSec }) {
   s.lightingSystem = null;
 
   let titanAt = null;
-  let lastHit = '';
+  let telegraphs = [];
+  s.events.off('boss:telegraph').on('boss:telegraph', (t) => {
+    telegraphs.push({ ...t, reactAt: s.gameTimeMs + 300, endsAt: s.gameTimeMs + t.durationMs });
+  });
+  const hurt = {}; // dano recebido por origem
   const takeDamage = s.player.takeDamage;
   s.player.takeDamage = function (...a) {
     const hp = this.hp;
     const out = takeDamage.apply(this, a);
-    if (this.hp < hp) lastHit = `${Math.round(hp - this.hp)}`;
+    if (this.hp < hp) {
+      const stack = new Error().stack;
+      let source = 'golpe de área';
+      if (stack.includes('detonateHazard')) source = 'cristal/gêiser';
+      else if (stack.includes('CombatSystem.update')) source = 'projétil';
+      else if (stack.includes('SpawnSystem.update')) {
+        const touching = s.spawnSystem.enemies.find((e) => e.sprite && e.damage === a[0] && Math.hypot(e.sprite.x - this.sprite.x, e.sprite.y - this.sprite.y) < 38);
+        source = `contato ${touching?.isBoss || touching?.isMiniBoss ? 'chefe' : touching?.typeData.id || '?'}`;
+      }
+      hurt[source] = (hurt[source] || 0) + hp - this.hp;
+    }
     return out;
   };
 
@@ -69,7 +84,7 @@ function playMatch({ mage, matchSeed, capSec }) {
             kills: p.kills,
             titanAt,
             boss: enemies.find((e) => e.isMilestoneBoss) ? 'Titã' : enemies.find((e) => e.isBoss) ? 'Chefe' : enemies.find((e) => e.isMiniBoss) ? 'Mini' : '-',
-            lastHit
+            hurt
           });
         }
         if (s.isPausedByLevelUp) {
@@ -100,6 +115,28 @@ function playMatch({ mage, matchSeed, capSec }) {
           const d = Math.hypot(dx, dy) || 1;
           ax += (dx / d) * 0.012;
           ay += (dy / d) * 0.012;
+        }
+        // Projétil a menos de 130 px vindo na direção do bot: passo para o lado
+        for (const b of s.combatSystem.enemyProjectiles) {
+          const dx = p.sprite.x - b.x;
+          const dy = p.sprite.y - b.y;
+          const speed = Math.hypot(b.vx, b.vy) || 1;
+          const ahead = (dx * b.vx + dy * b.vy) / speed;
+          const side = (dy * b.vx - dx * b.vy) / speed;
+          if (ahead < 0 || ahead > 130 || Math.abs(side) > 34) continue;
+          const dir = side >= 0 ? 1 : -1;
+          ax += ((-b.vy / speed) * dir) * 0.05;
+          ay += ((b.vx / speed) * dir) * 0.05;
+        }
+        // Círculo no chão: sai pelo lado mais curto
+        telegraphs = telegraphs.filter((t) => t.endsAt > s.gameTimeMs);
+        for (const t of telegraphs) {
+          const dx = p.sprite.x - t.x;
+          const dy = p.sprite.y - t.y;
+          const d = Math.hypot(dx, dy) || 1;
+          if (s.gameTimeMs < t.reactAt || d > t.radius + 10) continue;
+          ax += (dx / d) * 0.08;
+          ay += (dy / d) * 0.08;
         }
         const len = Math.hypot(ax, ay);
         s.joystickVec.x = len > 1e-4 ? ax / len : 0;
@@ -167,7 +204,7 @@ const median = (list) => {
 };
 const clock = (sec) => `${Math.floor(sec / 60)}:${String(Math.round(sec % 60)).padStart(2, '0')}`;
 
-console.log('mago        mediana  pior   melhor  vivos  nível  1º Titã  chefe vivo na morte');
+console.log('mago        mediana  pior   melhor  vivos  nível  abates  1º Titã  chefe vivo na morte');
 for (const mage of mages) {
   const r = results.filter((x) => x.mage === mage);
   const secs = r.map((x) => x.sec);
@@ -184,10 +221,19 @@ for (const mage of mages) {
     clock(Math.max(...secs)).padStart(7),
     `${r.filter((x) => !x.died).length}/${r.length}`.padStart(6),
     String(median(r.map((x) => x.level))).padStart(6),
+    String(median(r.map((x) => x.kills))).padStart(7),
     (titans.length ? clock(median(titans)) : '-').padStart(8),
     ' ',
     Object.entries(bosses).map(([k, v]) => `${k}:${v}`).join(' '),
     low ? '  ABAIXO DA META' : ''
   );
 }
+const sources = {};
+for (const r of results) for (const [k, v] of Object.entries(r.hurt)) sources[k] = (sources[k] || 0) + v;
+const totalHurt = Object.values(sources).reduce((a, b) => a + b, 0) || 1;
+console.log(
+  'dano recebido:',
+  Object.entries(sources).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${Math.round((100 * v) / totalHurt)}%`).join(', ')
+);
+console.log(`mediana geral: ${clock(median(results.map((r) => r.sec)))}`);
 console.log(`${results.length} partidas em ${Math.round((Date.now() - started) / 1000)} s (limite de ${clock(capSec)} por partida)`);

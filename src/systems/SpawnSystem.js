@@ -4,7 +4,8 @@ import {
   MINI_BOSS_TEMPLATES,
   MAIN_BOSS_TEMPLATES,
   PETS_DATA,
-  CHEST_DROP_ITEMS
+  CHEST_DROP_ITEMS,
+  getMilestoneScaling
 } from '../config/enemiesData.js';
 import { ELEMENTS } from '../config/elementsData.js';
 import Enemy from '../entities/Enemy.js';
@@ -109,9 +110,9 @@ export class SpawnSystem {
     }
 
     // 5. Decennial Milestone Apex Boss (spawns every 10 player levels: Lv.10, 20, 30...)
-    // Marcos pulados por vários níveis de uma vez entram em fila, um Titã por vez.
+    // Marcos pulados por vários níveis de uma vez entram em fila. O Titã espera qualquer outro chefe cair.
     const nextMilestone = this.lastMilestoneBossLevel + 10;
-    if (player.level >= nextMilestone && !this.enemies.some((e) => e.isMilestoneBoss && !e.isDead)) {
+    if (player.level >= nextMilestone && !this.getActiveBoss()) {
       this.lastMilestoneBossLevel = nextMilestone;
       this.spawnMilestoneBossNow(player, nextMilestone);
     }
@@ -326,12 +327,12 @@ export class SpawnSystem {
     const y = player.sprite.y + Math.sin(angle) * 360;
     const minuteT = this.scene.runSeconds / 60;
 
-    const levelMult = milestoneLevel / 10;
+    const scaling = getMilestoneScaling(milestoneLevel);
     const milestoneTemplate = {
       ...baseTemplate,
       name: `Titã de Ascensão (${baseTemplate.name.split(',')[0]} - Marco Nv.${milestoneLevel})`,
-      hp: Math.round(baseTemplate.hp * (1.6 + levelMult * 0.45)),
-      damage: Math.round(baseTemplate.damage * (1.25 + levelMult * 0.15)),
+      hp: Math.round(baseTemplate.hp * scaling.hp),
+      damage: Math.round(baseTemplate.damage * scaling.damage),
       speed: Math.round(baseTemplate.speed * 1.15),
       xp: Math.round(baseTemplate.xp * 2.2),
       gold: 150 + milestoneLevel * 5,

@@ -1,5 +1,7 @@
 # 🗺️ Team Habey: Macetando Infinitamente — Roadmap Operacional de 20 Etapas
 
+> ⚠️ **Documento histórico.** Este loop foi substituído em 2026-12-25 por [`docs/PLANO-DE-CICLOS.md`](docs/PLANO-DE-CICLOS.md). Não siga estas etapas.
+
 > **Modelo de Execução**: Ciclo Fechado Recursivo com Portões de Qualidade (Loop-Design-Check).
 > **Versão Inicial do Ciclo**: Ciclo 1 (v1.1.0-alpha) -> Ciclo 2 (v1.2.0-beta) -> Maturidade Contínua.
 > **Regra Fundamental**: A cada conclusão da Etapa 20, o sistema compila o relatório de maturidade, efetua a publicação e **reinicia na Etapa 01** para uma nova iteração de polimento sucessivo e aprofundamento.
