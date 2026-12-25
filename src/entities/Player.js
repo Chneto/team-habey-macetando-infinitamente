@@ -47,6 +47,7 @@ export class Player {
     this.barrierCharges = 0;
     this.fairyShieldHp = 0;
     this.gemsCollectedCount = 0;
+    this.nextBarrierAt = 0;
     this.cumulativeHpLost = 0;
 
     // Temporary Buffs (from Chests & Pets)
@@ -456,8 +457,10 @@ export class Player {
 
   onGemCollected() {
     this.gemsCollectedCount += 1;
-    // Nyx Innate Passive: every 25 gems grants 1 barrier charge
-    if (this.characterData.id === 'nyx' && this.gemsCollectedCount % 25 === 0) {
+    // Nyx: 25 gemas dão uma barreira, no máximo uma a cada 6 s (sem isso, o fim da partida vira imunidade)
+    if (this.characterData.id === 'nyx' && this.gemsCollectedCount >= 25 && this.scene.gameTimeMs >= this.nextBarrierAt) {
+      this.gemsCollectedCount = 0;
+      this.nextBarrierAt = this.scene.gameTimeMs + 6000;
       this.barrierCharges = Math.min(3, this.barrierCharges + 1);
       this.scene.combatSystem?.spawnFloatingText(this.sprite.x, this.sprite.y - 28, '+ESCUDOS DO VAZIO', '#a855f7');
     }
