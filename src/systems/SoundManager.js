@@ -184,6 +184,33 @@ class SoundManager {
     this.playTone({ freq: 740, endFreq: 1174.66, duration: 0.22, type: 'sine', volume: 0.14 });
   }
 
+  playSupremeCast(supremeId) {
+    const now = performance.now();
+    this.lastSupremeSoundTimes ??= {};
+    if (now - (this.lastSupremeSoundTimes[supremeId] || 0) < 280) return;
+    this.lastSupremeSoundTimes[supremeId] = now;
+
+    if (supremeId.includes('volcanic') || supremeId.includes('cataclysm') || supremeId.includes('ancestors')) {
+      this.playTone({ freq: 150, endFreq: 68, duration: 0.16, type: 'sawtooth', volume: 0.11 });
+      this.playTone({ freq: 310, endFreq: 190, duration: 0.12, type: 'triangle', volume: 0.08, delay: 0.03 });
+    } else if (supremeId.includes('sun') || supremeId.includes('solar') || supremeId.includes('golden')) {
+      this.playTone({ freq: 520, endFreq: 880, duration: 0.15, type: 'triangle', volume: 0.1 });
+      this.playTone({ freq: 780, endFreq: 1120, duration: 0.13, type: 'sine', volume: 0.08, delay: 0.04 });
+    } else if (supremeId.includes('zero') || supremeId.includes('blizzard') || supremeId.includes('cyclone')) {
+      this.playTone({ freq: 880, endFreq: 1480, duration: 0.14, type: 'sine', volume: 0.09 });
+      this.playTone({ freq: 660, endFreq: 990, duration: 0.12, type: 'triangle', volume: 0.07, delay: 0.03 });
+    } else if (supremeId.includes('thor') || supremeId.includes('plasma') || supremeId.includes('deluge')) {
+      this.playTone({ freq: 440, endFreq: 980, duration: 0.12, type: 'sawtooth', volume: 0.09 });
+      this.playTone({ freq: 720, endFreq: 320, duration: 0.14, type: 'square', volume: 0.06, delay: 0.03 });
+    } else if (supremeId.includes('forest') || supremeId.includes('gaia')) {
+      this.playTone({ freq: 330, endFreq: 554, duration: 0.15, type: 'triangle', volume: 0.09 });
+    } else {
+      // Void / Paradox / Spacetime
+      this.playTone({ freq: 290, endFreq: 620, duration: 0.18, type: 'sine', volume: 0.1 });
+      this.playTone({ freq: 580, endFreq: 240, duration: 0.16, type: 'triangle', volume: 0.08, delay: 0.04 });
+    }
+  }
+
   startMusic() {
     this.musicPaused = false;
     if (this.musicTimer) return;

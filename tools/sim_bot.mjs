@@ -6,6 +6,7 @@ import os from 'node:os';
 import { spawn } from 'node:child_process';
 import { chromium } from 'playwright';
 import { warmUpWebGL } from './warm_browser.mjs';
+import { getFreePort } from './free_port.mjs';
 
 const ALL = ['petrus', 'ignis', 'crya', 'volt', 'sylas', 'zephyr', 'nyx', 'solarius', 'alchemius', 'chronos'];
 const args = Object.fromEntries(process.argv.slice(2).map((a) => a.replace(/^--/, '').split('=')));
@@ -19,7 +20,7 @@ const workers = Number(args.workers || Math.max(1, os.cpus().length - 4));
 const talents = args.talents === 'max'
   ? { elemental_power: 5, arcane_luck: 5, base_speed: 5, casting_speed: 5, extra_shot: 3, supreme_tamer: 3, ethereal_breath: 3, elemental_cloning: 3 }
   : {};
-const PORT = Number(args.port || 5183);
+const PORT = Number(args.port) || (await getFreePort());
 const URL = `http://127.0.0.1:${PORT}/`;
 
 function playMatch({ mage, matchSeed, capSec }) {
@@ -57,7 +58,11 @@ function playMatch({ mage, matchSeed, capSec }) {
   s.events.off('boss:telegraph').on('boss:telegraph', (t) => {
     telegraphs.push({ ...t, reactAt: s.gameTimeMs + 300, endsAt: s.gameTimeMs + t.durationMs });
   });
+  s.events.off('biome:telegraph').on('biome:telegraph', (t) => {
+    telegraphs.push({ ...t, reactAt: s.gameTimeMs + 300, endsAt: s.gameTimeMs + t.durationMs });
+  });
   let zones = [];
+  s.events.off('biome:zone').on('biome:zone', (z) => zones.push({ ...z, isBiome: true, endsAt: s.gameTimeMs + z.durationMs }));
   s.events.off('boss:zone').on('boss:zone', (z) => zones.push({ ...z, endsAt: s.gameTimeMs + z.durationMs }));
   const hurt = {}; // dano recebido por origem
   const takeDamage = s.player.takeDamage;
@@ -68,6 +73,7 @@ function playMatch({ mage, matchSeed, capSec }) {
       const stack = new Error().stack;
       let source = 'golpe de área';
       if (stack.includes('detonateHazard')) source = 'cristal/gêiser';
+      else if (stack.includes('BiomeSystem')) source = 'bioma';
       else if (stack.includes('BossKit')) source = 'golpe próprio de chefe';
       else if (stack.includes('CombatSystem.update')) source = 'projétil';
       else if (stack.includes('SpawnSystem.update')) {
@@ -167,7 +173,7 @@ function playMatch({ mage, matchSeed, capSec }) {
           ax += (dx / d) * 0.08;
           ay += (dy / d) * 0.08;
         }
-        zones = zones.filter((z) => z.endsAt > s.gameTimeMs && s.spawnSystem.getActiveBoss());
+        zones = zones.filter((z) => z.endsAt > s.gameTimeMs && (z.isBiome ? z.biomeId === s.biomes.current.id : s.spawnSystem.getActiveBoss()));
         for (const z of zones) {
           const dx = p.sprite.x - z.x;
           const dy = p.sprite.y - z.y;

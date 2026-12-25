@@ -10,6 +10,7 @@ import soundManager from '../systems/SoundManager.js';
 import LightingSystem from '../systems/LightingSystem.js';
 import FloatingTextSystem from '../systems/FloatingTextSystem.js';
 import RunRandom from '../systems/RunRandom.js';
+import BiomeSystem from '../systems/BiomeSystem.js';
 import { computeScore, getDailyChallenge, getTodayKey } from '../systems/RunResult.js';
 
 export class GameScene extends Phaser.Scene {
@@ -86,6 +87,7 @@ export class GameScene extends Phaser.Scene {
     this.uiManager = uiManager;
     uiManager.setGameScene(this);
     this.debugPanel = new DebugPanel(this);
+    this.biomes = new BiomeSystem(this);
 
     // Spawn 1 initial Chest & 1 Pet Cage at moderate distance so edge arrows are immediately visible
     this.spawnSystem.createTreasureChest(520, -340);
@@ -518,6 +520,7 @@ export class GameScene extends Phaser.Scene {
     this.player.update(now, clampedDelta, inputVec);
     this.updateGroundPropsAndWeather(clampedDelta);
     this.spawnSystem.update(now, clampedDelta, this.player, this.runSeconds);
+    this.biomes.update(clampedDelta, this.player, this.runSeconds);
     this.combatSystem.update(now, clampedDelta, this.player);
     this.gemManager.update(now, clampedDelta, this.player);
     this.floatingTextSystem?.update(clampedDelta);

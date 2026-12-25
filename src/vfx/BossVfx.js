@@ -1,4 +1,5 @@
 import soundManager from '../systems/SoundManager.js';
+import AnimationSystem from '../systems/AnimationSystem.js';
 import { FINAL_BOSS_SEC } from '../systems/RunResult.js';
 
 const BOSS_LABELS = {
@@ -162,6 +163,10 @@ export class BossVfx {
 
   handleBossTelegraph({ attackId, shape = 'circle', x, y, radius = 70, angle = 0, length = 220, width = 36, durationMs = 700 }) {
     soundManager.playBossTelegraph();
+    const boss = this.scene?.spawnSystem?.getActiveBoss();
+    if (boss?.sprite?.active) {
+      AnimationSystem.playCastAnimation(boss.sprite);
+    }
     if (!this.scene?.add || !this.scene?.tweens || typeof x !== 'number' || typeof y !== 'number') return;
 
     const color = attackId === 'hail' || attackId === 'charge' || attackId === 'wall'

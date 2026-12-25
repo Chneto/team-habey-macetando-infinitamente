@@ -526,6 +526,8 @@ export class Player {
       }
     }
 
+    if (!this.isDashing && this.scene.biomes) ({ x: vx, y: vy } = this.scene.biomes.steer(this, vx, vy, deltaMs));
+
     this.sprite.body.setVelocity(vx, vy);
     AnimationSystem.updateLocomotion(this.sprite, vx, vy, timeMs, 1.0, 0);
     AnimationSystem.updateCharacterTraitLayer(

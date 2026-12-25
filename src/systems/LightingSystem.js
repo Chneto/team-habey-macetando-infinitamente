@@ -7,6 +7,11 @@
  */
 
 import { BossVfx } from '../vfx/BossVfx.js';
+import { SupremeVfx } from '../vfx/SupremeVfx.js';
+
+// A máscara é só degradê: um quarto da resolução fica igual na tela e poupa o envio
+// de uma imagem inteira à placa de vídeo a cada quadro
+const MASK_SCALE = 0.25;
 
 export class LightingSystem {
   constructor(scene) {
@@ -22,6 +27,7 @@ export class LightingSystem {
 
     this.initLightingCanvas();
     this.bossVfx = new BossVfx(scene);
+    this.supremeVfx = new SupremeVfx(scene);
   }
 
   initLightingCanvas() {
@@ -34,10 +40,12 @@ export class LightingSystem {
       const w = Math.max(100, Math.floor(this.width || 1280));
       const h = Math.max(100, Math.floor(this.height || 720));
 
-      this.canvasTex = this.scene.textures.createCanvas(key, w, h);
+      this.canvasTex = this.scene.textures.createCanvas(key, Math.ceil(w * MASK_SCALE), Math.ceil(h * MASK_SCALE));
       if (!this.canvasTex) return;
 
+      this.canvasTex.setFilter(Phaser.Textures.FilterMode.LINEAR);
       this.ctx = this.canvasTex.getContext();
+      this.ctx.setTransform(MASK_SCALE, 0, 0, MASK_SCALE, 0, 0); // o desenho segue em pixels da tela
       this.ctx.fillStyle = `rgba(7, 9, 18, ${this.darknessAlpha})`;
       this.ctx.fillRect(0, 0, w, h);
       this.canvasTex.refresh();
@@ -45,6 +53,7 @@ export class LightingSystem {
       this.lightSprite = this.scene.add
         .image(0, 0, key)
         .setOrigin(0, 0)
+        .setScale(1 / MASK_SCALE)
         .setScrollFactor(0)
         .setDepth(25);
 
@@ -65,6 +74,7 @@ export class LightingSystem {
 
   update(timeMs, player, projectiles = [], torches = []) {
     if (this.bossVfx) this.bossVfx.update(timeMs);
+    if (this.supremeVfx) this.supremeVfx.update();
     if (!this.enabled || !this.ctx || !this.lightSprite || !player || !player.sprite) return;
 
     const ctx = this.ctx;

@@ -1,4 +1,5 @@
 import { CHARACTERS_DATA } from '../config/charactersData.js';
+import { BIOMES } from '../config/biomesData.js';
 import { ENEMY_TYPES, MINI_BOSS_TEMPLATES, MAIN_BOSS_TEMPLATES, FINAL_BOSS_TEMPLATE, PETS_DATA } from '../config/enemiesData.js';
 
 export class AssetManager {
@@ -45,6 +46,9 @@ export class AssetManager {
     scene.load.image('treasure_chest', 'assets/sprites/treasure_chest.png');
     scene.load.image('pet_cage', 'assets/sprites/pet_cage.png');
     scene.load.image('arcane_floor', 'assets/sprites/arcane_floor.png');
+    for (const biome of BIOMES) {
+      scene.load.image(biome.floorKey, `assets/sprites/${biome.floorKey}.png`);
+    }
   }
 
   static ensureAllAssets(scene) {
@@ -496,6 +500,113 @@ export class AssetManager {
       ctx.arc(22, 22, 7, 0, Math.PI * 2);
       ctx.fill();
     });
+
+    this.ensureSupremeProjectileTextures(scene);
+  }
+
+  static ensureSupremeProjectileTextures(scene) {
+    const specs = [
+      // 12 Evoluções (★)
+      { id: 'evo_four_fists_cataclysm', size: 36, shape: 'boulder', c1: '#78716c', c2: '#f59e0b', core: '#fef08a' },
+      { id: 'evo_inner_blazing_sun', size: 36, shape: 'star', c1: '#dc2626', c2: '#f97316', core: '#fef08a' },
+      { id: 'evo_absolute_zero_icicle', size: 36, shape: 'lance', c1: '#0284c7', c2: '#38bdf8', core: '#f0f9ff' },
+      { id: 'evo_infinite_thor_storm', size: 36, shape: 'star', c1: '#eab308', c2: '#38bdf8', core: '#ffffff' },
+      { id: 'evo_carnivorous_forest', size: 36, shape: 'lance', c1: '#15803d', c2: '#4ade80', core: '#dcfce7' },
+      { id: 'evo_blade_cyclone', size: 36, shape: 'chakram', c1: '#0d9488', c2: '#5eead4', core: '#f0fdfa' },
+      { id: 'evo_event_horizon', size: 36, shape: 'vortex', c1: '#4c1d95', c2: '#c084fc', core: '#090a12' },
+      { id: 'evo_sun_god_judgment', size: 36, shape: 'star', c1: '#d97706', c2: '#fde047', core: '#ffffff' },
+      { id: 'evo_biochemical_deluge', size: 36, shape: 'flask', c1: '#365314', c2: '#84cc16', core: '#ecfccb' },
+      { id: 'evo_spacetime_collapse', size: 36, shape: 'lance', c1: '#7e22ce', c2: '#e879f9', core: '#fdf4ff' },
+      { id: 'evo_golden_stellar_apocalypse', size: 36, shape: 'boulder', c1: '#b45309', c2: '#fbbf24', core: '#fef9c3' },
+      { id: 'evo_ancestors_avatar', size: 36, shape: 'vortex', c1: '#92400e', c2: '#fbbf24', core: '#fef3c7' },
+      // 6 Fusões Duplas (★★)
+      { id: 'fusion_volcanic_tectonic_titan', size: 42, shape: 'boulder', c1: '#991b1b', c2: '#f97316', core: '#fde047', double: true },
+      { id: 'fusion_nine_winds_blizzard', size: 42, shape: 'chakram', c1: '#0369a1', c2: '#7dd3fc', core: '#ffffff', double: true },
+      { id: 'fusion_corrosive_plasma_cloud', size: 42, shape: 'flask', c1: '#4d7c0f', c2: '#a3e635', core: '#facc15', double: true },
+      { id: 'fusion_paradox_singularity', size: 42, shape: 'vortex', c1: '#581c87', c2: '#e879f9', core: '#38bdf8', double: true },
+      { id: 'fusion_primordial_gaia_wrath', size: 42, shape: 'lance', c1: '#065f46', c2: '#34d399', core: '#fde047', double: true },
+      { id: 'fusion_solar_firmament_wrath', size: 42, shape: 'star', c1: '#b45309', c2: '#fde047', core: '#ffffff', double: true }
+    ];
+
+    for (const s of specs) {
+      this.ensureSingleTexture(scene, `proj_${s.id}`, s.size, s.size, (ctx) => {
+        const half = s.size / 2;
+        ctx.clearRect(0, 0, s.size, s.size);
+
+        // Luminous outer aura
+        const grad = ctx.createRadialGradient(half, half, 2, half, half, half - 1);
+        grad.addColorStop(0, s.core);
+        grad.addColorStop(0.55, s.c2);
+        grad.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.arc(half, half, half - 1, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = s.c1;
+        ctx.strokeStyle = s.double ? '#fde047' : s.c2;
+        ctx.lineWidth = s.double ? 2.4 : 1.8;
+
+        if (s.shape === 'lance') {
+          ctx.beginPath();
+          ctx.moveTo(s.size - 3, half);
+          ctx.lineTo(half - 2, half - 9);
+          ctx.lineTo(4, half);
+          ctx.lineTo(half - 2, half + 9);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+        } else if (s.shape === 'chakram') {
+          ctx.beginPath();
+          ctx.arc(half, half, half - 5, 0, Math.PI * 2);
+          ctx.stroke();
+          for (let i = 0; i < 4; i++) {
+            const a = (i * Math.PI) / 2;
+            ctx.beginPath();
+            ctx.moveTo(half + Math.cos(a) * (half - 10), half + Math.sin(a) * (half - 10));
+            ctx.lineTo(half + Math.cos(a + 0.35) * (half - 2), half + Math.sin(a + 0.35) * (half - 2));
+            ctx.stroke();
+          }
+        } else if (s.shape === 'vortex') {
+          ctx.beginPath();
+          ctx.arc(half, half, half - 6, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+          ctx.strokeStyle = s.core;
+          ctx.beginPath();
+          ctx.arc(half, half, half - 11, 0, Math.PI * 1.6);
+          ctx.stroke();
+        } else if (s.shape === 'flask') {
+          ctx.beginPath();
+          ctx.arc(half, half + 2, half - 8, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+          ctx.fillStyle = s.core;
+          ctx.fillRect(half - 4, 4, 8, 6);
+        } else {
+          // Star / Boulder polygon
+          const pts = s.shape === 'star' ? 8 : 6;
+          ctx.beginPath();
+          for (let i = 0; i < pts * 2; i++) {
+            const r = i % 2 === 0 ? half - 3 : half - 10;
+            const a = (i * Math.PI) / pts;
+            const px = half + Math.cos(a) * r;
+            const py = half + Math.sin(a) * r;
+            if (i === 0) ctx.moveTo(px, py);
+            else ctx.lineTo(px, py);
+          }
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+        }
+
+        // Crisp inner core pip
+        ctx.fillStyle = s.core;
+        ctx.beginPath();
+        ctx.arc(half, half, s.double ? 5 : 3.5, 0, Math.PI * 2);
+        ctx.fill();
+      });
+    }
   }
 
   static isValidTexture(scene, key, minFrames = 1) {

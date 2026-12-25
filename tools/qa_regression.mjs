@@ -5,8 +5,9 @@ import os from 'node:os';
 import { spawn } from 'node:child_process';
 import { chromium } from 'playwright';
 import { warmUpWebGL } from './warm_browser.mjs';
+import { getFreePort } from './free_port.mjs';
 
-const PORT = Number(process.env.QA_REGRESSION_PORT || 5181);
+const PORT = Number(process.env.QA_REGRESSION_PORT) || (await getFreePort());
 const URL = `http://127.0.0.1:${PORT}/`;
 const SAVE_KEY = 'team_habey_save_v1';
 
@@ -140,6 +141,111 @@ const withSupreme = (page, id, targets, scenario) =>
   );
 
 const tests = {
+  async 'Iluminação cobre a tela com uma máscara pequena'(page) {
+    const out = await page.evaluate(() => {
+      const { lightSprite: l, canvasTex: c } = window.__HABEY_SCENE__.lightingSystem;
+      return { covers: l.displayWidth >= 1280 && l.displayHeight >= 720, pixels: c.width * c.height };
+    });
+    assert(out.covers, 'a penumbra precisa cobrir a tela toda');
+    assert(out.pixels <= (1280 * 720) / 15, `máscara com ${out.pixels} pixels`);
+  },
+
+  async 'Projétil de suprema usa a arte própria'(page) {
+    const key = await withSupreme(page, 'evo_absolute_zero_icicle', [{ d: 200 }], ({ s, p, c, slot }) => {
+      c.castSkillFromOrigin(p.sprite.x, p.sprite.y, p, slot, s.gameTimeMs);
+      s.isPausedByDebug = false;
+      s.lightingSystem.supremeVfx.update();
+      return c.playerProjectiles.find((b) => b.slotRef?.data.stars)?.sprite.texture.key;
+    });
+    assert.equal(key, 'proj_evo_absolute_zero_icicle');
+  },
+
+  async 'Biomas: cada região troca piso, inimigos e chefe'(page) {
+    const out = await page.evaluate(async () => {
+      const { pickMob, BIOMES } = await import('/src/config/biomesData.js');
+      const { ENEMY_TYPES } = await import('/src/config/enemiesData.js');
+      const s = window.__HABEY_SCENE__;
+      s.isPausedByDebug = true;
+      s.syncPause();
+      s.tweens.add = (cfg) => cfg.onYoyo?.();
+      const seen = [];
+      for (const sec of [150, 300, 600]) {
+        s.spawnSystem.killAllEnemiesOnScreen(false);
+        s.runSeconds = sec;
+        s.spawnSystem.nextMainBossSec = sec;
+        s.spawnSystem.nextMiniBossSec = 1e9;
+        s.spawnSystem.finalBossSpawned = false;
+        s.biomes.update(16, s.player, sec);
+        s.spawnSystem.update(s.gameTimeMs, 16, s.player, sec);
+        const boss = s.spawnSystem.enemies.find((e) => e.isBoss && !e.isMilestoneBoss);
+        seen.push([s.biomes.current.id, s.floorTile.displayTexture.key, boss.typeData.id.split('_')[1]]);
+      }
+      delete s.tweens.add;
+      const share = (b, id) => Array.from({ length: 1000 }, (_, i) => pickMob(ENEMY_TYPES, b, i / 1000).id).filter((x) => x === id).length;
+      return { seen, stalkers: share(BIOMES[1], 'lightning_stalker') > 2 * share(BIOMES[0], 'lightning_stalker') };
+    });
+    assert.deepEqual(out, {
+      seen: [
+        ['aethelgard', 'floor_aethelgard', 'malakor'],
+        ['crystal', 'floor_crystal', 'kryos'],
+        ['swamp', 'floor_swamp', 'vorath']
+      ],
+      stalkers: true
+    });
+  },
+
+  async 'Biomas: coluna avisa, machuca quem fica e vira cobertura'(page) {
+    const out = await withSupreme(page, 'evo_blade_cyclone', [], ({ s, p, c }) => {
+      const b = s.biomes;
+      const tick = (ms) => {
+        for (let t = 0; t < ms; t += 33) {
+          s.gameTimeMs += 33;
+          b.timer = 1e9;
+          b.update(33, p, 10);
+        }
+      };
+      p.lastMoveDir = { x: 0, y: 0 };
+      p.invincibleUntil = 0;
+      b.dropPillar(p);
+      tick(1000);
+      const warned = p.hp;
+      tick(300);
+      const hit = p.hp < warned;
+      const rubble = b.spots.find((v) => v.kind === 'rubble');
+      p.sprite.setPosition(rubble.x + 5, rubble.y);
+      c.spawnEnemyProjectile(rubble.x, rubble.y, rubble.x + 9, rubble.y, 1, 5);
+      tick(40);
+      return { warned, hit, pushed: Math.round(Math.hypot(p.sprite.x - rubble.x, p.sprite.y - rubble.y)), blocked: c.enemyProjectiles.at(-1).elapsed === Infinity };
+    });
+    assert.deepEqual(out, { warned: 500, hit: true, pushed: 46, blocked: true });
+  },
+
+  async 'Biomas: gelo escorrega, lama prende os dois lados e corrói'(page) {
+    const out = await withSupreme(page, 'evo_blade_cyclone', [{ d: 40 }], ({ s, p, foes }) => {
+      const b = s.biomes;
+      const { x, y } = p.sprite;
+      const put = (kind) => (b.spots = [{ kind, x, y, radius: 120, left: 1e9 }]);
+      put('ice');
+      b.steer(p, 0, 0, 33);
+      for (let i = 0; i < 90; i++) b.steer(p, 200, 0, 33);
+      const fast = b.slide.x > 250;
+      b.steer(p, 0, 0, 33);
+      const slides = b.slide.x > 200;
+      put('mud');
+      const slow = Math.round(b.steer(p, 200, 0, 33).x);
+      p.invincibleUntil = 0;
+      const hp = p.hp;
+      b.timer = 1e9;
+      for (let t = 0; t < 900; t += 33) { s.gameTimeMs += 33; b.update(33, p, 10); }
+      const tolerated = p.hp === hp;
+      for (let t = 0; t < 300; t += 33) { s.gameTimeMs += 33; b.update(33, p, 10); }
+      const out = { fast, slides, slow, tolerated, burned: p.hp < hp, enemy: foes[0].slowPct };
+      b.spots = [];
+      return { ...out, free: b.steer(p, 200, 0, 33).x };
+    });
+    assert.deepEqual(out, { fast: true, slides: true, slow: 110, tolerated: true, burned: true, enemy: 0.45, free: 200 });
+  },
+
   async 'Efeitos de chefe: música, nome e avisos batem com o golpe real'(page) {
     const out = await page.evaluate(async () => {
       const { default: sound } = await import('/src/systems/SoundManager.js');
@@ -778,6 +884,11 @@ const tests = {
   }
 };
 
+// Uso: npm run qa:regression -- Biomas (só os testes com esse trecho no nome)
+const only = process.argv[2]?.toLowerCase();
+const selected = Object.entries(tests).filter(([name]) => !only || name.toLowerCase().includes(only));
+assert(selected.length > 0, `nenhum teste com "${only}" no nome`);
+
 const server = spawn(
   process.execPath,
   ['node_modules/vite/bin/vite.js', '--host', '127.0.0.1', '--port', String(PORT), '--strictPort'],
@@ -802,7 +913,7 @@ try {
   });
   await warmUpWebGL(browser);
 
-  const queue = Object.entries(tests);
+  const queue = [...selected];
   const worker = async () => {
     for (let next = queue.shift(); next; next = queue.shift()) {
       const [name, run] = next;
@@ -820,7 +931,7 @@ try {
         console.log(`✔ ${name}`);
       } catch (err) {
         failures += 1;
-        console.error(`✖ ${name}: ${err.message.split('\n')[0]}`);
+        console.error(`✖ ${name}: ${err.message}`);
       } finally {
         await context.close();
       }
@@ -832,5 +943,5 @@ try {
   server.kill();
 }
 
-console.log(`=== [qa-regression] ${Object.keys(tests).length - failures}/${Object.keys(tests).length} passaram ===`);
+console.log(`=== [qa-regression] ${selected.length - failures}/${selected.length} passaram ===`);
 process.exit(failures ? 1 : 0);
