@@ -33,6 +33,14 @@ export class MenuScene extends Phaser.Scene {
       };
     }
 
+    const dailyBtn = document.getElementById('btn-daily-challenge');
+    if (dailyBtn) {
+      dailyBtn.onclick = () => {
+        soundManager.playButtonClick();
+        this.startGameRun(true);
+      };
+    }
+
     const openShopBtn = document.getElementById('btn-open-shop');
     const closeShopBtn = document.getElementById('btn-close-shop');
     const shopModal = document.getElementById('shop-modal');
@@ -90,7 +98,7 @@ export class MenuScene extends Phaser.Scene {
     }
   }
 
-  startGameRun() {
+  startGameRun(daily = false) {
     if (this.onStartRunBound) {
       window.removeEventListener('habey:start-run', this.onStartRunBound);
       this.onStartRunBound = null;
@@ -99,7 +107,7 @@ export class MenuScene extends Phaser.Scene {
     if (menuScreen) menuScreen.classList.add('hidden');
 
     const selectedCharId = saveManager.getSelectedCharacterId();
-    this.scene.start('GameScene', { characterId: selectedCharId });
+    this.scene.start('GameScene', { characterId: selectedCharId, daily });
   }
 }
 

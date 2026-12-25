@@ -13,6 +13,9 @@ import { ENEMY_TYPES, MINI_BOSS_TEMPLATES, MAIN_BOSS_TEMPLATES } from '../config
 import saveManager, { TALENT_SHOP_ITEMS, ACHIEVEMENTS_DATA } from '../systems/SaveManager.js';
 import soundManager from '../systems/SoundManager.js';
 import a11yModalManager from './A11yModalManager.js';
+import { buildShareText, getDailyChallenge } from '../systems/RunResult.js';
+
+const ACTIVE_CARD_WEIGHT = 2.5;
 
 export class UIManager {
   constructor(gameScene = null) {
@@ -271,10 +274,54 @@ export class UIManager {
   // ===========================================================================
 
   renderMainMenu() {
+    this.renderDailyButton();
     this.updateMenuGoldDisplay();
     this.renderCharacterGrid();
     this.renderTalentShop();
     this.renderGrimoire();
+  }
+
+  /** O Antigravity pode pôr estes elementos no index.html; enquanto não existirem, são criados aqui. */
+  ensureElement(id, create) {
+    return document.getElementById(id) || Object.assign(create(), { id });
+  }
+
+  renderDailyButton() {
+    const start = document.getElementById('btn-start-game');
+    if (!start) return;
+    const btn = this.ensureElement('btn-daily-challenge', () => {
+      const el = document.createElement('button');
+      el.className = 'btn-arcane-gold';
+      start.before(el);
+      return el;
+    });
+    const daily = getDailyChallenge();
+    const mage = CHARACTERS_DATA.find((c) => c.id === daily.characterId);
+    const best = saveManager.getBestResult({ mode: 'daily', dateKey: daily.dateKey });
+    btn.textContent = `📅 Desafio do Dia: ${mage.name.split(',')[0]}${best ? ` (${best.score.toLocaleString('pt-BR')} pts)` : ''}`;
+    btn.title = 'Mesmas ondas, baús e cartas para todo mundo, sem talentos';
+  }
+
+  renderShareButton() {
+    const actions = document.querySelector('#gameover-modal .gameover-actions');
+    if (!actions) return;
+    const btn = this.ensureElement('btn-share-result', () => {
+      const el = document.createElement('button');
+      el.className = 'btn-arcane';
+      actions.append(el);
+      return el;
+    });
+    btn.classList.toggle('hidden', this.scene.isZoeira);
+    btn.textContent = '📋 COPIAR RESULTADO';
+    btn.onclick = async () => {
+      const text = buildShareText(this.scene.result);
+      try {
+        await navigator.clipboard.writeText(text);
+        btn.textContent = '✅ COPIADO!';
+      } catch (_err) {
+        window.prompt('Copie o resultado:', text);
+      }
+    };
   }
 
   updateMenuGoldDisplay() {
@@ -296,6 +343,7 @@ export class UIManager {
       const unlocked = saveManager.isCharacterUnlocked(char.id);
       const isSelected = char.id === selectedId;
 
+      const best = saveManager.getBestResult({ mode: 'normal', characterId: char.id });
       const card = document.createElement('div');
       card.className = `char-card ${isSelected ? 'selected' : ''} ${unlocked ? 'unlocked' : 'locked'}`;
       card.dataset.charId = char.id;
@@ -325,6 +373,7 @@ export class UIManager {
           <span>❤️ HP ${char.stats.hp}</span>
           <span>👟 Vel ${Math.round(char.stats.speedMult * 100)}%</span>
           ${extraStatBadge}
+          ${best ? `<span class="char-record">${best.victory ? '🏆' : '⭐'} ${best.score.toLocaleString('pt-BR')} pts</span>` : ''}
         </div>
         <div class="char-weapon-line">
           <strong>Arma:</strong> ${char.starterSkillName}
@@ -719,6 +768,7 @@ export class UIManager {
     if (!modal || !this.scene?.player) return;
 
     this.banishMode = false;
+    this.cardRerolls = 0;
     this.generateAndRenderLevelUpCards();
     a11yModalManager.open(modal);
   }
@@ -778,12 +828,19 @@ export class UIManager {
       }
     }
 
-    // Shuffle pool
-    pool.sort(() => Math.random() - 0.5);
+    // A ordem depende só da seed, do level-up e do reroll: a mesma seed oferece as mesmas cartas
+    const { rng, levelUpsDone } = this.scene;
+    const draw = `${levelUpsDone}:${this.cardRerolls || 0}`;
+    // Armas saem mais que passivas; sem isso o começo da partida fica fraco demais
+    for (const item of pool) {
+      const weight = item.choiceType === 'active' ? ACTIVE_CARD_WEIGHT : 1;
+      item.order = -Math.log(1 - rng.at('carta', draw, item.id)) / weight;
+    }
+    pool.sort((a, b) => a.order - b.order);
 
     for (const item of pool) {
       if (choices.length >= cardCount) break;
-      const rarity = rollCardRarity(player.luckMult);
+      const rarity = rollCardRarity(player.luckMult, () => rng.at('raridade', draw, item.id));
       const nextLvl = Math.min(5, item.currentLevel + rarity.levelJump);
 
       let synergyHint = '';
@@ -886,6 +943,7 @@ export class UIManager {
       player.banishedSkills.add(choice.id);
       player.banishesRemaining = Math.max(0, player.banishesRemaining - 1);
       this.banishMode = false;
+      this.cardRerolls += 1;
       this.generateAndRenderLevelUpCards();
       return;
     }
@@ -909,6 +967,7 @@ export class UIManager {
     const player = this.scene?.player;
     if (!player || player.rerollsRemaining <= 0) return;
     player.rerollsRemaining -= 1;
+    this.cardRerolls += 1;
     this.generateAndRenderLevelUpCards();
   }
 
@@ -932,19 +991,24 @@ export class UIManager {
   // GAME OVER & DPS ANALYTICS REPORT
   // ===========================================================================
 
-  showGameOverAnalytics() {
+  showGameOverAnalytics(isRecord = false) {
     const modal = document.getElementById('gameover-modal');
     if (!modal || !this.scene?.player) return;
 
     const player = this.scene.player;
-    const elapsedSec = Math.max(1, Math.floor(this.scene.runSeconds || 1));
+    const elapsedSec = Math.max(1, this.scene.result.timeSec);
     const mm = String(Math.floor(elapsedSec / 60)).padStart(2, '0');
     const ss = String(elapsedSec % 60).padStart(2, '0');
+
+    const titleEl = document.getElementById('gameover-modal-title');
+    if (titleEl) titleEl.textContent = this.scene.isVictory ? '🏆 VITÓRIA! A TRÍADE CAIU' : '💀 FIM DA PARTIDA';
+    this.renderShareButton();
 
     const summaryEl = document.getElementById('gameover-summary');
     if (summaryEl) {
       summaryEl.innerHTML = `
         ${this.scene.isZoeira ? '<div class="stat-pill">🤡 <strong>Modo zoeira: não vale recorde nem ouro</strong></div>' : ''}
+        <div class="stat-pill">🏅 Pontos: <strong>${this.scene.result.score.toLocaleString('pt-BR')}</strong>${isRecord ? ' <strong>NOVO RECORDE!</strong>' : ''}</div>
         <div class="stat-pill">⏱️ Tempo: <strong>${mm}:${ss}</strong></div>
         <div class="stat-pill">⭐ Nível: <strong>${player.level}</strong></div>
         <div class="stat-pill">💀 Abates: <strong>${player.kills}</strong></div>
@@ -1004,7 +1068,8 @@ export class UIManager {
         .join('');
     }
 
-    soundManager.playBossSpawn();
+    if (this.scene.isVictory) soundManager.playEvolution();
+    else soundManager.playBossSpawn();
     a11yModalManager.open(modal);
   }
 }

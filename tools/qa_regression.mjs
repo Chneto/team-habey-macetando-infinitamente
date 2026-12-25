@@ -1,4 +1,4 @@
-// Regressões de controle, pausa, chefes, janela e modo zoeira.
+// Regressões de controle, pausa, chefes, janela, modo zoeira, final da partida e Desafio do Dia.
 // Cada teste usa um navegador isolado e todos rodam ao mesmo tempo.
 import assert from 'node:assert/strict';
 import os from 'node:os';
@@ -40,7 +40,147 @@ const waitForTitan = (page, level) =>
 const livingTitans = (page) =>
   page.evaluate(() => window.__HABEY_SCENE__.spawnSystem.enemies.filter((e) => e.isMilestoneBoss).map((e) => e.milestoneLevel));
 
+async function startDaily(page) {
+  await page.click('#btn-pause-game');
+  await page.click('#btn-pause-select-char');
+  await page.click('#btn-daily-challenge');
+  await page.waitForFunction(() => window.__HABEY_SCENE__.daily && window.__HABEY_SCENE__.runSeconds > 0, null, { timeout: 15000 });
+}
+
+// O que a seed deve igualar. `noise` simula jogadores que agem de forma diferente.
+const drawSequence = (page, noise) =>
+  page.evaluate(async (noise) => {
+    const { RunRandom } = await import('/src/systems/RunRandom.js');
+    const s = window.__HABEY_SCENE__;
+    const sp = s.spawnSystem;
+    s.isPausedByDebug = true;
+    s.rng = new RunRandom(s.daily.seed);
+    s.player.luckMult = 1;
+    const at = (o) => [Math.round(o.x - s.player.sprite.x), Math.round(o.y - s.player.sprite.y)];
+    const out = { mage: s.player.characterData.id, mobs: [], chests: [], affixes: [], loot: [], cards: [] };
+    for (let i = 0; i < 25; i++) {
+      for (let k = 0; k < noise; k++) Math.random();
+      const mob = sp.spawnRandomMobAroundPlayer(s.player, 3, 0);
+      out.mobs.push([mob.typeData.id, ...at(mob.sprite)]);
+      // Um jogador sofre mais perigos no mapa que o outro
+      if (noise) sp.spawnEnvironmentalHazard(s.player);
+    }
+    for (let i = 0; i < 4; i++) out.chests.push(at(sp.spawnTreasureChestAtRandom(s.player)));
+    for (let i = 0; i < 4; i++) out.affixes.push(sp.spawnMainBossNow().getAffixLabel());
+    for (let i = 0; i < 6; i++) out.loot.push(s.rng.pick('itens-do-bau', [1, 2, 3, 4, 5, 6]));
+    for (let i = 0; i < 6; i++) {
+      s.levelUpsDone = i;
+      s.uiManager.cardRerolls = 0;
+      s.uiManager.generateAndRenderLevelUpCards();
+      out.cards.push(s.uiManager.currentChoices.map((c) => [c.id, c.rarity.id]));
+    }
+    return out;
+  }, noise);
+
 const tests = {
+  async 'Mesma seed gera a mesma sequência em dois navegadores'(page) {
+    await startDaily(page);
+    const other = await page.context().browser().newContext({ viewport: { width: 900, height: 600 } });
+    try {
+      const page2 = await other.newPage();
+      await page2.goto(URL);
+      await page2.waitForSelector('#char-grid .char-card');
+      await page2.click('#btn-start-game');
+      await page2.waitForFunction(() => window.__HABEY_SCENE__?.runSeconds > 0);
+      await startDaily(page2);
+      const [a, b] = [await drawSequence(page, 0), await drawSequence(page2, 7)];
+      assert.deepEqual(a, b);
+      assert(new Set(a.mobs.map(String)).size > 20, 'as ondas devem variar ao longo da partida');
+    } finally {
+      await other.close();
+    }
+  },
+
+  async 'Desafio do Dia ignora talentos e guarda o recorde do dia'(page) {
+    await page.evaluate(async () => {
+      const { saveManager } = await import('/src/systems/SaveManager.js');
+      for (const id of Object.keys(saveManager.data.talents)) saveManager.data.talents[id] = 3;
+      saveManager.save();
+    });
+    await startDaily(page);
+    const run = await page.evaluate(() => {
+      const s = window.__HABEY_SCENE__;
+      const out = { clones: s.player.clones.length, extra: s.player.extraProjectiles, dateKey: s.runDateKey };
+      s.handleGameOver();
+      return { ...out, score: s.result.score };
+    });
+    assert.deepEqual([run.clones, run.extra], [0, 0]);
+    assert.equal((await readSave(page)).records.daily[run.dateKey].score, run.score);
+    await page.click('#btn-gameover-restart');
+    await page.waitForFunction(() => window.__HABEY_SCENE__.isGameOver === false && window.__HABEY_SCENE__.runSeconds > 0, null, { timeout: 15000 });
+    assert.equal(await page.evaluate(() => Boolean(window.__HABEY_SCENE__.daily)), true, 'jogar novamente deve repetir o Desafio');
+  },
+
+  async 'Chefe final passa por três formas e derrotá-lo vence a partida'(page) {
+    await page.evaluate(() => {
+      const s = window.__HABEY_SCENE__;
+      s.player.isGodMode = true;
+      window.__phases = [];
+      s.events.on('boss:phase', (e) => window.__phases.push(e.phase));
+      s.runSeconds = 840;
+    });
+    await page.waitForFunction(() => window.__HABEY_SCENE__.spawnSystem.enemies.some((e) => e.isFinalBoss), null, { timeout: 15000 });
+    const boss = await page.evaluate(() => {
+      const s = window.__HABEY_SCENE__;
+      const b = s.spawnSystem.enemies.find((e) => e.isFinalBoss);
+      s.combatSystem.dealDamageToEnemy(b, 1e9, {});
+      return { alive: !b.isDead, left: b.hp / b.maxHp };
+    });
+    assert(boss.alive && boss.left > 0.9, 'um golpe enorme não pode encerrar a luta');
+    for (const [left, phase] of [[0.5, 2], [0.2, 3]]) {
+      await page.evaluate((x) => {
+        const b = window.__HABEY_SCENE__.spawnSystem.enemies.find((e) => e.isFinalBoss);
+        b.hp = b.maxHp * x;
+      }, left);
+      await page.waitForFunction((n) => window.__phases.includes(n), phase, { timeout: 15000 });
+    }
+    await page.evaluate(() => {
+      const s = window.__HABEY_SCENE__;
+      s.spawnSystem.onEnemyKilled(s.spawnSystem.enemies.find((e) => e.isFinalBoss));
+    });
+    assert.equal(await isHidden(page, 'gameover-modal'), false);
+    assert.match(await page.textContent('#gameover-modal-title'), /VITÓRIA/);
+    const [best] = (await readSave(page)).records.normal.petrus;
+    assert.deepEqual([best.victory, best.bosses >= 1], [true, true]);
+  },
+
+  async 'Código de resultado volta igual e recusa erro de digitação'(page) {
+    const out = await page.evaluate(async () => {
+      const m = await import('/src/systems/RunResult.js');
+      const base = { mode: 'daily', dateKey: '20261225', characterId: 'nyx', victory: true, clockSec: 840, timeSec: 1102, level: 187, kills: 15230, bosses: 21 };
+      const result = { ...base, score: m.computeScore(base) };
+      const code = m.encodeResult(result);
+      const typos = [...code].filter((c, i) => c !== '-' && m.decodeResult(code.slice(0, i) + (c === '7' ? '8' : '7') + code.slice(i + 1)));
+      return { result, back: m.decodeResult(`olha isso:\n${m.buildShareText(result).toLowerCase()}`), typos: typos.length, junk: m.decodeResult('oi') };
+    });
+    assert.deepEqual(out.back, out.result);
+    assert.equal(out.typos, 0, 'toda troca de um caractere deve ser recusada');
+    assert.equal(out.junk, null);
+  },
+
+  async 'Recorde guarda os cinco melhores e sobrevive a dados estragados'(page) {
+    await page.evaluate(async (key) => {
+      const { saveManager } = await import('/src/systems/SaveManager.js');
+      const run = (kills) => ({ mode: 'normal', dateKey: '20261225', characterId: 'petrus', victory: false, clockSec: 60, timeSec: 60, level: 5, kills, bosses: 0, score: 0 });
+      for (const kills of [10, 70, 30, 60, 20, 50, 40]) saveManager.recordResult(run(kills));
+      const save = JSON.parse(localStorage.getItem(key));
+      save.records.normal.petrus.push({ kills: 'muitos' }, null);
+      save.records.normal.fantasma = [run(9)];
+      save.records.daily = { abc: 1 };
+      localStorage.setItem(key, JSON.stringify(save));
+    }, SAVE_KEY);
+    await page.reload();
+    await page.waitForSelector('#char-grid .char-card');
+    const { records } = await readSave(page);
+    assert.deepEqual(records.normal.petrus.map((r) => r.kills), [70, 60, 50, 40, 30]);
+    assert.deepEqual([Object.keys(records.normal), records.daily], [['petrus'], {}]);
+  },
+
   async 'ESC abre e fecha a pausa'(page) {
     await page.keyboard.press('Escape');
     await sleep(150);
@@ -183,6 +323,8 @@ const tests = {
     assert.deepEqual(after.unlockedCharacters, before.unlockedCharacters);
     assert.deepEqual(after.stats, before.stats);
     assert.deepEqual(after.achievements, before.achievements);
+    assert.deepEqual(after.records, before.records);
+    assert.equal(await page.isVisible('#btn-share-result'), false, 'zoeira não gera código de resultado');
   },
 
   async 'Voltar ao menu descarta o ouro da zoeira e mantém as preferências'(page) {

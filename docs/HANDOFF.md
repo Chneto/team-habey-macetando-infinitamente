@@ -18,6 +18,23 @@ Exceções à divisão de arquivos neste ciclo: Antigravity pode acrescentar em 
 
 Enquanto os métodos de som não chegarem à `ciclo-1`, use `saveManager.getMuted?.()` e equivalentes para não quebrar o jogo.
 
+## Ciclo 2: contratos
+
+Só começar depois de terminar a coluna do Antigravity no Ciclo 1.
+
+| Assunto | Claude entrega | Antigravity entrega |
+|---|---|---|
+| Desafio do Dia | `UIManager` preenche `#btn-daily-challenge` e o cria se não existir | O botão no `index.html`, com estilo próprio |
+| Copiar resultado | `UIManager` controla `#btn-share-result` e o cria se não existir | O botão no `#gameover-modal`, com estilo próprio |
+| Recorde no cartão do mago | Texto em `.char-record` | Estilo |
+| Fim de partida | Evento `run:ended` com `{ result, isRecord, isZoeira }`; `result.victory` separa vitória de derrota | Tela de vitória e cartão de resultado em imagem |
+| Tela de recordes | `saveManager.data.records`: `normal[mago]` (até 5, do melhor ao pior) e `daily[AAAAMMDD]` | A tela |
+| Comparar com amigos | `decodeResult(texto)` em `RunResult.js`: devolve o resultado com `score`, ou `null` | Campo para colar o código na tela de recordes |
+| Chefe final | Eventos `boss:final` com `{ bossId }` e `boss:phase` com `{ bossId, phase, formId }`; fase de 1 a 3 | Apresentação, troca de forma e tema musical |
+| Música crescente | `scene.runSeconds` vai de 0 a `FINAL_BOSS_SEC` (840) | Intensidade conforme esse valor |
+
+Os eventos saem de `scene.events`. A Tríade usa hoje a arte dos três Arcontes.
+
 ## Pedidos
 
 Formato: `- [ ] De -> Para: o que precisa, em qual arquivo e por quê`
@@ -29,3 +46,4 @@ _Nenhum pedido aberto._
 Formato: `- Agente: o que mudou, PR, testes rodados e capturas`
 
 - Claude (`claude/c1-base`): B1 a B6 e B9 corrigidos com testes (`npm run qa:regression`); métodos de volume e mudo em `SaveManager`; `#zoeira-badge` controlado por `UIManager.setZoeira`; evento `boss:telegraph` com `{ bossId, x, y, radius, durationMs }`; simulador em `npm run sim`; chefes mais fracos até os 5 minutos.
+- Claude (`claude/c2-final-e-recordes`): chefe final aos 14:00 do relógio, vitória, pontuação, recordes, Desafio do Dia, código de resultado e talentos mais fracos. Testes em `npm run qa:regression`.

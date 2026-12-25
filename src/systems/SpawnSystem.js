@@ -5,6 +5,7 @@ import {
   MAIN_BOSS_TEMPLATES,
   PETS_DATA,
   CHEST_DROP_ITEMS,
+  FINAL_BOSS_TEMPLATE,
   getMilestoneScaling
 } from '../config/enemiesData.js';
 import { ELEMENTS } from '../config/elementsData.js';
@@ -13,6 +14,7 @@ import Boss from '../entities/Boss.js';
 import Pet from '../entities/Pet.js';
 import saveManager from './SaveManager.js';
 import soundManager from './SoundManager.js';
+import { FINAL_BOSS_SEC } from './RunResult.js';
 
 export class SpawnSystem {
   constructor(scene) {
@@ -37,6 +39,7 @@ export class SpawnSystem {
     this.mainBossIndex = 0;
     this.lastMilestoneBossLevel = 0;
     this.milestoneBossIndex = 0;
+    this.finalBossSpawned = false;
   }
 
   initStarterPets(player) {
@@ -100,11 +103,13 @@ export class SpawnSystem {
     }
 
     // 4. Mini-Bosses (every 75s after 1m) & Main Bosses (every 2.5m)
-    if (runSeconds >= this.nextMiniBossSec) {
+    // Depois do chefe final nenhum outro chefe aparece: derrotá-lo encerra a partida
+    if (runSeconds >= FINAL_BOSS_SEC && !this.finalBossSpawned) this.spawnFinalBossNow();
+    if (!this.finalBossSpawned && runSeconds >= this.nextMiniBossSec) {
       this.nextMiniBossSec += this.miniBossIntervalSec;
       this.spawnMiniBossNow();
     }
-    if (runSeconds >= this.nextMainBossSec) {
+    if (!this.finalBossSpawned && runSeconds >= this.nextMainBossSec) {
       this.nextMainBossSec += this.mainBossIntervalSec;
       this.spawnMainBossNow();
     }
@@ -112,7 +117,7 @@ export class SpawnSystem {
     // 5. Decennial Milestone Apex Boss (spawns every 10 player levels: Lv.10, 20, 30...)
     // Marcos pulados por vários níveis de uma vez entram em fila. O Titã espera qualquer outro chefe cair.
     const nextMilestone = this.lastMilestoneBossLevel + 10;
-    if (player.level >= nextMilestone && !this.getActiveBoss()) {
+    if (!this.finalBossSpawned && player.level >= nextMilestone && !this.getActiveBoss()) {
       this.lastMilestoneBossLevel = nextMilestone;
       this.spawnMilestoneBossNow(player, nextMilestone);
     }
@@ -179,13 +184,13 @@ export class SpawnSystem {
   }
 
   spawnRandomMobAroundPlayer(player, minuteT, killsK) {
-    const angle = Math.random() * Math.PI * 2;
-    const dist = 540 + Math.random() * 140;
+    const angle = this.scene.rng.next('ondas') * Math.PI * 2;
+    const dist = 540 + this.scene.rng.next('ondas') * 140;
     const x = player.sprite.x + Math.cos(angle) * dist;
     const y = player.sprite.y + Math.sin(angle) * dist;
 
     const poolMax = Math.min(ENEMY_TYPES.length, 2 + Math.floor(minuteT));
-    const typeData = ENEMY_TYPES[Math.floor(Math.random() * poolMax)];
+    const typeData = ENEMY_TYPES[Math.floor(this.scene.rng.next('ondas') * poolMax)];
     return this.spawnEnemyAt(x, y, typeData, minuteT, killsK);
   }
 
@@ -248,7 +253,7 @@ export class SpawnSystem {
       }
     } else if (eventData.id === 'elemental_convergence') {
       const elemKeys = Object.keys(ELEMENTS);
-      const chosenElem = elemKeys[Math.floor(Math.random() * elemKeys.length)];
+      const chosenElem = elemKeys[Math.floor(this.scene.rng.next('hordas') * elemKeys.length)];
       const elemColor = ELEMENTS[chosenElem].color;
       for (let i = 0; i < 28; i++) {
         const ang = (Math.PI * 2 * i) / 28;
@@ -282,7 +287,7 @@ export class SpawnSystem {
     const template = MINI_BOSS_TEMPLATES[this.miniBossIndex % MINI_BOSS_TEMPLATES.length];
     this.miniBossIndex += 1;
 
-    const angle = Math.random() * Math.PI * 2;
+    const angle = this.scene.rng.next('minichefes') * Math.PI * 2;
     const x = player.sprite.x + Math.cos(angle) * 340;
     const y = player.sprite.y + Math.sin(angle) * 340;
     const minuteT = this.scene.runSeconds / 60;
@@ -301,7 +306,7 @@ export class SpawnSystem {
     const template = MAIN_BOSS_TEMPLATES[this.mainBossIndex % MAIN_BOSS_TEMPLATES.length];
     this.mainBossIndex += 1;
 
-    const angle = Math.random() * Math.PI * 2;
+    const angle = this.scene.rng.next('chefes') * Math.PI * 2;
     const x = player.sprite.x + Math.cos(angle) * 360;
     const y = player.sprite.y + Math.sin(angle) * 360;
     const minuteT = this.scene.runSeconds / 60;
@@ -317,12 +322,29 @@ export class SpawnSystem {
     return boss;
   }
 
+  spawnFinalBossNow() {
+    const player = this.scene.player;
+    if (!player) return null;
+    this.finalBossSpawned = true;
+
+    const { x, y } = player.sprite;
+    const boss = new Boss(this.scene, x, y - 300, FINAL_BOSS_TEMPLATE, this.scene.runSeconds / 60, player.kills, true);
+    this.enemies.push(boss);
+
+    this.scene.isTimerLockedByBoss = true;
+    this.scene.setBossAtmosphere(true, true);
+    soundManager.playBossSpawn();
+    this.scene.uiManager?.showBanner('🌘 CHEFE FINAL: A TRÍADE DO ECLIPSE! DERROTE-A PARA VENCER!', '#c084fc');
+    this.scene.events.emit('boss:final', { bossId: FINAL_BOSS_TEMPLATE.id });
+    return boss;
+  }
+
   spawnMilestoneBossNow(player, milestoneLevel) {
     if (!player) return null;
     const baseTemplate = MAIN_BOSS_TEMPLATES[this.milestoneBossIndex % MAIN_BOSS_TEMPLATES.length];
     this.milestoneBossIndex += 1;
 
-    const angle = Math.random() * Math.PI * 2;
+    const angle = this.scene.rng.next('titas') * Math.PI * 2;
     const x = player.sprite.x + Math.cos(angle) * 360;
     const y = player.sprite.y + Math.sin(angle) * 360;
     const minuteT = this.scene.runSeconds / 60;
@@ -366,8 +388,8 @@ export class SpawnSystem {
   }
 
   spawnTreasureChestAtRandom(player) {
-    const angle = Math.random() * Math.PI * 2;
-    const dist = 580 + Math.random() * 260;
+    const angle = this.scene.rng.next('baus') * Math.PI * 2;
+    const dist = 580 + this.scene.rng.next('baus') * 260;
     return this.createTreasureChest(
       player.sprite.x + Math.cos(angle) * dist,
       player.sprite.y + Math.sin(angle) * dist
@@ -387,7 +409,7 @@ export class SpawnSystem {
 
     const sprite = this.scene.add.image(x, y, 'treasure_chest').setDepth(9);
     const chest = {
-      id: `chest_${Date.now()}_${Math.random()}`,
+      id: `chest_${Date.now()}_${this.chests.length}`,
       type: 'chest',
       x,
       y,
@@ -402,8 +424,8 @@ export class SpawnSystem {
   }
 
   spawnPetCageAtRandom(player) {
-    const angle = Math.random() * Math.PI * 2;
-    const dist = 540 + Math.random() * 240;
+    const angle = this.scene.rng.next('jaulas') * Math.PI * 2;
+    const dist = 540 + this.scene.rng.next('jaulas') * 240;
     return this.createPetCage(
       player.sprite.x + Math.cos(angle) * dist,
       player.sprite.y + Math.sin(angle) * dist
@@ -418,14 +440,14 @@ export class SpawnSystem {
 
   createPetCage(x, y) {
     const rescuablePool = PETS_DATA.filter((p) => !p.exclusiveTo);
-    const petData = rescuablePool[Math.floor(Math.random() * rescuablePool.length)];
+    const petData = rescuablePool[Math.floor(this.scene.rng.next('pets') * rescuablePool.length)];
 
     const glow = this.scene.add.circle(x, y, 36, 0x10b981, 0.22).setDepth(5);
     const petPreview = this.scene.add.sprite(x, y, petData.spriteKey, 0).setDepth(8).setScale(0.85);
     const sprite = this.scene.add.image(x, y, 'pet_cage').setDepth(9);
 
     const cage = {
-      id: `cage_${Date.now()}_${Math.random()}`,
+      id: `cage_${Date.now()}_${this.cages.length}`,
       type: 'cage',
       x,
       y,
@@ -442,8 +464,8 @@ export class SpawnSystem {
   }
 
   spawnEnvironmentalHazard(player, forcedKind = null) {
-    const angle = Math.random() * Math.PI * 2;
-    const dist = 260 + Math.random() * 240;
+    const angle = this.scene.rng.next('perigos') * Math.PI * 2;
+    const dist = 260 + this.scene.rng.next('perigos') * 240;
     const x = player.sprite.x + Math.cos(angle) * dist;
     const y = player.sprite.y + Math.sin(angle) * dist;
 
@@ -533,11 +555,11 @@ export class SpawnSystem {
     const player = this.scene.player;
     if (!player) return;
 
-    const goldBonus = Math.round((35 + Math.floor(Math.random() * 25)) * player.xpGoldMult);
+    const goldBonus = Math.round((35 + Math.floor(this.scene.rng.next('ouro-do-bau') * 25)) * player.xpGoldMult);
     player.goldEarned += goldBonus;
     saveManager.addGold(goldBonus);
 
-    const drop = CHEST_DROP_ITEMS[Math.floor(Math.random() * CHEST_DROP_ITEMS.length)];
+    const drop = this.scene.rng.pick('itens-do-bau', CHEST_DROP_ITEMS);
     this.applyChestDropItem(drop, chest.x, chest.y);
   }
 
@@ -558,7 +580,7 @@ export class SpawnSystem {
         break;
 
       case 'awakening_tome': {
-        const roll = Math.random();
+        const roll = this.scene.rng.next('tomo');
         const levels = roll < 0.15 ? 10 : roll < 0.45 ? 5 : 2;
         player.gainInstantLevels(levels);
         break;
@@ -633,6 +655,7 @@ export class SpawnSystem {
     const player = this.scene.player;
     if (player) {
       player.kills += 1;
+      if (wasMainBoss || wasMiniBoss) player.bossesDefeated += 1;
       if (goldReward > 0) {
         player.goldEarned += goldReward;
         saveManager.addGold(goldReward);
@@ -640,6 +663,11 @@ export class SpawnSystem {
         player.goldEarned += 5;
         saveManager.addGold(5);
       }
+    }
+
+    if (enemy.isFinalBoss) {
+      this.scene.handleVictory();
+      return;
     }
 
     this.scene.gemManager?.spawnGem(ex, ey, xpVal, wasMainBoss || wasMiniBoss);
@@ -674,7 +702,7 @@ export class SpawnSystem {
     for (const e of copy) {
       if (!e || e.isDead) continue;
       if (isReaperDrop && (e.isBoss || e.isMiniBoss)) {
-        if (Math.random() < 0.05) {
+        if (this.scene.rng.next('foice') < 0.05 && !e.isFinalBoss) {
           this.onEnemyKilled(e);
         } else {
           e.hp = Math.max(1, Math.round(e.hp * 0.75));

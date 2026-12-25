@@ -9,6 +9,8 @@ import saveManager from '../systems/SaveManager.js';
 import soundManager from '../systems/SoundManager.js';
 import LightingSystem from '../systems/LightingSystem.js';
 import FloatingTextSystem from '../systems/FloatingTextSystem.js';
+import RunRandom from '../systems/RunRandom.js';
+import { computeScore, getDailyChallenge, getTodayKey } from '../systems/RunResult.js';
 
 export class GameScene extends Phaser.Scene {
   constructor() {
@@ -16,7 +18,13 @@ export class GameScene extends Phaser.Scene {
   }
 
   init(data) {
-    this.selectedCharacterId = data?.characterId || saveManager.getSelectedCharacterId() || 'petrus';
+    this.daily = data?.daily ? getDailyChallenge() : null;
+    this.selectedCharacterId =
+      this.daily?.characterId || data?.characterId || saveManager.getSelectedCharacterId() || 'petrus';
+    this.rng = new RunRandom(this.daily?.seed);
+    this.runDateKey = this.daily?.dateKey || getTodayKey();
+    this.levelUpsDone = 0;
+    this.isVictory = false;
     this.runSeconds = 0;
     this.gameTimeMs = 0; // Relógio de combate: só avança com a partida rodando
     this.isZoeira = false;
@@ -90,12 +98,15 @@ export class GameScene extends Phaser.Scene {
     this.scale.on('resize', this.onResizeBound);
     this.setBossAtmosphere(false, false);
     uiManager.updateHud();
+    if (this.daily) {
+      uiManager.showBanner(`📅 DESAFIO DO DIA: ${this.player.characterData.name.toUpperCase()}, SEM TALENTOS!`, '#38bdf8');
+    }
 
     // Global Restart / Return to Menu listeners
     this.onRestartBound = () => {
       this.cleanupListeners();
       saveManager.endSandbox();
-      this.scene.restart({ characterId: saveManager.getSelectedCharacterId() });
+      this.scene.restart({ characterId: saveManager.getSelectedCharacterId(), daily: Boolean(this.daily) });
     };
     this.onReturnMenuBound = () => {
       this.cleanupListeners();
@@ -433,6 +444,7 @@ export class GameScene extends Phaser.Scene {
   }
 
   onLevelUpChoiceCompleted() {
+    this.levelUpsDone += 1;
     this.pendingLevelUps = Math.max(0, this.pendingLevelUps - 1);
     if (this.pendingLevelUps > 0 && !this.isGameOver) {
       uiManager.openLevelUpModal();
@@ -442,8 +454,17 @@ export class GameScene extends Phaser.Scene {
     this.syncPause();
   }
 
+  handleVictory() {
+    this.finishRun(true);
+  }
+
   handleGameOver() {
+    this.finishRun(false);
+  }
+
+  finishRun(victory) {
     if (this.isGameOver) return;
+    this.isVictory = victory;
     this.isGameOver = true;
     this.syncPause();
 
@@ -454,7 +475,25 @@ export class GameScene extends Phaser.Scene {
       goldEarned: this.player.goldEarned
     });
 
-    uiManager.showGameOverAnalytics();
+    this.result = this.buildResult();
+    const isRecord = saveManager.recordResult(this.result);
+    uiManager.showGameOverAnalytics(isRecord);
+    this.events.emit('run:ended', { result: this.result, isRecord, isZoeira: this.isZoeira });
+  }
+
+  buildResult() {
+    const result = {
+      mode: this.daily ? 'daily' : 'normal',
+      dateKey: this.runDateKey,
+      characterId: this.player.characterData.id,
+      victory: this.isVictory,
+      clockSec: Math.floor(this.runSeconds),
+      timeSec: Math.floor(this.gameTimeMs / 1000),
+      level: this.player.level,
+      kills: this.player.kills,
+      bosses: this.player.bossesDefeated
+    };
+    return { ...result, score: computeScore(result) };
   }
 
   update(_time, deltaMs) {

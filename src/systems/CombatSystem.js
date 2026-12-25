@@ -168,7 +168,7 @@ export class CombatSystem {
         slot.cooldownTimer = slot.data.cooldown;
         this.castSkillFromOrigin(player.sprite.x, player.sprite.y, player, slot, timeMs, true);
 
-        // Spectral Clones fire exact copies of all active skills!
+        // Spectral Clones copy all active skills!
         for (const clone of player.clones) {
           if (clone.sprite?.active) {
             AnimationSystem.playCastAnimation(clone.sprite);
@@ -295,7 +295,7 @@ export class CombatSystem {
         lvlDmgScale *
         player.damageMult *
         (isSeismic ? 1.5 : 1.0) *
-        (isMainPlayer ? 1.0 : 0.65)
+        (isMainPlayer ? 1.0 : 0.35)
     );
 
     const extraLvlProj = Math.floor(lvl / 2);
@@ -773,7 +773,8 @@ export class CombatSystem {
       }
     }
 
-    const finalDamage = Math.max(1, Math.round(rawDamage * elemMult * armorMult * critMult));
+    const hitDamage = Math.max(1, Math.round(rawDamage * elemMult * armorMult * critMult));
+    const finalDamage = enemy.limitDamage ? enemy.limitDamage(hitDamage) : hitDamage;
     enemy.hp -= finalDamage;
 
     // Record DPS stats
