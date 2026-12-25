@@ -7,6 +7,7 @@
  */
 
 import { BossVfx } from '../vfx/BossVfx.js';
+import { SupremeVfx } from '../vfx/SupremeVfx.js';
 
 export class LightingSystem {
   constructor(scene) {
@@ -22,6 +23,7 @@ export class LightingSystem {
 
     this.initLightingCanvas();
     this.bossVfx = new BossVfx(scene);
+    this.supremeVfx = new SupremeVfx(scene);
   }
 
   initLightingCanvas() {
@@ -65,6 +67,7 @@ export class LightingSystem {
 
   update(timeMs, player, projectiles = [], torches = []) {
     if (this.bossVfx) this.bossVfx.update(timeMs);
+    if (this.supremeVfx) this.supremeVfx.update();
     if (!this.enabled || !this.ctx || !this.lightSprite || !player || !player.sprite) return;
 
     const ctx = this.ctx;
