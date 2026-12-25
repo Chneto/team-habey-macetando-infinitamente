@@ -3,8 +3,9 @@ import os from 'node:os';
 import { spawn } from 'node:child_process';
 import { chromium } from 'playwright';
 import { warmUpWebGL } from './warm_browser.mjs';
+import { getFreePort } from './free_port.mjs';
 
-const PORT = 5179;
+const PORT = await getFreePort();
 const URL = `http://127.0.0.1:${PORT}/`;
 
 function startViteServer() {

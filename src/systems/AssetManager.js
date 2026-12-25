@@ -1,4 +1,5 @@
 import { CHARACTERS_DATA } from '../config/charactersData.js';
+import { BIOMES } from '../config/biomesData.js';
 import { ENEMY_TYPES, MINI_BOSS_TEMPLATES, MAIN_BOSS_TEMPLATES, FINAL_BOSS_TEMPLATE, PETS_DATA } from '../config/enemiesData.js';
 
 export class AssetManager {
@@ -45,6 +46,9 @@ export class AssetManager {
     scene.load.image('treasure_chest', 'assets/sprites/treasure_chest.png');
     scene.load.image('pet_cage', 'assets/sprites/pet_cage.png');
     scene.load.image('arcane_floor', 'assets/sprites/arcane_floor.png');
+    for (const biome of BIOMES) {
+      scene.load.image(biome.floorKey, `assets/sprites/${biome.floorKey}.png`);
+    }
   }
 
   static ensureAllAssets(scene) {

@@ -15,6 +15,7 @@ import Pet from '../entities/Pet.js';
 import saveManager from './SaveManager.js';
 import soundManager from './SoundManager.js';
 import { FINAL_BOSS_SEC } from './RunResult.js';
+import { BIOMES, getBiomeIndex, pickMob } from '../config/biomesData.js';
 
 export class SpawnSystem {
   constructor(scene) {
@@ -111,7 +112,7 @@ export class SpawnSystem {
     }
     if (!this.finalBossSpawned && runSeconds >= this.nextMainBossSec) {
       this.nextMainBossSec += this.mainBossIntervalSec;
-      this.spawnMainBossNow();
+      this.spawnMainBossNow(BIOMES[getBiomeIndex(runSeconds)].bossId);
     }
 
     // 5. Decennial Milestone Apex Boss (spawns every 10 player levels: Lv.10, 20, 30...)
@@ -190,7 +191,8 @@ export class SpawnSystem {
     const y = player.sprite.y + Math.sin(angle) * dist;
 
     const poolMax = Math.min(ENEMY_TYPES.length, 2 + Math.floor(minuteT));
-    const typeData = ENEMY_TYPES[Math.floor(this.scene.rng.next('ondas') * poolMax)];
+    const biome = BIOMES[getBiomeIndex(this.scene.runSeconds)];
+    const typeData = pickMob(ENEMY_TYPES.slice(0, poolMax), biome, this.scene.rng.next('ondas'));
     return this.spawnEnemyAt(x, y, typeData, minuteT, killsK);
   }
 
@@ -300,11 +302,15 @@ export class SpawnSystem {
     return miniBoss;
   }
 
-  spawnMainBossNow() {
+  /** Sem bossId, percorre os três em ordem (painel DEV). */
+  spawnMainBossNow(bossId = null) {
     const player = this.scene.player;
     if (!player) return null;
-    const template = MAIN_BOSS_TEMPLATES[this.mainBossIndex % MAIN_BOSS_TEMPLATES.length];
-    this.mainBossIndex += 1;
+    let template = MAIN_BOSS_TEMPLATES.find((b) => b.id === bossId);
+    if (!template) {
+      template = MAIN_BOSS_TEMPLATES[this.mainBossIndex % MAIN_BOSS_TEMPLATES.length];
+      this.mainBossIndex += 1;
+    }
 
     const angle = this.scene.rng.next('chefes') * Math.PI * 2;
     const x = player.sprite.x + Math.cos(angle) * 360;
