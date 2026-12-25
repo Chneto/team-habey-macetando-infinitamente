@@ -229,11 +229,13 @@ export class AnimationSystem {
     const t = timeMs * 0.001;
     const pulse = 0.5 + 0.5 * Math.sin(t * 3.5);
 
-    // Subtle ground shadow + arcane class ring under feet
-    g.fillStyle(0x05050a, 0.45);
-    g.fillEllipse(0, 22, 34, 12);
-    g.lineStyle(1.6, layer.accentColor, 0.32 + pulse * 0.18);
-    g.strokeEllipse(0, 22, 36 + pulse * 3, 13 + pulse * 1.5);
+    // High-readability ground shadow + luminous arcane silhouette halo under the mage
+    g.fillStyle(0x03050a, 0.65);
+    g.fillEllipse(0, 22, 42, 16);
+    g.fillStyle(layer.accentColor, 0.14 + pulse * 0.08);
+    g.fillCircle(0, 2, 28 + pulse * 3);
+    g.lineStyle(2.2, layer.accentColor, 0.65 + pulse * 0.25);
+    g.strokeEllipse(0, 22, 40 + pulse * 3, 15 + pulse * 1.5);
 
     // Temporary Chest / Pet Buff Rings (Fury Chalice / Rock Golem Seismic)
     if (player && timeMs < player.furyBuffUntil) {
