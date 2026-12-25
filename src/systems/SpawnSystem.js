@@ -328,13 +328,12 @@ export class SpawnSystem {
     this.finalBossSpawned = true;
 
     const { x, y } = player.sprite;
-    const boss = new Boss(this.scene, x, y - 300, FINAL_BOSS_TEMPLATE, this.scene.runSeconds / 60, player.kills, true);
+    const boss = new Boss(this.scene, x + 330, y, FINAL_BOSS_TEMPLATE, this.scene.runSeconds / 60, player.kills, true);
     this.enemies.push(boss);
 
     this.scene.isTimerLockedByBoss = true;
     this.scene.setBossAtmosphere(true, true);
     soundManager.playBossSpawn();
-    this.scene.uiManager?.showBanner('🌘 CHEFE FINAL: A TRÍADE DO ECLIPSE! DERROTE-A PARA VENCER!', '#c084fc');
     this.scene.events.emit('boss:final', { bossId: FINAL_BOSS_TEMPLATE.id });
     return boss;
   }

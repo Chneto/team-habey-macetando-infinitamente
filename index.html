@@ -37,6 +37,8 @@
           </div>
           <button id="btn-open-shop" class="btn-arcane">🏛️ Loja de Talentos</button>
           <button id="btn-open-grimoire" class="btn-arcane">📖 Grimório & Sinergias</button>
+          <button id="btn-open-records" class="btn-arcane">🏆 Recordes</button>
+          <button id="btn-daily-challenge" class="btn-arcane-gold">📅 Desafio do Dia</button>
           <button id="btn-start-game" class="btn-primary-glow">⚔️ INICIAR PARTIDA</button>
         </div>
       </header>
@@ -68,6 +70,31 @@
           <button id="btn-close-grimoire" class="btn-close" aria-label="Fechar Grimório Arcano">✕</button>
         </div>
         <div id="grimoire-content" class="grimoire-scroll"></div>
+      </div>
+    </div>
+
+    <!-- RECORDS & FRIEND CODE COMPARATOR MODAL -->
+    <div id="records-modal" class="modal-backdrop hidden interactive" role="dialog" aria-modal="true" aria-hidden="true" aria-labelledby="records-modal-title">
+      <div class="modal-window modal-large">
+        <div class="modal-header">
+          <h2 id="records-modal-title">🏆 Recordes Locais &amp; Comparador de Amigos</h2>
+          <button id="btn-close-records" class="btn-close" aria-label="Fechar Recordes">✕</button>
+        </div>
+
+        <div class="friend-compare-box">
+          <h3>🤝 Comparar Código de Resultado</h3>
+          <div class="friend-compare-row">
+            <input id="friend-code-input" type="text" class="friend-code-input" placeholder="Cole aqui a mensagem ou código HB1-... de um amigo" aria-label="Código de resultado do amigo" />
+            <button id="btn-compare-code" class="btn-arcane-gold">🔍 Comparar</button>
+          </div>
+          <div id="friend-code-result" class="friend-code-result"></div>
+        </div>
+
+        <h3 class="records-section-title">📅 Desafio do Dia</h3>
+        <div id="records-daily-list" class="records-daily-list"></div>
+
+        <h3 class="records-section-title">🧙‍♂️ Top 5 por Mago (Partida Normal)</h3>
+        <div id="records-normal-list" class="records-normal-grid"></div>
       </div>
     </div>
 
@@ -125,6 +152,12 @@
 
       <!-- Dynamic Horde / Chest Event Banner -->
       <div id="event-banner" class="event-banner hidden"></div>
+
+      <!-- Final Boss / Archon Phase Cinematic Intro Banner -->
+      <div id="boss-intro-banner" class="boss-intro-banner hidden" role="status" aria-live="polite">
+        <div class="boss-intro-title">👑 TRÍADE DO ECLIPSE</div>
+        <div class="boss-intro-sub">CHEFE FINAL • 3 FORMAS</div>
+      </div>
 
       <!-- Off-Screen Edge Indicator Arrows (Gold Chests & Green Pet Cages) -->
       <div id="edge-indicators" class="edge-indicators-layer"></div>
@@ -244,13 +277,17 @@
       </div>
     </div>
 
-    <!-- GAME OVER & DPS ANALYTICS REPORT MODAL -->
+    <!-- GAME OVER / VICTORY & DPS ANALYTICS REPORT MODAL -->
     <div id="gameover-modal" class="modal-backdrop hidden interactive" role="dialog" aria-modal="true" aria-hidden="true" aria-labelledby="gameover-modal-title">
       <div class="modal-window modal-large">
         <div class="modal-header">
           <h2 id="gameover-modal-title">📊 RELATÓRIO FINAL DA PARTIDA &amp; ANALYTICS DE DPS</h2>
         </div>
+        <div id="victory-banner" class="victory-banner hidden"></div>
         <div id="gameover-summary" class="gameover-summary-row"></div>
+        <div id="result-card-wrap" class="result-card-wrap hidden">
+          <canvas id="result-card-canvas" width="720" height="360"></canvas>
+        </div>
         <div class="dps-table-container">
           <table class="dps-table">
             <thead>
@@ -267,6 +304,8 @@
         <div class="gameover-actions">
           <button id="btn-gameover-restart" class="btn-primary-glow">🔄 JOGAR NOVAMENTE</button>
           <button id="btn-gameover-select-char" class="btn-arcane-gold">🧙‍♂️ ESCOLHER OUTRO MAGO</button>
+          <button id="btn-share-result" class="btn-arcane">📋 COPIAR RESULTADO</button>
+          <button id="btn-download-result-card" class="btn-arcane-gold">🖼️ BAIXAR CARTÃO (PNG)</button>
           <button id="btn-gameover-menu" class="btn-arcane">🏠 VOLTAR AO MENU</button>
         </div>
       </div>

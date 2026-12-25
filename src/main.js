@@ -3,6 +3,7 @@ import BootScene from './scenes/BootScene.js';
 import MenuScene from './scenes/MenuScene.js';
 import GameScene from './scenes/GameScene.js';
 import './ui/components/AudioControls.js';
+import './ui/components/Ciclo2Ui.js';
 
 const config = {
   type: Phaser.AUTO,

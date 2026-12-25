@@ -43,7 +43,8 @@ export class ElementalReactionMatrix {
           damagePerTick: Math.round(reactionDmg * 0.45),
           element: 'fire',
           color: reaction.color,
-          slowPct: 0.40
+          slowPct: 0.40,
+          asReaction: true
         });
         break;
       }
@@ -75,7 +76,7 @@ export class ElementalReactionMatrix {
       }
 
       case 'superconductor': {
-        combatSystem.castChainLightning(ex, ey, 1, reactionDmg, reaction.chainTargets, null, null);
+        combatSystem.castChainLightning(ex, ey, 1, reactionDmg, reaction.chainTargets, null, null, null, null, false, true);
         if (player) {
           for (const slot of player.activeSkills.values()) {
             slot.cooldownTimer = Math.max(0, slot.cooldownTimer - reaction.cooldownReductionMs);
@@ -117,7 +118,6 @@ export class ElementalReactionMatrix {
       }
     }
 
-    combatSystem.reactionDamageTotal += reactionDmg;
     return reaction;
   }
 }

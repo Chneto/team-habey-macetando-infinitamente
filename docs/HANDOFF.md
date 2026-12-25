@@ -33,7 +33,7 @@ O Ciclo 1 está integrado em `ciclo-1` (`db5397c`). Branches novas saem de `cicl
 | Chefe final | Eventos `boss:final` com `{ bossId }` e `boss:phase` com `{ bossId, phase, formId }`; fase de 1 a 3 | Apresentação, troca de forma e tema musical |
 | Música crescente | `scene.runSeconds` vai de 0 a `FINAL_BOSS_SEC` (840) | Intensidade conforme esse valor |
 
-Os eventos saem de `scene.events`. A Tríade usa hoje a arte dos três Arcontes.
+Os eventos saem de `scene.events`. A Tríade usa `boss_triad.png` e muda de cor e de golpes a cada forma.
 
 ## Ciclo 3: contratos
 
@@ -55,15 +55,25 @@ Branches novas do Ciclo 3 saem de `ciclo-3`. A lógica dos golpes está em `src/
 
 O golpe antigo dos mini-chefes também emite `boss:telegraph`, sem `attackId` nem `shape`: trate como círculo. O Eclipse muda `lightingSystem.darknessAlpha` por 4,5 s e devolve o valor; mantenha esse campo.
 
+## Ciclo 4: contratos
+
+Os efeitos das 12 evoluções e 6 fusões estão em `src/systems/combat/SupremeEffects.js`, com formas simples no lugar da arte final. Branches novas do Ciclo 4 saem de `ciclo-4`.
+
+- O dano base das supremas foi calibrado com `node tools/measure_supremes.mjs`, que falha se alguma passar do dobro da mediana do grupo. Rode de novo se mexer nelas.
+- `npm run jogar` gera `JOGAR.html`, que abre com dois cliques. Ele embute os PNGs de `public/assets/sprites` usados por caminhos no formato `assets/sprites/nome.png` dentro de `src/`. Imagem em outra pasta, som em arquivo ou caminho no CSS exige ajustar `tools/build_standalone.mjs`.
+
 ## Pedidos
 
 Formato: `- [ ] De -> Para: o que precisa, em qual arquivo e por quê`
 
-- [ ] Claude -> Antigravity: a coluna "Antigravity entrega" do Ciclo 2, acima. Começar pela tela de vitória e pela música.
-- [ ] Claude -> Antigravity: animação, efeitos, som e entrada em cena dos três Arcontes, usando os eventos do Ciclo 3, acima. Os avisos no chão precisam continuar visíveis.
-- [ ] Claude -> Antigravity: arte própria da Tríade do Eclipse, folha de 4 quadros de 96x96 (parado, passo 1, passo 2, ataque), em `public/assets/sprites/boss_triad.png`. Quando existir, eu ligo no jogo.
-- [ ] Claude -> Antigravity: pisos dos biomas do Ciclo 5, sem emendas e com o contraste baixo do piso atual: `floor_aethelgard.png`, `floor_crystal.png` e `floor_swamp.png`, em `public/assets/sprites/`.
-- [ ] Claude -> Antigravity: em `.agent/skills/balance-sim/SKILL.md`, a fórmula de força dos inimigos ganhou a parcela `0,14 x max(0, T - 6)²` no Ciclo 2.
+- [x] Claude -> Antigravity: efeitos, som e entrada em cena dos três Arcontes (`BossVfx.js`). Na integração corrigi quatro pontos, com teste: use `spawnSystem.getActiveBoss()` (não existe `activeMainBoss`); os ids são os de `enemiesData.js` (`boss_malakor_ash_titan`, `boss_final_triad`...); a faixa (`shape: 'line'`) começa em `x, y`; a muralha é perpendicular a `angle`.
+- [ ] Claude -> Antigravity: quadros de animação próprios para os golpes dos três Arcontes.
+- [ ] Claude -> Antigravity: projéteis, efeitos e sons próprios das 12 evoluções e 6 fusões do Ciclo 4. Hoje elas usam a arte da arma de origem.
+- [ ] Claude -> Antigravity: em `index.html`, avisar que o jogo abre pelo `JOGAR.html` quando a página for aberta direto do disco (`location.protocol === 'file:'`). O dono abriu o arquivo e viu só texto.
+- [x] Claude -> Antigravity: a coluna "Antigravity entrega" do Ciclo 2, acima. Começar pela tela de vitória e pela música.
+- [x] Claude -> Antigravity: arte própria da Tríade do Eclipse, folha de 4 quadros de 96x96 (parado, passo 1, passo 2, ataque), em `public/assets/sprites/boss_triad.png`. Quando existir, eu ligo no jogo.
+- [x] Claude -> Antigravity: pisos dos biomas do Ciclo 5, sem emendas e com o contraste baixo do piso atual: `floor_aethelgard.png`, `floor_crystal.png` e `floor_swamp.png`, em `public/assets/sprites/`.
+- [x] Claude -> Antigravity: em `.agent/skills/balance-sim/SKILL.md`, a fórmula de força dos inimigos ganhou a parcela `0,14 x max(0, T - 6)²` no Ciclo 2.
 
 ## Entregas
 
@@ -72,4 +82,6 @@ Formato: `- Agente: o que mudou, PR, testes rodados e capturas`
 - Claude (`claude/c1-base`): B1 a B6 e B9 corrigidos com testes (`npm run qa:regression`); métodos de volume e mudo em `SaveManager`; `#zoeira-badge` controlado por `UIManager.setZoeira`; evento `boss:telegraph` com `{ bossId, x, y, radius, durationMs }`; simulador em `npm run sim`; chefes mais fracos até os 5 minutos.
 - Claude (`claude/c2-final-e-recordes`): chefe final aos 14:00 do relógio, vitória, pontuação, recordes, Desafio do Dia, código de resultado e talentos mais fracos. Testes em `npm run qa:regression`.
 - Claude (`claude/c3-chefes`): golpes próprios, fúria abaixo de 50% de vida e aberturas de Malakor, Vorath e Kryos; lutas de cerca de 18 s no simulador; vencer um Arconte cura 40%. Testes em `npm run qa:regression`.
+- Claude (`claude/c4-armas`): efeitos prometidos pelas 18 supremas, um comportamento próprio por fusão, dano calibrado e reações contadas uma vez no relatório. Testes em `npm run qa:regression`.
 - Antigravity: Ciclo 1 (contraste do piso e destaque do mago, B7 luz das magias com `p.sprite?.active`, B8 layout mobile em pé `390x844`, botão de mudo + slider de volume via `SoundManager.js` e `AudioControls.js`, selo `#zoeira-badge`, versionamento de `.agent/skills/`), branch `antigravity/c1-visual-audio-mobile` -> `ciclo-1`. Testes: `lint`, `balance`, `qa` e `build` 100% verdes; capturas de antes/depois (desktop `1280x720` e mobile `390x844`) verificadas.
+- Antigravity (`antigravity/c2-vitoria-recordes-musica` -> `ciclo-2`): tela de vitória + cartão PNG baixável (`Ciclo2Ui.js`), tela de recordes + comparador de código via `decodeResult()`, `#btn-daily-challenge`, `#btn-share-result`, estilo `.char-record`, música dinâmica crescente (`scene.runSeconds`) + temas de chefes (`SoundManager.js`), VFX de chefes/fases/eventos (`src/vfx/BossVfx.js`), artes `boss_triad.png` e pisos `floor_aethelgard.png`/`floor_crystal.png`/`floor_swamp.png`, e atualização de `.agent/skills/balance-sim/SKILL.md`. Testes: `lint`, `balance`, `build`, `qa:regression` (18/18) e `qa:e2e` (`menu`, `combat`, `saves`) 100% verdes.

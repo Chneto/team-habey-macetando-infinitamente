@@ -6,6 +6,8 @@
  * - Renderização suave com Canvas Texture dinâmica otimizada sem impacto de GC.
  */
 
+import { BossVfx } from '../vfx/BossVfx.js';
+
 export class LightingSystem {
   constructor(scene) {
     this.scene = scene;
@@ -19,6 +21,7 @@ export class LightingSystem {
     this.darknessAlpha = 0.56; // Penumbra gótica equilibrada para legibilidade de combate
 
     this.initLightingCanvas();
+    this.bossVfx = new BossVfx(scene);
   }
 
   initLightingCanvas() {
@@ -61,6 +64,7 @@ export class LightingSystem {
   }
 
   update(timeMs, player, projectiles = [], torches = []) {
+    if (this.bossVfx) this.bossVfx.update(timeMs);
     if (!this.enabled || !this.ctx || !this.lightSprite || !player || !player.sprite) return;
 
     const ctx = this.ctx;
@@ -146,6 +150,10 @@ export class LightingSystem {
   }
 
   destroy() {
+    if (this.bossVfx) {
+      this.bossVfx.destroy();
+      this.bossVfx = null;
+    }
     if (this.lightSprite) {
       this.lightSprite.destroy();
       this.lightSprite = null;

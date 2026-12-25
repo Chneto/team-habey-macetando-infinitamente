@@ -5,6 +5,11 @@ class SoundManager {
     this.ctx = null;
     this.lastGemSoundTime = 0;
     this.lastHitSoundTime = 0;
+    this.musicTimer = null;
+    this.musicStep = 0;
+    this.musicIntensity = 0;
+    this.musicTheme = 'normal';
+    this.musicPaused = false;
   }
 
   getMuted() {
@@ -157,6 +162,118 @@ class SoundManager {
 
   playButtonClick() {
     this.playTone({ freq: 480, endFreq: 320, duration: 0.05, type: 'sine', volume: 0.09 });
+  }
+
+  playVictoryFanfare() {
+    const notes = [523.25, 659.25, 783.99, 1046.5, 1318.5, 1567.98];
+    notes.forEach((n, idx) => {
+      this.playTone({ freq: n, endFreq: n * 1.01, duration: 0.28, type: 'triangle', volume: 0.16, delay: idx * 0.09 });
+    });
+  }
+
+  playBossPhaseShift() {
+    this.playTone({ freq: 110, endFreq: 220, duration: 0.35, type: 'sawtooth', volume: 0.18 });
+    this.playTone({ freq: 220, endFreq: 82.41, duration: 0.5, type: 'square', volume: 0.14, delay: 0.18 });
+  }
+
+  playBossTelegraph() {
+    this.playTone({ freq: 240, endFreq: 420, duration: 0.16, type: 'triangle', volume: 0.11 });
+  }
+
+  playBossExposed() {
+    this.playTone({ freq: 740, endFreq: 1174.66, duration: 0.22, type: 'sine', volume: 0.14 });
+  }
+
+  startMusic() {
+    this.musicPaused = false;
+    if (this.musicTimer) return;
+    this.musicStep = 0;
+    this.scheduleNextMusicBeat();
+  }
+
+  stopMusic() {
+    if (this.musicTimer) {
+      clearTimeout(this.musicTimer);
+      this.musicTimer = null;
+    }
+    this.musicTheme = 'normal';
+    this.musicIntensity = 0;
+  }
+
+  setMusicPaused(paused) {
+    this.musicPaused = Boolean(paused);
+  }
+
+  setMusicIntensity(intensity) {
+    this.musicIntensity = Math.min(1, Math.max(0, Number(intensity) || 0));
+  }
+
+  setBossTheme(theme = 'normal') {
+    this.musicTheme = theme || 'normal';
+  }
+
+  scheduleNextMusicBeat() {
+    const isBoss = this.musicTheme !== 'normal';
+    const baseMs = this.musicTheme === 'final' ? 210 : (isBoss ? 240 : Math.round(370 - this.musicIntensity * 130));
+    this.musicTimer = setTimeout(() => {
+      if (!this.musicTimer) return;
+      this.playMusicStep();
+      this.scheduleNextMusicBeat();
+    }, baseMs);
+  }
+
+  playMusicStep() {
+    if (this.musicPaused || this.getMuted() || this.getVolume() <= 0) return;
+    if (!this.ctx || this.ctx.state !== 'running') return;
+
+    const step = this.musicStep++;
+    const theme = this.musicTheme;
+
+    // Dark-fantasy scales (Hz): D minor / Phrygian / Boss diminished
+    const scales = {
+      normal: [146.83, 174.61, 220.0, 233.08, 293.66, 329.63, 349.23, 440.0],
+      boss: [130.81, 138.59, 164.81, 196.0, 207.65, 246.94, 261.63, 311.13],
+      malakor: [110.0, 116.54, 146.83, 164.81, 220.0, 233.08, 293.66, 329.63],
+      vorath: [123.47, 130.81, 155.56, 185.0, 196.0, 246.94, 261.63, 311.13],
+      kryos: [164.81, 196.0, 220.0, 246.94, 329.63, 392.0, 440.0, 493.88],
+      final: [110.0, 130.81, 146.83, 164.81, 196.0, 220.0, 261.63, 329.63]
+    };
+    const scale = scales[theme] || scales.normal;
+    const bassPattern = [0, 0, 2, 1, 0, 3, 2, 1];
+    const leadPattern = [4, 5, 7, 5, 6, 4, 3, 5];
+
+    // Layer 1: Bass pulse (always active)
+    if (step % 2 === 0 || theme === 'final') {
+      const bIdx = bassPattern[(step >> 1) % bassPattern.length];
+      this.playTone({
+        freq: scale[bIdx] * 0.5,
+        duration: 0.16,
+        type: theme === 'normal' ? 'triangle' : 'sawtooth',
+        volume: 0.045 + this.musicIntensity * 0.025
+      });
+    }
+
+    // Layer 2: Arcane arpeggio (kicks in above 20% intensity or during bosses)
+    if (this.musicIntensity >= 0.2 || theme !== 'normal') {
+      const lIdx = leadPattern[step % leadPattern.length];
+      this.playTone({
+        freq: scale[lIdx],
+        duration: 0.13,
+        type: theme === 'kryos' ? 'sine' : 'triangle',
+        volume: 0.03 + this.musicIntensity * 0.028
+      });
+    }
+
+    // Layer 3: High tension pulse (above 60% intensity or boss/final)
+    if ((this.musicIntensity >= 0.6 || theme === 'final') && step % 4 === 2) {
+      this.playTone({
+        freq: scale[7] * (theme === 'final' ? 1.5 : 1.0),
+        endFreq: scale[4],
+        duration: 0.11,
+        type: 'square',
+        volume: 0.025
+      });
+    }
   }
 }
 

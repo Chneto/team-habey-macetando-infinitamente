@@ -338,7 +338,7 @@ export const FINAL_BOSS_TEMPLATE = {
   id: 'boss_final_triad',
   name: 'Tríade do Eclipse, Fim de Aethelgard',
   roleLabel: 'Chefe Final',
-  spriteKey: MAIN_BOSS_TEMPLATES[0].spriteKey,
+  spriteKey: 'boss_triad',
   hp: 15000,
   speed: 90,
   damage: 50,
