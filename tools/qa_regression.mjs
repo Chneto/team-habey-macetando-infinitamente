@@ -141,6 +141,25 @@ const withSupreme = (page, id, targets, scenario) =>
   );
 
 const tests = {
+  async 'Iluminação cobre a tela com uma máscara pequena'(page) {
+    const out = await page.evaluate(() => {
+      const { lightSprite: l, canvasTex: c } = window.__HABEY_SCENE__.lightingSystem;
+      return { covers: l.displayWidth >= 1280 && l.displayHeight >= 720, pixels: c.width * c.height };
+    });
+    assert(out.covers, 'a penumbra precisa cobrir a tela toda');
+    assert(out.pixels <= (1280 * 720) / 15, `máscara com ${out.pixels} pixels`);
+  },
+
+  async 'Projétil de suprema usa a arte própria'(page) {
+    const key = await withSupreme(page, 'evo_absolute_zero_icicle', [{ d: 200 }], ({ s, p, c, slot }) => {
+      c.castSkillFromOrigin(p.sprite.x, p.sprite.y, p, slot, s.gameTimeMs);
+      s.isPausedByDebug = false;
+      s.lightingSystem.supremeVfx.update();
+      return c.playerProjectiles.find((b) => b.slotRef?.data.stars)?.sprite.texture.key;
+    });
+    assert.equal(key, 'proj_evo_absolute_zero_icicle');
+  },
+
   async 'Biomas: cada região troca piso, inimigos e chefe'(page) {
     const out = await page.evaluate(async () => {
       const { pickMob, BIOMES } = await import('/src/config/biomesData.js');

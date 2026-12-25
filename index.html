@@ -12,6 +12,22 @@
   <link rel="stylesheet" href="/css/style.css" />
 </head>
 <body>
+  <!-- Friendly notice when index.html is opened directly via file:// -->
+  <div id="file-protocol-warning" class="file-protocol-warning hidden" role="alert">
+    <div class="file-warning-card">
+      <h2>⚠️ Abra o jogo pelo arquivo <code>JOGAR.html</code></h2>
+      <p>O navegador bloqueia módulos JavaScript quando <code>index.html</code> é aberto direto do disco (<code>file://</code>).</p>
+      <p><strong>Como jogar:</strong> dê dois cliques em <code>JOGAR.html</code> na pasta do jogo, ou execute <code>npm run dev</code> no terminal.</p>
+    </div>
+  </div>
+  <script>
+    // O JOGAR.html também abre do disco, mas funciona: ele se marca com __HABEY_STANDALONE__
+    if (window.location.protocol === 'file:' && !window.__HABEY_STANDALONE__) {
+      var warn = document.getElementById('file-protocol-warning');
+      if (warn) warn.classList.remove('hidden');
+    }
+  </script>
+
   <!-- Phaser 3 WebGL Canvas Container -->
   <div id="game-container"></div>
 

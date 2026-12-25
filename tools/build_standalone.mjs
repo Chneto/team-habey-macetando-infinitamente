@@ -52,8 +52,12 @@ const safe = (code) => code.replace(/<\/script/gi, '<\\/script');
 const page = html
   .replace(/<script type="module"[^>]*><\/script>/g, '')
   .replace(/<link rel="(?:stylesheet|modulepreload)"[^>]*href="\.\/[^>]*>/g, '')
-  .replace('</head>', () => `<style>${css}</style>\n</head>`)
+  .replace('</head>', () => `<style>${css}</style>\n<script>window.__HABEY_STANDALONE__ = true;</script>\n</head>`)
   .replace('</body>', () => `<script>(() => {${loader}})();</script>\n<script type="module">${safe(js[0])}</script>\n</body>`);
 
+// Sem essa checagem, o aviso de "abra o JOGAR.html" cobriria o próprio JOGAR.html
+if (page.includes('file-protocol-warning') && !page.includes('!window.__HABEY_STANDALONE__')) {
+  throw new Error('O aviso de file:// do index.html precisa ignorar o JOGAR.html');
+}
 fs.writeFileSync(out, page);
 console.log(`${out} (${(Buffer.byteLength(page) / 1048576).toFixed(1)} MB)`);
