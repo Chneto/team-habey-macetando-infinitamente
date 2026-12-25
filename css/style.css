@@ -1776,3 +1776,42 @@ button:focus-visible,
   font-size: 12px;
   color: var(--text-muted);
 }
+
+/* File protocol warning (when index.html is opened directly from disk) */
+.file-protocol-warning {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  background: rgba(7, 8, 15, 0.96);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+}
+
+.file-warning-card {
+  max-width: 560px;
+  background: radial-gradient(circle at 50% 10%, rgba(30, 27, 75, 0.96), rgba(10, 12, 22, 0.98));
+  border: 2px solid #fbbf24;
+  border-radius: 16px;
+  padding: 24px 28px;
+  text-align: center;
+  box-shadow: 0 0 40px rgba(251, 191, 36, 0.28);
+  line-height: 1.6;
+}
+
+.file-warning-card h2 {
+  font-family: var(--font-title);
+  color: #fde047;
+  margin-bottom: 12px;
+  font-size: 20px;
+}
+
+.file-warning-card code {
+  background: rgba(15, 23, 42, 0.9);
+  border: 1px solid rgba(251, 191, 36, 0.45);
+  color: #fde047;
+  padding: 2px 6px;
+  border-radius: 5px;
+  font-family: Consolas, monospace;
+}
