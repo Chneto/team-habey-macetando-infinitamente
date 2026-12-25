@@ -18,6 +18,8 @@ export class GameScene extends Phaser.Scene {
   init(data) {
     this.selectedCharacterId = data?.characterId || saveManager.getSelectedCharacterId() || 'petrus';
     this.runSeconds = 0;
+    this.gameTimeMs = 0; // Relógio de combate: só avança com a partida rodando
+    this.isZoeira = false;
     this.isTimerLockedByBoss = false;
     this.isPausedByDebug = false;
     this.isPausedByLevelUp = false;
@@ -82,16 +84,22 @@ export class GameScene extends Phaser.Scene {
     this.spawnSystem.createPetCage(-540, 320);
 
     this.setupInputs();
+    this.syncPause();
+    uiManager.setZoeira(false);
+    this.onResizeBound = (size) => this.handleResize(size.width, size.height);
+    this.scale.on('resize', this.onResizeBound);
     this.setBossAtmosphere(false, false);
     uiManager.updateHud();
 
     // Global Restart / Return to Menu listeners
     this.onRestartBound = () => {
       this.cleanupListeners();
+      saveManager.endSandbox();
       this.scene.restart({ characterId: saveManager.getSelectedCharacterId() });
     };
     this.onReturnMenuBound = () => {
       this.cleanupListeners();
+      if (saveManager.endSandbox()) uiManager.renderMainMenu();
       this.scene.start('MenuScene');
     };
     window.addEventListener('habey:start-run', this.onRestartBound);
@@ -229,6 +237,10 @@ export class GameScene extends Phaser.Scene {
   }
 
   cleanupListeners() {
+    if (this.onResizeBound) {
+      this.scale.off('resize', this.onResizeBound);
+      this.onResizeBound = null;
+    }
     if (this.onRestartBound) {
       window.removeEventListener('habey:start-run', this.onRestartBound);
       this.onRestartBound = null;
@@ -270,21 +282,16 @@ export class GameScene extends Phaser.Scene {
       S: Phaser.Input.Keyboard.KeyCodes.S,
       D: Phaser.Input.Keyboard.KeyCodes.D,
       SPACE: Phaser.Input.Keyboard.KeyCodes.SPACE,
-      P: Phaser.Input.Keyboard.KeyCodes.P,
-      ESC: Phaser.Input.Keyboard.KeyCodes.ESC
+      P: Phaser.Input.Keyboard.KeyCodes.P
     });
 
     this.keys.P.on('down', () => {
       this.debugPanel.toggle();
     });
 
-    this.keys.ESC.on('down', () => {
-      uiManager.togglePause();
-    });
-
     this.keys.SPACE.on('down', () => {
-      if (!this.isPausedByDebug && !this.isPausedByLevelUp && !this.isGameOver) {
-        this.player.tryDash(performance.now());
+      if (!this.isPaused) {
+        this.player.tryDash(this.gameTimeMs);
       }
     });
 
@@ -296,13 +303,13 @@ export class GameScene extends Phaser.Scene {
     if (dashBtn) {
       dashBtn.onpointerdown = (e) => {
         e.stopPropagation();
-        if (!this.isPausedByDebug && !this.isPausedByLevelUp && !this.isGameOver) {
-          this.player.tryDash(performance.now());
+        if (!this.isPaused) {
+          this.player.tryDash(this.gameTimeMs);
         }
       };
       dashBtn.onclick = () => {
-        if (!this.isPausedByDebug && !this.isPausedByLevelUp && !this.isGameOver) {
-          this.player.tryDash(performance.now());
+        if (!this.isPaused) {
+          this.player.tryDash(this.gameTimeMs);
         }
       };
     }
@@ -369,6 +376,35 @@ export class GameScene extends Phaser.Scene {
     return { x: ix, y: iy };
   }
 
+  get isPaused() {
+    return this.isPausedByDebug || this.isPausedByLevelUp || this.isPausedManually || this.isGameOver;
+  }
+
+  /** Único lugar que para ou retoma a partida. Chame após mudar qualquer flag de pausa. */
+  syncPause() {
+    if (this.isPaused) this.physics.pause();
+    else this.physics.resume();
+
+    // No game over os efeitos visuais terminam normalmente; nas pausas tudo congela
+    const freezeEffects = this.isPaused && !this.isGameOver;
+    this.tweens.paused = freezeEffects;
+    this.time.paused = freezeEffects;
+  }
+
+  handleResize(width, height) {
+    this.floorTile?.setSize(width * 2, height * 2);
+    this.lightingSystem?.resize(width, height);
+  }
+
+  /** Marca a partida como "zoeira": nada do que acontecer daqui em diante é salvo. */
+  enableZoeira() {
+    if (this.isZoeira) return false;
+    this.isZoeira = true;
+    saveManager.beginSandbox();
+    uiManager.setZoeira(true);
+    return true;
+  }
+
   setBossAtmosphere(active, isMainBoss = false) {
     this.bossAtmosphereActive = Boolean(active);
     const vignette = document.getElementById('boss-vignette');
@@ -391,7 +427,7 @@ export class GameScene extends Phaser.Scene {
   openNextLevelUp() {
     if (this.pendingLevelUps <= 0 || this.isGameOver) return;
     this.isPausedByLevelUp = true;
-    this.physics.pause();
+    this.syncPause();
     soundManager.playLevelUp();
     uiManager.openLevelUpModal();
   }
@@ -403,15 +439,13 @@ export class GameScene extends Phaser.Scene {
       return;
     }
     this.isPausedByLevelUp = false;
-    if (!this.isPausedByDebug && !this.isGameOver) {
-      this.physics.resume();
-    }
+    this.syncPause();
   }
 
   handleGameOver() {
     if (this.isGameOver) return;
     this.isGameOver = true;
-    this.physics.pause();
+    this.syncPause();
 
     saveManager.recordRunEnd({
       timeSeconds: this.runSeconds,
@@ -424,10 +458,11 @@ export class GameScene extends Phaser.Scene {
   }
 
   update(_time, deltaMs) {
-    if (this.isPausedByDebug || this.isPausedByLevelUp || this.isGameOver || this.isPausedManually) return;
+    if (this.isPaused) return;
 
-    const now = performance.now();
     const clampedDelta = Math.min(deltaMs, 64);
+    this.gameTimeMs += clampedDelta;
+    const now = this.gameTimeMs;
 
     // Advance main run clock ONLY when not locked by a Main Boss!
     if (!this.isTimerLockedByBoss) {

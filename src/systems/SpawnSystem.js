@@ -109,9 +109,11 @@ export class SpawnSystem {
     }
 
     // 5. Decennial Milestone Apex Boss (spawns every 10 player levels: Lv.10, 20, 30...)
-    if (player.level >= 10 && player.level % 10 === 0 && player.level > this.lastMilestoneBossLevel) {
-      this.lastMilestoneBossLevel = player.level;
-      this.spawnMilestoneBossNow(player, player.level);
+    // Marcos pulados por vários níveis de uma vez entram em fila, um Titã por vez.
+    const nextMilestone = this.lastMilestoneBossLevel + 10;
+    if (player.level >= nextMilestone && !this.enemies.some((e) => e.isMilestoneBoss && !e.isDead)) {
+      this.lastMilestoneBossLevel = nextMilestone;
+      this.spawnMilestoneBossNow(player, nextMilestone);
     }
 
     // 5. Periodic Chests, Pet Cages & Environmental Hazards
@@ -566,11 +568,11 @@ export class SpawnSystem {
         break;
 
       case 'chronos_hourglass':
-        this.scene.enemiesFrozenUntil = performance.now() + 6000;
+        this.scene.enemiesFrozenUntil = this.scene.gameTimeMs + 6000;
         break;
 
       case 'fury_chalice':
-        player.furyBuffUntil = performance.now() + 10000;
+        player.furyBuffUntil = this.scene.gameTimeMs + 10000;
         break;
     }
   }
@@ -610,7 +612,7 @@ export class SpawnSystem {
     });
     const player = this.scene.player;
     if (player && Math.hypot(player.sprite.x - hz.x, player.sprite.y - hz.y) <= 95) {
-      player.takeDamage(22, performance.now());
+      player.takeDamage(22, this.scene.gameTimeMs);
     }
   }
 

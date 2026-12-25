@@ -360,7 +360,7 @@ export class Player {
     return true;
   }
 
-  takeDamage(rawDamage, timeMs = performance.now()) {
+  takeDamage(rawDamage, timeMs = this.scene.gameTimeMs) {
     if (this.isDead || this.isGodMode || this.isDashing || timeMs < this.invincibleUntil) {
       return 0;
     }

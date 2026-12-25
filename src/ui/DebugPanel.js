@@ -28,7 +28,11 @@ export class DebugPanel {
       const btn = document.getElementById(id);
       if (btn) {
         btn.onclick = () => {
+          const justEnabled = this.scene.enableZoeira();
           fn();
+          if (justEnabled) {
+            this.scene.uiManager?.showBanner('🤡 MODO ZOEIRA: esta partida não vale recorde nem salva ouro!', '#f472b6');
+          }
           this.refreshLabels();
           this.scene.uiManager?.updateHud();
         };
@@ -175,8 +179,8 @@ export class DebugPanel {
   open() {
     if (!this.modalEl || this.scene.isGameOver) return;
     this.isOpen = true;
-    this.scene.physics.pause();
     this.scene.isPausedByDebug = true;
+    this.scene.syncPause();
     this.refreshLabels();
     a11yModalManager.open(this.modalEl, document.getElementById('btn-open-debug'));
   }
@@ -186,9 +190,7 @@ export class DebugPanel {
     this.isOpen = false;
     this.scene.isPausedByDebug = false;
     a11yModalManager.close(this.modalEl);
-    if (!this.scene.isPausedByLevelUp && !this.scene.isGameOver) {
-      this.scene.physics.resume();
-    }
+    this.scene.syncPause();
   }
 }
 

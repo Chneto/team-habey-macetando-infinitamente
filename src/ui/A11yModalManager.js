@@ -9,23 +9,31 @@
 
 export class A11yModalManager {
   constructor() {
-    this.activeModal = null;
-    this.previousFocus = null;
+    this.stack = []; // Modais abertos, do mais antigo ao mais recente
     this.onKeyDown = this.handleKeyDown.bind(this);
+  }
+
+  get activeModal() {
+    return this.stack[this.stack.length - 1]?.modal || null;
   }
 
   open(modalIdOrEl, triggerEl = null) {
     const modal = typeof modalIdOrEl === 'string' ? document.getElementById(modalIdOrEl) : modalIdOrEl;
     if (!modal) return;
 
-    this.previousFocus = triggerEl || document.activeElement;
-    this.activeModal = modal;
+    const reopened = this.stack.find((entry) => entry.modal === modal);
+    this.stack = this.stack.filter((entry) => entry !== reopened);
+    this.stack.push({
+      modal,
+      previousFocus: triggerEl || reopened?.previousFocus || document.activeElement
+    });
 
     modal.classList.remove('hidden');
     modal.setAttribute('aria-hidden', 'false');
 
     // Foco no primeiro elemento interagível (priorizando botões de fechamento ou primeiro botão útil)
     setTimeout(() => {
+      if (this.activeModal !== modal) return;
       const focusable = this.getFocusableElements(modal);
       if (focusable.length > 0) {
         const preferred =
@@ -51,16 +59,13 @@ export class A11yModalManager {
     modal.classList.add('hidden');
     modal.setAttribute('aria-hidden', 'true');
 
-    if (this.activeModal === modal) {
-      document.removeEventListener('keydown', this.onKeyDown);
-      this.activeModal = null;
-    }
+    const wasActive = this.activeModal === modal;
+    const entry = this.stack.find((item) => item.modal === modal);
+    this.stack = this.stack.filter((item) => item !== entry);
+    if (this.stack.length === 0) document.removeEventListener('keydown', this.onKeyDown);
 
-    if (this.previousFocus && typeof this.previousFocus.focus === 'function') {
-      try {
-        this.previousFocus.focus();
-      } catch (_e) {}
-    }
+    // Fechar um modal que está por baixo não pode roubar o foco do que está na frente
+    if (wasActive) entry.previousFocus?.focus?.();
   }
 
   closeAll() {
@@ -70,7 +75,7 @@ export class A11yModalManager {
       m.setAttribute('aria-hidden', 'true');
     }
     document.removeEventListener('keydown', this.onKeyDown);
-    this.activeModal = null;
+    this.stack = [];
   }
 
   getFocusableElements(container) {

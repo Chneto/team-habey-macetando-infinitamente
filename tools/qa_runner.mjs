@@ -56,6 +56,21 @@ async function runQaSuite() {
       launchOptions.executablePath = process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH;
     }
     browser = await chromium.launch(launchOptions);
+    // Cada parte usa um contexto isolado (save próprio) e todas rodam ao mesmo tempo.
+    const outcomes = await Promise.allSettled(
+      [checkMenuAndRun, checkCombatAndVisuals, checkSaves].map((part) => runPart(browser, part))
+    );
+    const failed = outcomes.filter((o) => o.status === 'rejected');
+    for (const f of failed) console.error('❌ [auto-qa-runner]', f.reason);
+    if (failed.length) throw new Error(`${failed.length} parte(s) do QA falharam`);
+    console.log('=== [auto-qa-runner] ALL E2E CHECKS PASSED SUCCESSFULLY ===');
+  } finally {
+    if (browser) await browser.close();
+    viteProc.kill();
+  }
+}
+
+async function runPart(browser, part) {
     const context = await browser.newContext({
       viewport: { width: 1280, height: 720 },
       hasTouch: true
@@ -78,10 +93,18 @@ async function runQaSuite() {
     });
 
     await page.goto(URL, { waitUntil: 'networkidle' });
-
     // Wait for Phaser BootScene -> MenuScene transition
     await page.waitForSelector('#char-grid .char-card', { timeout: 10000 });
 
+    await part(page, browser);
+
+    assert.equal(consoleErrors.length, 0, `Console errors detected: ${consoleErrors.join('; ')}`);
+    assert.equal(pageErrors.length, 0, `Uncaught page errors detected: ${pageErrors.join('; ')}`);
+    console.log(`✔ ${part.name}: zero console errors and zero page exceptions.`);
+    await context.close();
+}
+
+async function checkMenuAndRun(page) {
     const touchScrollState = await page.evaluate(() => ({
       page: getComputedStyle(document.body).touchAction,
       menu: getComputedStyle(document.getElementById('menu-screen')).touchAction,
@@ -341,13 +364,18 @@ async function runQaSuite() {
 
     // Button 10: +10.000 Gold & Unlock All 10 Characters / Grimoire
     await page.click('#dbg-btn-10-unlock-all');
-    const unlockCheck = await page.evaluate(() => {
+    const unlockCheck = await page.evaluate(async () => {
+      const { saveManager } = await import('/src/systems/SaveManager.js');
       const raw = JSON.parse(localStorage.getItem('team_habey_save_v1'));
       return {
-        gold: raw.gold,
-        unlockedCount: raw.unlockedCharacters.length
+        gold: saveManager.getGold(),
+        unlockedCount: saveManager.data.unlockedCharacters.length,
+        savedGold: raw.gold,
+        savedUnlocked: raw.unlockedCharacters.length
       };
     });
+    assert(unlockCheck.savedGold < 10000, 'Cheated gold must never reach the save');
+    assert.equal(unlockCheck.savedUnlocked, 1, 'Cheated unlocks must never reach the save');
     assert(unlockCheck.gold >= 10000, 'Button 10 must grant +10,000 Gold');
     assert.equal(unlockCheck.unlockedCount, 10, 'Button 10 must unlock all 10 characters');
 
@@ -387,6 +415,9 @@ async function runQaSuite() {
     await page.click('#dbg-btn-3-lvl10');
     const lvlAfter10 = await page.evaluate(() => window.__HABEY_SCENE__.player.level);
     assert.equal(lvlAfter10, lvlBefore10 + 10, 'Button 3 must add +10 levels immediately');
+
+    // XP natural abriria outro level-up por cima dos botões testados a seguir
+    await page.evaluate(() => { window.__HABEY_SCENE__.player.gainXp = () => {}; });
 
     // Resolve queued level-ups by clicking skip until all are processed
     await page.waitForFunction(() => {
@@ -461,12 +492,18 @@ async function runQaSuite() {
     await page.waitForFunction(() => document.getElementById('menu-screen').classList.contains('hidden'));
     console.log('✔ Check 5b: In-Game Pause Menu, Dynamic Lighting, Floating Damage Numbers, and Return to Character Select verified.');
 
+}
+
+async function checkCombatAndVisuals(page) {
+    await page.click('#btn-start-game');
+    await page.waitForFunction(() => Boolean(window.__HABEY_SCENE__?.player));
+
     // DEEP EDGE CASE 6: All 7 Elemental Cross-Reactions, Pet Cage Rescue, 6 Chest Items & Boss Blood Curse
     const deepCombatCheck = await page.evaluate(() => {
       const s = window.__HABEY_SCENE__;
       const cs = s.combatSystem;
       const ss = s.spawnSystem;
-      const now = performance.now();
+      const now = s.gameTimeMs;
 
       // Test all 7 Elemental Cross-Reactions on a high-HP target
       const dummy = ss.spawnEnemyAt(s.player.sprite.x + 80, s.player.sprite.y, ss.enemies[0]?.typeData || {
@@ -536,6 +573,7 @@ async function runQaSuite() {
       }
       const raw = JSON.parse(localStorage.getItem('team_habey_save_v1'));
       raw.talents.elemental_cloning = 2;
+      raw.unlockedCharacters.push('chronos');
       raw.selectedCharacterId = 'chronos';
       localStorage.setItem('team_habey_save_v1', JSON.stringify(raw));
     });
@@ -582,7 +620,7 @@ async function runQaSuite() {
       });
       thornTarget.hp = 5000;
       s.player.invincibleUntil = 0;
-      s.player.takeDamage(10, performance.now() + 5000);
+      s.player.takeDamage(10, s.gameTimeMs + 5000);
       const thornReflectedDamage = thornTarget.hp < 5000;
 
       // Test Environmental Hazards: both Cristal Instável and Gêiser de Mana + auto-detonation on warning timer
@@ -590,7 +628,7 @@ async function runQaSuite() {
       const hz2 = s.spawnSystem.spawnEnvironmentalHazard(s.player, 'mana_geyser');
       const bothHazardTypesExist = hz1.kind === 'unstable_crystal' && hz2.kind === 'mana_geyser' && Boolean(hz1.innerRing);
       const hazardsBeforeFuse = s.spawnSystem.hazards.length;
-      s.spawnSystem.update(performance.now() + 9000, 4500, s.player, s.runSeconds);
+      s.spawnSystem.update(s.gameTimeMs + 9000, 4500, s.player, s.runSeconds);
       const hazardsAutoDetonated = s.spawnSystem.hazards.length < hazardsBeforeFuse;
 
       // Test Boss Berserker affix boosts both speed and damage below 50% HP
@@ -598,7 +636,7 @@ async function runQaSuite() {
       bBoss.affixIds.add('berserker');
       const baseBossDmg = bBoss.initialDamage;
       bBoss.hp = Math.floor(bBoss.maxHp * 0.35);
-      bBoss.update(performance.now() + 10000, 16, s.player);
+      bBoss.update(s.gameTimeMs + 10000, 16, s.player);
       const berserkerBoostedAttack = bBoss.damage > baseBossDmg && bBoss.baseSpeed > bBoss.template.speed;
 
       // Test Multi-Touch pointerId isolation on Virtual Joystick + Dash button
@@ -693,7 +731,7 @@ async function runQaSuite() {
       const s = window.__HABEY_SCENE__;
       const cs = s.combatSystem;
       const ss = s.spawnSystem;
-      const now = performance.now();
+      const now = s.gameTimeMs;
 
       // 1. Verify all 6 custom Boss/Mini-Boss textures and all 12 bespoke weapon/enemy projectile textures exist in Phaser
       const bossTexKeys = [
@@ -878,6 +916,9 @@ async function runQaSuite() {
     assert.equal(visualAndFixesCheck.totemSpriteCreated, true, 'Spirit Totem zone must spawn a proj_totem pillar sprite');
     console.log('✔ Deep Edge Case 8: Custom Boss/Projectile Textures, Boss Elemental Tints, Dual Fusion Mechanics, Totems, Character Trait Layers, Enemy World HP Bars & Bestiary verified.');
 
+}
+
+async function checkSaves(page, browser) {
     const saveFailureUi = await page.evaluate(async () => {
       const { saveManager } = await import('/src/systems/SaveManager.js');
       const originalSetItem = Storage.prototype.setItem;
@@ -960,14 +1001,6 @@ async function runQaSuite() {
     await recoveryContext.close();
     console.log('✔ Corrupt saves are backed up, recovered, and explained in the interface.');
 
-    assert.equal(consoleErrors.length, 0, `Console errors detected: ${consoleErrors.join('; ')}`);
-    assert.equal(pageErrors.length, 0, `Uncaught page errors detected: ${pageErrors.join('; ')}`);
-    console.log('✔ Zero Console Errors & Zero Page Exceptions confirmed!');
-    console.log('=== [auto-qa-runner] ALL E2E CHECKS PASSED SUCCESSFULLY ===');
-  } finally {
-    if (browser) await browser.close();
-    viteProc.kill();
-  }
 }
 
 runQaSuite().catch((err) => {

@@ -228,7 +228,7 @@ export class Boss extends Enemy {
 
         const dist = Math.hypot(player.sprite.x - tx, player.sprite.y - ty);
         if (dist <= radius) {
-          player.takeDamage(Math.round(this.damage * 1.35), performance.now());
+          player.takeDamage(Math.round(this.damage * 1.35), this.scene.gameTimeMs);
         }
       }
     });

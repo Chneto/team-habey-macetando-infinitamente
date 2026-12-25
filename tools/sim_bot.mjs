@@ -1,0 +1,193 @@
+// Simulador: um bot joga partidas aceleradas, sem renderizar, para medir a dificuldade.
+// Uso: npm run sim -- --runs=4 --mages=petrus,ignis --minutes=6 --seed=1 --min-median=5
+// A mesma semente repete a mesma partida. O bot foge e coleta, mas não prevê golpes.
+import os from 'node:os';
+import { spawn } from 'node:child_process';
+import { chromium } from 'playwright';
+
+const ALL = ['petrus', 'ignis', 'crya', 'volt', 'sylas', 'zephyr', 'nyx', 'solarius', 'alchemius', 'chronos'];
+const args = Object.fromEntries(process.argv.slice(2).map((a) => a.replace(/^--/, '').split('=')));
+const mages = args.mages ? args.mages.split(',') : ALL;
+const runs = Number(args.runs || 4);
+const capSec = Number(args.minutes || 6) * 60;
+const seed = Number(args.seed || 1);
+const minMedian = Number(args['min-median'] || 0) * 60;
+// Deixa núcleos livres para o computador continuar utilizável
+const workers = Number(args.workers || Math.max(1, os.cpus().length - 4));
+const PORT = Number(args.port || 5183);
+const URL = `http://127.0.0.1:${PORT}/`;
+
+function playMatch({ mage, matchSeed, capSec }) {
+  const game = window.__HABEY_GAME__;
+  const s = window.__HABEY_SCENE__;
+  const STEP = 33;
+  game.loop.stop();
+
+  // Aleatoriedade e relógio determinísticos (os tweens do Phaser usam Date.now)
+  let r = matchSeed >>> 0;
+  Math.random = () => {
+    r = (r + 0x6d2b79f5) | 0;
+    let t = Math.imul(r ^ (r >>> 15), 1 | r);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+  window.__clock ??= Date.now();
+  Date.now = () => window.__clock;
+  const step = () => {
+    window.__clock += STEP;
+    game.headlessStep(window.__clock, STEP);
+  };
+
+  s.scene.restart({ characterId: mage });
+  do step(); while (s.player?.characterData.id !== mage || s.isGameOver || s.gameTimeMs > STEP * 2);
+  s.uiManager.updateHud = () => {};
+  s.lightingSystem?.destroy();
+  s.lightingSystem = null;
+
+  let titanAt = null;
+  let lastHit = '';
+  const takeDamage = s.player.takeDamage;
+  s.player.takeDamage = function (...a) {
+    const hp = this.hp;
+    const out = takeDamage.apply(this, a);
+    if (this.hp < hp) lastHit = `${Math.round(hp - this.hp)}`;
+    return out;
+  };
+
+  return new Promise((done) => {
+    const chunk = () => {
+      for (let i = 0; i < 300; i++) {
+        const p = s.player;
+        const enemies = s.spawnSystem.enemies;
+        if (titanAt === null && enemies.some((e) => e.isMilestoneBoss)) titanAt = Math.round(s.gameTimeMs / 1000);
+        if (s.isGameOver || s.gameTimeMs >= capSec * 1000) {
+          return done({
+            mage,
+            died: s.isGameOver,
+            sec: Math.round(s.gameTimeMs / 1000),
+            level: p.level,
+            kills: p.kills,
+            titanAt,
+            boss: enemies.find((e) => e.isMilestoneBoss) ? 'Titã' : enemies.find((e) => e.isBoss) ? 'Chefe' : enemies.find((e) => e.isMiniBoss) ? 'Mini' : '-',
+            lastHit
+          });
+        }
+        if (s.isPausedByLevelUp) {
+          const ui = s.uiManager;
+          const cards = ui.currentChoices;
+          ui.selectLevelUpCard(
+            cards.find((c) => c.choiceType === 'evolution' || c.choiceType === 'fusion') ||
+              cards[Math.floor(Math.random() * cards.length)]
+          );
+          continue;
+        }
+        let ax = 0;
+        let ay = 0;
+        for (const e of enemies) {
+          if (!e.sprite) continue;
+          const dx = p.sprite.x - e.sprite.x;
+          const dy = p.sprite.y - e.sprite.y;
+          const d2 = dx * dx + dy * dy || 1;
+          if (d2 < 67600) {
+            ax += dx / d2;
+            ay += dy / d2;
+          }
+        }
+        const gem = s.gemManager.findNearestGem(p.sprite.x, p.sprite.y, 400);
+        if (gem) {
+          const dx = gem.x - p.sprite.x;
+          const dy = gem.y - p.sprite.y;
+          const d = Math.hypot(dx, dy) || 1;
+          ax += (dx / d) * 0.012;
+          ay += (dy / d) * 0.012;
+        }
+        const len = Math.hypot(ax, ay);
+        s.joystickVec.x = len > 1e-4 ? ax / len : 0;
+        s.joystickVec.y = len > 1e-4 ? ay / len : 0;
+        if (len > 0.04) p.tryDash(s.gameTimeMs);
+        step();
+      }
+      setTimeout(chunk, 0);
+    };
+    chunk();
+  });
+}
+
+const vite = spawn(
+  process.execPath,
+  ['node_modules/vite/bin/vite.js', '--host', '127.0.0.1', '--port', String(PORT), '--strictPort'],
+  { stdio: 'ignore' }
+);
+const started = Date.now();
+const results = [];
+let browser;
+try {
+  for (let i = 0; ; i++) {
+    try {
+      if ((await fetch(URL)).ok) break;
+    } catch {
+      if (i > 150) throw new Error('O servidor de simulação não respondeu');
+    }
+    await new Promise((r) => setTimeout(r, 100));
+  }
+  browser = await chromium.launch({
+    headless: true,
+    executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH || undefined,
+    args: ['--no-sandbox', '--disable-dev-shm-usage', '--use-gl=swiftshader']
+  });
+  const queue = [];
+  for (let i = 0; i < runs; i++) for (const mage of mages) queue.push({ mage, matchSeed: seed * 1000 + i, capSec });
+
+  await Promise.all(
+    Array.from({ length: Math.min(workers, queue.length) }, async () => {
+      const page = await (await browser.newContext()).newPage();
+      page.on('pageerror', (e) => {
+        console.error('ERRO NA PÁGINA:', e.message);
+        process.exitCode = 1;
+      });
+      await page.addInitScript(() => {
+        localStorage.setItem('team_habey_save_v1', JSON.stringify({ version: 2, settings: { muted: true } }));
+      });
+      await page.goto(URL);
+      await page.waitForSelector('#char-grid .char-card');
+      await page.click('#btn-start-game');
+      await page.waitForFunction(() => window.__HABEY_SCENE__?.runSeconds > 0);
+      for (let job = queue.shift(); job; job = queue.shift()) results.push(await page.evaluate(playMatch, job));
+    })
+  );
+} finally {
+  await browser?.close();
+  vite.kill();
+}
+
+const median = (list) => {
+  const s = [...list].sort((a, b) => a - b);
+  const m = s.length >> 1;
+  return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
+};
+const clock = (sec) => `${Math.floor(sec / 60)}:${String(Math.round(sec % 60)).padStart(2, '0')}`;
+
+console.log('mago        mediana  pior   melhor  vivos  nível  1º Titã  chefe vivo na morte');
+for (const mage of mages) {
+  const r = results.filter((x) => x.mage === mage);
+  const secs = r.map((x) => x.sec);
+  const med = median(secs);
+  const titans = r.map((x) => x.titanAt).filter((x) => x !== null);
+  const bosses = {};
+  for (const x of r.filter((y) => y.died)) bosses[x.boss] = (bosses[x.boss] || 0) + 1;
+  const low = med < minMedian;
+  if (low) process.exitCode = 1;
+  console.log(
+    mage.padEnd(11),
+    clock(med).padStart(6),
+    clock(Math.min(...secs)).padStart(6),
+    clock(Math.max(...secs)).padStart(7),
+    `${r.filter((x) => !x.died).length}/${r.length}`.padStart(6),
+    String(median(r.map((x) => x.level))).padStart(6),
+    (titans.length ? clock(median(titans)) : '-').padStart(8),
+    ' ',
+    Object.entries(bosses).map(([k, v]) => `${k}:${v}`).join(' '),
+    low ? '  ABAIXO DA META' : ''
+  );
+}
+console.log(`${results.length} partidas em ${Math.round((Date.now() - started) / 1000)} s (limite de ${clock(capSec)} por partida)`);

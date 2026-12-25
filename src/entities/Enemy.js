@@ -32,7 +32,7 @@ export class Enemy {
 
     // Status effects
     this.activeElement = extraConfig.imbuedElement || null;
-    this.elementExpiresAt = this.activeElement ? performance.now() + 999999 : 0;
+    this.elementExpiresAt = this.activeElement ? scene.gameTimeMs + 999999 : 0;
     this.dotTickTimer = 0;
     this.stunnedUntil = 0;
     this.slowPct = 0;
@@ -89,7 +89,7 @@ export class Enemy {
     this.kbVy = (dy / len) * effForce;
   }
 
-  applyStun(durationMs, timeMs = performance.now()) {
+  applyStun(durationMs, timeMs = this.scene.gameTimeMs) {
     this.stunnedUntil = Math.max(this.stunnedUntil, timeMs + durationMs);
   }
 

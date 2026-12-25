@@ -148,7 +148,8 @@ export class UIManager {
 
     // Global Escape key handler to toggle pause during active runs
     window.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape') {
+      // defaultPrevented: o gerenciador de modais já usou este ESC para fechar algo
+      if (e.key === 'Escape' && !e.defaultPrevented) {
         const scene = this.gameScene || this.scene || window.__HABEY_SCENE__;
         if (scene && !scene.isGameOver && scene.scene.isActive()) {
           const lvlModal = document.getElementById('levelup-modal');
@@ -229,21 +230,24 @@ export class UIManager {
     const scene = this.gameScene || this.scene || window.__HABEY_SCENE__;
 
     if (shouldOpen) {
-      if (scene && !scene.isGameOver) {
-        scene.physics.world.pause();
-        scene.isPausedManually = true;
-      }
+      if (!scene || scene.isGameOver || scene.isPausedByLevelUp) return;
+      scene.isPausedManually = true;
+      scene.syncPause();
       this.updatePauseModalStats();
       a11yModalManager.open(pauseModal, document.getElementById('btn-pause-game'));
       soundManager.playButtonClick();
     } else {
       a11yModalManager.close(pauseModal);
-      if (scene && !scene.isGameOver && !scene.isPausedByLevelUp) {
-        scene.physics.world.resume();
+      if (scene) {
         scene.isPausedManually = false;
+        scene.syncPause();
       }
       soundManager.playButtonClick();
     }
+  }
+
+  setZoeira(active) {
+    document.getElementById('zoeira-badge')?.classList.toggle('hidden', !active);
   }
 
   updatePauseModalStats() {
@@ -940,6 +944,7 @@ export class UIManager {
     const summaryEl = document.getElementById('gameover-summary');
     if (summaryEl) {
       summaryEl.innerHTML = `
+        ${this.scene.isZoeira ? '<div class="stat-pill">🤡 <strong>Modo zoeira: não vale recorde nem ouro</strong></div>' : ''}
         <div class="stat-pill">⏱️ Tempo: <strong>${mm}:${ss}</strong></div>
         <div class="stat-pill">⭐ Nível: <strong>${player.level}</strong></div>
         <div class="stat-pill">💀 Abates: <strong>${player.kills}</strong></div>

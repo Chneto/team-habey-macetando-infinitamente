@@ -160,7 +160,8 @@ function createDefaultSave() {
     },
     settings: {
       vfxOpacity: 1.0,
-      muted: false
+      muted: false,
+      volume: 1.0
     },
     lastUpdated: Date.now()
   };
@@ -219,7 +220,8 @@ function migrateAndValidateSave(rawObj) {
 
   const settings = {
     vfxOpacity: typeof migrated.settings?.vfxOpacity === 'number' ? Math.max(0.1, Math.min(1.0, migrated.settings.vfxOpacity)) : 1.0,
-    muted: Boolean(migrated.settings?.muted)
+    muted: Boolean(migrated.settings?.muted),
+    volume: typeof migrated.settings?.volume === 'number' ? Math.max(0, Math.min(1, migrated.settings.volume)) : 1.0
   };
 
   return {
@@ -241,6 +243,7 @@ class SaveManager {
     this.persistenceBlocked = false;
     this.blockedSaveWarningSent = false;
     this.startupNotice = null;
+    this.sandboxBackup = null;
     this.data = this.load();
     this.firebaseConnected = false;
   }
@@ -337,7 +340,28 @@ class SaveManager {
     }
   }
 
+  /** Modo zoeira: o progresso passa a valer só na memória até endSandbox(). */
+  beginSandbox() {
+    if (!this.sandboxBackup) this.sandboxBackup = JSON.parse(JSON.stringify(this.data));
+  }
+
+  /** Descarta o que aconteceu no modo zoeira. Retorna true se havia algo a descartar. */
+  endSandbox() {
+    if (!this.sandboxBackup) return false;
+    this.data = this.sandboxBackup;
+    this.sandboxBackup = null;
+    return true;
+  }
+
+  /** Preferências (som, efeitos) são gravadas mesmo no modo zoeira. */
+  saveSettings() {
+    if (!this.sandboxBackup) return this.save();
+    this.sandboxBackup.settings = { ...this.data.settings };
+    return this.persistenceBlocked ? false : this.persistRaw(JSON.stringify(this.sandboxBackup));
+  }
+
   save() {
+    if (this.sandboxBackup) return false;
     if (this.persistenceBlocked) {
       if (!this.blockedSaveWarningSent) {
         this.blockedSaveWarningSent = true;
@@ -496,7 +520,27 @@ class SaveManager {
 
   setVfxOpacity(opacity) {
     this.data.settings.vfxOpacity = Math.max(0.2, Math.min(1.0, Number(opacity) || 1.0));
-    this.save();
+    this.saveSettings();
+  }
+
+  getMuted() {
+    return Boolean(this.data.settings.muted);
+  }
+
+  setMuted(muted) {
+    this.data.settings.muted = Boolean(muted);
+    this.saveSettings();
+  }
+
+  getVolume() {
+    return this.data.settings.volume ?? 1.0;
+  }
+
+  setVolume(volume) {
+    const value = Number(volume);
+    if (!Number.isFinite(value)) return;
+    this.data.settings.volume = Math.max(0, Math.min(1, value));
+    this.saveSettings();
   }
 
   getVfxOpacity() {

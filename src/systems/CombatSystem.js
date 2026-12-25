@@ -736,7 +736,7 @@ export class CombatSystem {
     if (!enemy || enemy.isDead || !enemy.sprite?.active) return 0;
 
     const player = this.scene.player;
-    const timeMs = options.timeMs || performance.now();
+    const timeMs = options.timeMs ?? this.scene.gameTimeMs;
 
     // Boss Reflector Shield check
     if (enemy.reflectShieldUntil && timeMs < enemy.reflectShieldUntil) {
@@ -880,7 +880,7 @@ export class CombatSystem {
   damageEnemiesInRadius(x, y, radius, damage, options = {}) {
     const enemies = this.scene.spawnSystem?.enemies || [];
     const rSq = radius * radius;
-    const now = performance.now();
+    const now = this.scene.gameTimeMs;
 
     for (let i = enemies.length - 1; i >= 0; i--) {
       const e = enemies[i];
@@ -1037,7 +1037,7 @@ export class CombatSystem {
       color: 0xfacc15
     });
     const enemies = this.scene.spawnSystem?.enemies || [];
-    const now = performance.now();
+    const now = this.scene.gameTimeMs;
     for (const e of enemies) {
       if (!e.isDead && e.sprite?.active && Math.hypot(e.sprite.x - x, e.sprite.y - y) <= 135) {
         e.applyStun(1100, now);
