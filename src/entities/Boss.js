@@ -1,4 +1,5 @@
 import Enemy from './Enemy.js';
+import BossKit from './BossKit.js';
 import { BOSS_AFFIXES, ENEMY_TYPES, getBossOpeningEase } from '../config/enemiesData.js';
 import saveManager from '../systems/SaveManager.js';
 
@@ -69,9 +70,12 @@ export class Boss extends Enemy {
     this.affixTimer = this.isMilestoneBoss ? 4200 : 5000;
     this.reflectShieldUntil = 0;
 
+    this.exposedUntil = 0;
+    this.kit = BossKit.has(template.id) ? new BossKit(this, template.id) : null;
+
     this.isFinalBoss = Boolean(template.forms);
     // Duração mínima da luta, para um mago muito forte ainda ver os golpes do chefe
-    this.minFightSec = this.isFinalBoss ? 60 : isMainBoss && minuteT >= 6 ? 4 : 0;
+    this.minFightSec = this.isFinalBoss ? 60 : !isMainBoss ? 0 : !this.isMilestoneBoss ? 20 : minuteT >= 6 ? 4 : 0;
     this.damageBudget = this.maxHp;
     if (this.minFightSec) this.damageBudget = this.maxHp / this.minFightSec;
     this.formIndex = -1;
@@ -89,6 +93,16 @@ export class Boss extends Enemy {
     return taken;
   }
 
+  getElementMultiplier(attackElement) {
+    const opening = this.scene.gameTimeMs < this.exposedUntil ? 1.5 : 1;
+    return super.getElementMultiplier(attackElement) * opening;
+  }
+
+  destroy() {
+    this.kit?.destroy();
+    super.destroy();
+  }
+
   /** Troca aparência, resistências e fraquezas pelas do Arconte da vez. */
   assumeForm(index) {
     const form = this.template.forms[index];
@@ -100,6 +114,8 @@ export class Boss extends Enemy {
     this.baseTint = form.tint;
     this.sprite.anims.stop();
     this.sprite.setTexture(form.spriteKey, 0);
+    this.kit?.destroy();
+    this.kit = new BossKit(this, form.id, true);
 
     this.scene.events.emit('boss:phase', { bossId: this.typeData.id, phase: index + 1, formId: form.id });
     if (index === 0) return;
@@ -128,7 +144,8 @@ export class Boss extends Enemy {
     const dtSec = deltaMs / 1000;
 
     if (this.minFightSec) {
-      const perSecond = this.maxHp / this.minFightSec;
+      // A abertura também afrouxa o teto: acertar a fraqueza encurta a luta para qualquer mago
+      const perSecond = (this.maxHp / this.minFightSec) * (timeMs < this.exposedUntil ? 2.5 : 1);
       this.damageBudget = Math.min(perSecond, this.damageBudget + perSecond * dtSec);
     }
 
@@ -179,7 +196,7 @@ export class Boss extends Enemy {
     }
 
     // Affix periodic behaviors (Teleporter, Reflector Shield, Summoner)
-    this.affixTimer -= deltaMs;
+    if (!this.kit?.charging) this.affixTimer -= deltaMs;
     if (this.affixTimer <= 0) {
       this.affixTimer = 5800;
 
@@ -226,21 +243,26 @@ export class Boss extends Enemy {
     }
 
     // Ground Telegraph AoE Strike
-    this.telegraphTimer -= deltaMs;
-    if (this.telegraphTimer <= 0) {
-      this.telegraphTimer = this.isMilestoneBoss ? 2600 : this.isBoss ? 3600 : 4800;
-      this.castGroundTelegraph(player);
-      // A Tríade soma um golpe no chão a cada forma, à frente de quem foge em linha reta
-      for (let i = 1; i <= this.formIndex; i++) this.castGroundTelegraph(player, i * 170);
+    if (this.kit) {
+      if (this.kit.update(timeMs, deltaMs)) {
+        if (!this.isDead) this.updateDecor(timeMs);
+        return;
+      }
+    } else {
+      this.telegraphTimer -= deltaMs;
+      if (this.telegraphTimer <= 0) {
+        this.telegraphTimer = 4800;
+        this.castGroundTelegraph(player);
+      }
     }
 
     super.update(timeMs, deltaMs, player);
   }
 
-  castGroundTelegraph(player, ahead = 0) {
+  castGroundTelegraph(player) {
     if (!player || player.isDead || !this.scene) return;
-    const tx = player.sprite.x + player.lastMoveDir.x * ahead + (Math.random() - 0.5) * 90;
-    const ty = player.sprite.y + player.lastMoveDir.y * ahead + (Math.random() - 0.5) * 90;
+    const tx = player.sprite.x + (Math.random() - 0.5) * 90;
+    const ty = player.sprite.y + (Math.random() - 0.5) * 90;
     const radius = (this.isMilestoneBoss ? 140 : this.isBoss ? 115 : 85);
 
     const circle = this.scene.add.circle(tx, ty, radius, this.isMilestoneBoss ? 0xf59e0b : 0xef4444, 0.22);
