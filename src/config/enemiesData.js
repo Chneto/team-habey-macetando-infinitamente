@@ -7,8 +7,13 @@ export function getBonusKills(minuteT, killsK) {
 export function getForceMultiplier(minuteT, killsK) {
   const T = Math.max(0, minuteT);
   // Depois dos 6 minutos o poder do jogador dispara; os inimigos aceleram junto
-  const lateGame = 0.14 * Math.max(0, T - 6) ** 2;
+  const lateGame = 0.155 * Math.max(0, T - 6) ** 2;
   return 1 + T * 0.30 + getBonusKills(T, killsK) + lateGame;
+}
+
+/** Igual até os 6 minutos; depois os golpes pesam cada vez mais, para compensar a matilha e os baús. */
+export function getDamageScaling(minuteT) {
+  return 1 + minuteT * 0.14 + 0.014 * Math.max(0, minuteT - 6) ** 2;
 }
 
 export function getScaledEnemyHp(baseHp, minuteT, killsK) {
@@ -410,6 +415,18 @@ export const PETS_DATA = [
     baseDamage: 20,
     element: 'poison',
     description: 'Corre pelo mapa coletando gemas e itens para o jogador enquanto dispara dardos venenosos nos inimigos próximos.'
+  },
+  {
+    id: 'storm_jelly',
+    name: 'Água-viva da Tempestade',
+    role: 'Raios em cadeia',
+    spriteKey: 'pet_jelly',
+    icon: '🪼',
+    color: 0xfacc15,
+    cooldown: 1500,
+    baseDamage: 22,
+    element: 'lightning',
+    description: 'Flutua ao seu lado e solta um raio que salta entre inimigos. Cada nível acerta mais um.'
   },
   {
     id: 'spirit_wolf',

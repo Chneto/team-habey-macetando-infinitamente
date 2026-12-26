@@ -53,9 +53,9 @@ export const PROPS = {
     g.line(8.4, 6, 7, 9, '!#ffffff', 1);
   }],
   super_xp_gem: [32, 32, (g) => {
-    g.halo(16, 16, 16, '#ff5c8a', 0.34);
-    g.poly([[9, 5], [23, 5], [29, 12], [16, 29], [3, 12]], '#f0407a', { bevel: 5 });
-    g.line(3.5, 12, 28.5, 12, '#ff9dbd', 1);
+    g.halo(16, 16, 16, '#a78bff', 0.34);
+    g.poly([[9, 5], [23, 5], [29, 12], [16, 29], [3, 12]], '#7c5cf0', { bevel: 5 });
+    g.line(3.5, 12, 28.5, 12, '#cfc4ff', 1);
     g.line(11, 7, 8, 10.4, '!#ffffff', 1.4);
     g.ring(16, 15, 14.6, 14.6, 0.9, '!#ffe27a', { from: 0.3, to: 1.4 });
   }],
@@ -146,11 +146,12 @@ export const PROPS = {
     g.line(14, 43, 26, 43, '!#ffd65c', 1.4);
   }],
   // fica quase branco porque o jogo pinta com a cor do atirador
+  // Único rosa-choque do jogo (config/layers.js): se tem esta cor, machuca
   enemy_proj_bolt: [30, 18, (g) => {
-    g.halo(20, 9, 9, '#ffffff', 0.4);
-    g.poly([[1, 9], [10, 6], [7, 2.4], [19, 3], [29, 9], [19, 15], [7, 15.6], [10, 12]], '!#b9b9c6', { line: false });
-    g.ell(19, 9, 6, 4.6, '!#e9e9f2');
-    g.ell(21, 8.6, 3, 2.4, '!#ffffff');
+    g.halo(19, 9, 9, '#ff2e63', 0.55);
+    g.poly([[1, 9], [10, 5.4], [8, 1.6], [19, 1.6], [29, 9], [19, 16.4], [8, 16.4], [10, 12.6]], '!#3a0416', { line: false });
+    g.poly([[4, 9], [11, 6.6], [11, 3.2], [19, 3.4], [27, 9], [19, 14.6], [11, 14.8], [11, 11.4]], '!#ff2e63', { line: false });
+    g.ell(18.6, 9, 4.6, 3.6, '!#ffffff');
   }],
   particle_spark: [12, 12, (g) => {
     g.poly([[6, 0.5], [7.6, 4.4], [11.5, 6], [7.6, 7.6], [6, 11.5], [4.4, 7.6], [0.5, 6], [4.4, 4.4]], '!#ffffff', { line: false });

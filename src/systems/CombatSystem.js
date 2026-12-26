@@ -1,5 +1,6 @@
 import { ELEMENTS } from '../config/elementsData.js';
 import AnimationSystem from './AnimationSystem.js';
+import { LAYER } from '../config/layers.js';
 import saveManager from './SaveManager.js';
 import soundManager from './SoundManager.js';
 import ElementalReactionMatrix from './combat/ElementalReactionMatrix.js';
@@ -76,8 +77,9 @@ export class CombatSystem {
     return { tex: 'projectile_orb', spinSpeed: 5, align: false, useElementTint: true };
   }
 
+  /** Brilho das magias: preferência do jogador vezes o quanto a tela está cheia. */
   getVfxAlpha(baseAlpha = 1.0) {
-    return baseAlpha * saveManager.getVfxOpacity();
+    return baseAlpha * saveManager.getVfxOpacity() * (this.scene.areaFx?.calm ?? 1);
   }
 
   findNearestEnemy(x, y, maxDist = 700) {
@@ -296,7 +298,7 @@ export class CombatSystem {
         ep.elapsed += deltaMs;
         ep.x += ep.vx * dtSec;
         ep.y += ep.vy * dtSec;
-        ep.sprite.setPosition(ep.x, ep.y);
+        ep.sprite.setPosition(ep.x, ep.y).setScale(1.05 + 0.13 * Math.sin(ep.elapsed * 0.02));
       }
       if (ep.elapsed >= 4000) {
         ep.sprite.destroy();
@@ -478,12 +480,12 @@ export class CombatSystem {
       const elemColor = ELEMENTS[skill.element]?.color || 0xffffff;
 
       const projSprite = this.scene.add.image(ox, oy, visCfg.tex);
-      projSprite.setDepth(14);
+      projSprite.setDepth(LAYER.playerShot);
       if (visCfg.useElementTint) {
         projSprite.setTint(elemColor);
       }
       projSprite.setAlpha(this.getVfxAlpha(0.95));
-      projSprite.setScale(Math.min(2.6, 0.9 * areaScale));
+      projSprite.setScale(Math.min(1.7, 0.9 * areaScale));
       if (visCfg.align) {
         projSprite.setRotation(angle);
       }
@@ -526,15 +528,6 @@ export class CombatSystem {
     // O desenho já aponta para baixo e para a esquerda (135 graus)
     meteor.setRotation(Math.atan2(my - startY, mx - startX) - Math.PI * 0.75);
 
-    // Subtle target shadow ring before impact
-    const shadow = this.scene.add.circle(mx, my, radius * 0.35, 0xf97316, this.getVfxAlpha(0.25)).setDepth(4);
-    this.scene.tweens.add({
-      targets: shadow,
-      scale: 2.2,
-      duration: 165,
-      onComplete: () => shadow.destroy()
-    });
-
     this.scene.tweens.add({
       targets: meteor,
       x: mx,
@@ -568,7 +561,7 @@ export class CombatSystem {
     }
     while (sprites.length < count) {
       const s = this.scene.add.image(player.sprite.x, player.sprite.y, 'proj_solar_hammer');
-      s.setDepth(16);
+      s.setDepth(LAYER.playerShot);
       sprites.push(s);
     }
     while (sprites.length > count) {
@@ -617,15 +610,7 @@ export class CombatSystem {
     const coneY = oy + Math.sin(angle) * 95;
     const radius = 115 * areaScale;
 
-    const wave = this.scene.add.circle(coneX, coneY, radius, 0xd97706, this.getVfxAlpha(0.45)).setDepth(12);
-    wave.setStrokeStyle(3, 0xfbbf24, this.getVfxAlpha(0.9));
-    this.scene.tweens.add({
-      targets: wave,
-      scale: 1.25,
-      alpha: 0,
-      duration: 280,
-      onComplete: () => wave.destroy()
-    });
+    this.scene.areaFx.ring(coneX, coneY, radius, 0xfbbf24, 280);
 
     this.damageEnemiesInRadius(coneX, coneY, radius, damage, {
       element: 'earth',
@@ -661,8 +646,7 @@ export class CombatSystem {
         if (!best) break;
         visited.add(best);
 
-        // Multi-segment jagged forked lightning bolt
-        const boltGfx = this.scene.add.graphics().setDepth(15);
+        // Raio em zigue-zague
         const tx = best.sprite.x;
         const ty = best.sprite.y;
         const dx = tx - currX;
@@ -681,24 +665,7 @@ export class CombatSystem {
         }
         pts.push({ x: tx, y: ty });
 
-        boltGfx.lineStyle(3.4, lineColor, this.getVfxAlpha(0.9));
-        boltGfx.beginPath();
-        boltGfx.moveTo(pts[0].x, pts[0].y);
-        for (let s = 1; s < pts.length; s++) boltGfx.lineTo(pts[s].x, pts[s].y);
-        boltGfx.strokePath();
-
-        boltGfx.lineStyle(1.4, 0xffffff, this.getVfxAlpha(0.95));
-        boltGfx.beginPath();
-        boltGfx.moveTo(pts[0].x, pts[0].y);
-        for (let s = 1; s < pts.length; s++) boltGfx.lineTo(pts[s].x, pts[s].y);
-        boltGfx.strokePath();
-
-        this.scene.tweens.add({
-          targets: boltGfx,
-          alpha: 0,
-          duration: 165,
-          onComplete: () => boltGfx.destroy()
-        });
+        this.scene.areaFx.bolt(pts, lineColor);
 
         this.dealDamageToEnemy(best, damage, {
           element,
@@ -919,17 +886,8 @@ export class CombatSystem {
 
   triggerAoEExplosion(x, y, radius, damage, element, options = {}) {
     const color = options.color || ELEMENTS[element]?.color || 0xf97316;
-    const circle = this.scene.add.circle(x, y, radius, color, this.getVfxAlpha(0.26)).setDepth(11);
-    circle.setStrokeStyle(3, color, this.getVfxAlpha(0.85)).setScale(0.55);
+    this.scene.areaFx.ring(x, y, radius, color);
     if (!options.silent) this.scene.impactFx?.burst(x, y, color, 7);
-    this.scene.tweens.add({
-      targets: circle,
-      scale: 1.06,
-      alpha: 0,
-      duration: 260,
-      ease: 'Cubic.easeOut',
-      onComplete: () => circle.destroy()
-    });
 
     this.damageEnemiesInRadius(x, y, radius, damage, {
       element,
@@ -1003,8 +961,7 @@ export class CombatSystem {
     asReaction = false,
     withTotemSprite = false
   }) {
-    const graphic = this.scene.add.circle(x, y, radius, color, this.getVfxAlpha(0.28)).setDepth(3);
-    graphic.setStrokeStyle(2.2, color, this.getVfxAlpha(0.75));
+    const graphic = this.scene.areaFx.zone(x, y, radius, color);
     let totemSprite = null;
     if (withTotemSprite) {
       totemSprite = this.scene.add.image(x, y - 6, 'proj_totem').setDepth(11);
@@ -1014,6 +971,7 @@ export class CombatSystem {
       x,
       y,
       radius,
+      color,
       duration,
       tickInterval,
       damagePerTick,
@@ -1035,7 +993,7 @@ export class CombatSystem {
     const angle = Math.atan2(targetY - oy, targetX - ox);
     const speed = 480;
     const projSprite = this.scene.add.image(ox, oy, 'projectile_orb');
-    projSprite.setDepth(14);
+    projSprite.setDepth(LAYER.playerShot);
     projSprite.setTint(ELEMENTS[element]?.color || 0xffffff);
     projSprite.setScale(0.75);
 
@@ -1062,7 +1020,7 @@ export class CombatSystem {
   /** Raiz disparada por um totem da Fúria de Gaia. */
   fireRootShot(slot, x, y, angle, damage) {
     const speed = 420;
-    const sprite = this.scene.add.image(x, y, 'proj_thorn').setDepth(14).setRotation(angle).setScale(1.3);
+    const sprite = this.scene.add.image(x, y, 'proj_thorn').setDepth(LAYER.playerShot).setRotation(angle).setScale(1.3);
     sprite.setAlpha(this.getVfxAlpha(0.95));
     this.playerProjectiles.push({
       sprite, x, y, speed, damage,
@@ -1082,24 +1040,14 @@ export class CombatSystem {
 
   fireBeamStrike(ox, oy, tx, ty, damage, element, petRef = null, visualOnly = false) {
     const color = ELEMENTS[element]?.color || 0x38bdf8;
-    const line = this.scene.add
-      .line(0, 0, ox, oy, tx, ty, color, this.getVfxAlpha(0.88))
-      .setOrigin(0, 0)
-      .setLineWidth(3)
-      .setDepth(15);
-    this.scene.tweens.add({
-      targets: line,
-      alpha: 0,
-      duration: 160,
-      onComplete: () => line.destroy()
-    });
+    this.scene.areaFx.bolt([{ x: ox, y: oy }, { x: tx, y: ty }], color);
     if (!visualOnly) this.damageEnemiesInRadius(tx, ty, 38, damage, { element, petRef });
   }
 
-  spawnEnemyProjectile(ox, oy, tx, ty, speed, damage, color = 0xef4444) {
+  /** Todo tiro inimigo tem a mesma cor e fica acima de qualquer efeito. */
+  spawnEnemyProjectile(ox, oy, tx, ty, speed, damage) {
     const angle = Math.atan2(ty - oy, tx - ox);
-    const sprite = this.scene.add.image(ox, oy, 'enemy_proj_bolt').setDepth(14);
-    sprite.setTint(color);
+    const sprite = this.scene.add.image(ox, oy, 'enemy_proj_bolt').setDepth(LAYER.enemyShot);
     sprite.setRotation(angle);
     sprite.setScale(1.05);
     this.enemyProjectiles.push({
@@ -1157,57 +1105,11 @@ export class CombatSystem {
   }
 
   spawnDamageNumber(x, y, amount, isCrit = false, element = null) {
-    if (this.scene.floatingTextSystem) {
-      this.scene.floatingTextSystem.spawnDamageText(x, y, amount, { isCrit, element });
-      return;
-    }
-    const scatterX = (Math.random() - 0.5) * 20;
-    const scatterY = (Math.random() - 0.5) * 10;
-    const color = isCrit ? '#fde047' : '#ffffff';
-    const textStr = isCrit ? `${amount}!` : `${amount}`;
-    const fontSize = isCrit ? '15px' : '12px';
-    const txt = this.scene.add
-      .text(x + scatterX, y - 14 + scatterY, textStr, {
-        fontFamily: 'system-ui, sans-serif',
-        fontSize,
-        fontStyle: 'bold',
-        color,
-        stroke: '#090a10',
-        strokeThickness: isCrit ? 3.5 : 2.5
-      })
-      .setOrigin(0.5)
-      .setDepth(24);
-
-    this.scene.tweens.add({
-      targets: txt,
-      y: y - 38 + scatterY,
-      alpha: 0,
-      duration: isCrit ? 750 : 550,
-      ease: 'Cubic.easeOut',
-      onComplete: () => txt.destroy()
-    });
+    this.scene.floatingTextSystem?.spawnDamageText(x, y, amount, { isCrit, element });
   }
 
   spawnFloatingText(x, y, message, colorHex = '#ffffff') {
-    const txt = this.scene.add
-      .text(x, y, message, {
-        fontFamily: 'system-ui, sans-serif',
-        fontSize: '13px',
-        fontStyle: 'bold',
-        color: colorHex,
-        stroke: '#090a10',
-        strokeThickness: 3
-      })
-      .setOrigin(0.5)
-      .setDepth(25);
-
-    this.scene.tweens.add({
-      targets: txt,
-      y: y - 28,
-      alpha: 0,
-      duration: 750,
-      onComplete: () => txt.destroy()
-    });
+    this.scene.floatingTextSystem?.spawnLabel(x, y, message, colorHex);
   }
 }
 

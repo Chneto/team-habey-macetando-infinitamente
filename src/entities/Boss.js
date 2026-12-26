@@ -2,8 +2,8 @@ import Enemy from './Enemy.js';
 import BossKit from './BossKit.js';
 import { BOSS_AFFIXES, ENEMY_TYPES, getBossOpeningEase } from '../config/enemiesData.js';
 import { SHEETS, setBody } from '../config/spriteSheets.js';
+import { DANGER } from '../config/layers.js';
 import AnimationSystem from '../systems/AnimationSystem.js';
-import saveManager from '../systems/SaveManager.js';
 
 export class Boss extends Enemy {
   constructor(scene, x, y, template, minuteT = 0, killsK = 0, isMainBoss = true, extraConfig = {}) {
@@ -121,7 +121,6 @@ export class Boss extends Enemy {
 
     this.scene.events.emit('boss:phase', { bossId: this.typeData.id, phase: index + 1, formId: form.id });
     if (index === 0) return;
-    this.scene.uiManager?.showBanner(`A Tríade assume a forma de ${form.name.split(',')[0]}`, '#c084fc');
     this.fireRadial(this.sprite.x, this.sprite.y, 16, 220, Math.round(this.damage * 0.5), form.tint);
   }
 
@@ -267,11 +266,11 @@ export class Boss extends Enemy {
     const ty = player.sprite.y + (Math.random() - 0.5) * 90;
     const radius = (this.isMilestoneBoss ? 140 : this.isBoss ? 115 : 85);
 
-    const circle = this.scene.add.circle(tx, ty, radius, this.isMilestoneBoss ? 0xf59e0b : 0xef4444, 0.22);
-    circle.setStrokeStyle(3.5, 0xfef08a, 0.92);
+    const circle = this.scene.add.circle(tx, ty, radius, DANGER, 0.16);
+    circle.setStrokeStyle(3.5, DANGER, 0.95);
     circle.setDepth(4);
 
-    const innerRing = this.scene.add.circle(tx, ty, 12, 0xf87171, 0.42);
+    const innerRing = this.scene.add.circle(tx, ty, 12, DANGER, 0.3);
     innerRing.setStrokeStyle(2, 0xffffff, 0.8);
     innerRing.setDepth(4);
 
@@ -288,9 +287,9 @@ export class Boss extends Enemy {
         if (this.isDead || !this.scene || this.scene.isGameOver) return;
 
         // Visual detonation ring
-        const blast = this.scene.add.circle(tx, ty, radius, this.isMilestoneBoss ? 0xf59e0b : 0xf97316, 0.55 * saveManager.getVfxOpacity());
-        blast.setStrokeStyle(3, 0xfef08a, 0.9);
-        blast.setDepth(12);
+        const blast = this.scene.add.circle(tx, ty, radius, DANGER, 0.3);
+        blast.setStrokeStyle(3, 0xffffff, 0.9);
+        blast.setDepth(5);
         this.scene.tweens.add({
           targets: blast,
           alpha: 0,

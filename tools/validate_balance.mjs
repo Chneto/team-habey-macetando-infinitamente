@@ -102,7 +102,7 @@ assert(getScaledEnemyHp(100, 5, 500) > 100, 'Enemy HP scales with time and kills
 assert(getScaledXpDrop(10, 5, 500) > 10, 'XP drop scales with time and kills');
 assert.equal(ENEMY_TYPES.length >= 6, true);
 assert.equal(HORDE_EVENTS.length, 4);
-assert.equal(PETS_DATA.length, 6);
+assert.equal(PETS_DATA.length, 7);
 assert.equal(CHEST_DROP_ITEMS.length, 6);
 console.log('✔ XP Curve & Capped Endless Scaling equations verified.');
 

@@ -555,9 +555,10 @@ async function checkCombatAndVisuals(page) {
 
       // Rescue a Pet by breaking a Pet Cage
       ss.spawnPetCageNearPlayer();
-      const petsBefore = ss.pets.length;
+      const packLevels = () => ss.pets.reduce((sum, p) => sum + p.level, 0);
+      const petsBefore = packLevels();
       ss.breakPetCage(ss.cages.length - 1);
-      const petsAfter = ss.pets.length;
+      const petsAfter = packLevels();
 
       // Trigger Boss Sudden Death Blood Curse (03:00 expired)
       const boss = ss.spawnMainBossNow();
@@ -581,7 +582,7 @@ async function checkCombatAndVisuals(page) {
     });
 
     assert(deepCombatCheck.reactionDamageTotal > 0, 'All 7 elemental cross-reactions must deal & record reaction damage');
-    assert.equal(deepCombatCheck.petsRescued, true, 'Breaking a Pet Cage must spawn an autonomous Pet');
+    assert.equal(deepCombatCheck.petsRescued, true, 'Breaking a Pet Cage must add a Pet or level up an owned one');
     assert.equal(deepCombatCheck.bloodCurseDrainedHp, true, 'Boss Sudden Death Blood Curse must drain player HP after 03:00');
     assert.equal(deepCombatCheck.timerUnlockedAfterBossDeath, true, 'Defeating Main Boss must unlock the main game clock');
     console.log('✔ Deep Edge Cases: 7 Elemental Reactions, Pet Cage Rescue, and Boss Blood Curse verified.');
