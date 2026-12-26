@@ -152,7 +152,7 @@ export class GameScene extends Phaser.Scene {
       if (isTorch) this.torches.push({ x: px, y: py, node, seed: Math.random() * 10 });
       this.groundProps.push(node.setDepth(1));
     }
-    this.landmarks = [[620, -470], [-900, 760], [-420, -1250]].map(([x, y], i) => this.add.image(x, y, 'landmark_aethelgard', i).setOrigin(0.5, 0.88).setDepth(2));
+    this.landmarks = [[620, -470], [-900, 760], [-420, -1250], [1300, 350]].map(([x, y], i) => this.add.image(x, y, 'landmark_aethelgard', i).setOrigin(0.5, 0.88).setDepth(2));
   }
 
   /** Cada bioma tem os próprios enfeites de chão, plantas que balançam e clima. */
