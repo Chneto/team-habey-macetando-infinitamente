@@ -541,6 +541,7 @@ export class GameScene extends Phaser.Scene {
       goldEarned: this.player.goldEarned
     });
 
+    if (victory) saveManager.discoverItem('epilogue');
     this.result = this.buildResult();
     const isRecord = saveManager.recordResult(this.result);
     const showEnd = () => {

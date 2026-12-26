@@ -1312,6 +1312,42 @@ const tests = {
     assert.match(await page.textContent('#gameover-modal-title'), /Vitória/);
     const [best] = (await readSave(page)).records.normal.petrus;
     assert.deepEqual([best.victory, best.bosses >= 1], [true, true]);
+    assert.match(await page.locator('#gameover-epilogue:visible').textContent(), /14:01/);
+    const epilogue = await page.evaluate(async () => {
+      const { EPILOGUE_LINES } = await import('/src/config/storyData.js');
+      const { default: save } = await import('/src/systems/SaveManager.js');
+      const { uiManager } = window.__HABEY_SCENE__;
+      const read = () => {
+        uiManager.renderGrimoire();
+        const text = document.getElementById('grimoire-content').textContent;
+        return Object.values(EPILOGUE_LINES).filter((line) => text.includes(line)).length;
+      };
+      const won = read();
+      save.data.grimoireDiscovered = save.data.grimoireDiscovered.filter((id) => id !== 'epilogue');
+      return [won, read()];
+    });
+    assert.deepEqual(epilogue, [4, 0], 'o epílogo só aparece no Grimório depois da vitória');
+  },
+
+  async 'Som: Super Gema e ouro de Titã têm som próprio, sem repetir o da gema comum'(page) {
+    const out = await page.evaluate(async () => {
+      const { soundManager } = await import('/src/systems/SoundManager.js');
+      const s = window.__HABEY_SCENE__;
+      s.isPausedByDebug = true;
+      s.syncPause();
+      const tones = [];
+      soundManager.playTone = (t) => tones.push(t.freq);
+      soundManager.playGemPickup(false);
+      const common = tones.splice(0).length;
+      soundManager.playGemPickup(true);
+      const superGem = tones.splice(0).length;
+      const played = [];
+      soundManager.playGoldBurst = () => played.push('ouro');
+      s.spawnSystem.spawnMainBossNow('boss_malakor_ash_titan');
+      s.spawnSystem.onEnemyKilled(Object.assign(s.spawnSystem.getActiveBoss(), { isMilestoneBoss: true }));
+      return { common, superGem, played };
+    });
+    assert.deepEqual(out, { common: 1, superGem: 4, played: ['ouro'] });
   },
 
   async 'Código de resultado volta igual e recusa erro de digitação'(page) {

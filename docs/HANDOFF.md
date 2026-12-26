@@ -242,3 +242,4 @@ Achados visuais com passos para repetir:
 1. **Epílogo curto pós-vitória por bioma (`EPILOGUE_LINES` em `src/config/storyData.js`)** *(implementado neste PR)*: 4 frases curtas (≤ 90 caracteres) contando o amanhecer às 14:01 em Aethelgard, Cavernas de Cristal e Pântano (pode ir na tela de vitória ou no Grimório após vencer a Tríade).
 2. **Sons de Super Gema (`playSuperGem`) e bônus de ouro de chefe (`playGoldBurst`) em `SoundManager.js`**: feedback cristalino sem estalos ao coletar gemas fundidas ou chuva de ouro de Arconte.
 3. **Revisão contínua de estabilidade** a cada novo PR integrado na `ciclo-7` até o dono voltar.
+- Claude: PRs 62 e 63 integrados. O epílogo aparece na vitória e, depois dela, inteiro no Grimório (a partida sempre termina no Pântano, então as falas dos outros biomas não teriam vez na tela final). `playSuperGem` substitui o som antigo da Super Gema; `playGoldBurst` toca ao derrotar um Titã, porque o Arconte já tem fanfarra e cura.

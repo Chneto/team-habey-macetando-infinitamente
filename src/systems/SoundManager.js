@@ -123,14 +123,11 @@ class SoundManager {
   }
 
   playGemPickup(isSuper = false) {
+    if (isSuper) return this.playSuperGem();
     const now = performance.now();
     if (now - this.lastGemSoundTime < 35) return;
     this.lastGemSoundTime = now;
-    if (isSuper) {
-      this.playTone({ freq: 587.33, endFreq: 1174.66, duration: 0.18, type: 'triangle', volume: 0.14 });
-    } else {
-      this.playTone({ freq: 660 + Math.random() * 140, endFreq: 990, duration: 0.08, type: 'sine', volume: 0.08 });
-    }
+    this.playTone({ freq: 660 + Math.random() * 140, endFreq: 990, duration: 0.08, type: 'sine', volume: 0.08 });
   }
 
   playHit(isCrit = false) {
