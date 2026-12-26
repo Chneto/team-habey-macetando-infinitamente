@@ -8,14 +8,31 @@ import {
   rollCardRarity,
   getSkillById
 } from '../config/skillsData.js';
-import { ELEMENTAL_REACTIONS } from '../config/elementsData.js';
+import { ELEMENTAL_REACTIONS, ELEMENTS } from '../config/elementsData.js';
 import { ENEMY_TYPES, MINI_BOSS_TEMPLATES, MAIN_BOSS_TEMPLATES } from '../config/enemiesData.js';
 import saveManager, { TALENT_SHOP_ITEMS, ACHIEVEMENTS_DATA } from '../systems/SaveManager.js';
 import soundManager from '../systems/SoundManager.js';
 import a11yModalManager from './A11yModalManager.js';
 import { buildShareText, getDailyChallenge } from '../systems/RunResult.js';
+import { icon, portrait } from './icons.js';
+import './InputNavigator.js';
 
 const ACTIVE_CARD_WEIGHT = 2.5;
+const RARITY_NAMES = { common: 'Comum', rare: 'Rara', epic: 'Épica', legendary: 'Lendária' };
+const LEVELUP_KEY_GUARD_MS = 450;
+
+const $ = (id) => document.getElementById(id);
+const num = (n) => Math.round(n).toLocaleString('pt-BR');
+const firstName = (char) => char.name.split(',')[0];
+/** As estrelas de "(★)" já aparecem na raridade e no ícone. */
+const plainName = (name) => name.replace(/\s*\(★+\)/, '');
+const pips = (level, max, upTo = level) =>
+  `<span class="pips">${Array.from({ length: max }, (_, i) => `<b class="${i < level ? 'on' : i < upTo ? 'new' : ''}"></b>`).join('')}</span>`;
+const replay = (el, cls) => {
+  el.classList.remove(cls);
+  void el.offsetWidth; // reinicia a animação
+  el.classList.add(cls);
+};
 
 export class UIManager {
   constructor(gameScene = null) {
@@ -149,6 +166,16 @@ export class UIManager {
       };
     }
 
+    window.addEventListener('blur', () => {
+      const { scene } = this;
+      if (scene?.scene.isActive() && !scene.isPaused) this.togglePause(true);
+    });
+    window.addEventListener('keydown', (e) => this.onLevelUpKey(e));
+    window.addEventListener('keyup', (e) => {
+      // no Firefox o clique da barra de espaço acontece ao soltar
+      if (e.key === ' ' && this.isLevelUpGuarded()) e.preventDefault();
+    });
+
     // Global Escape key handler to toggle pause during active runs
     window.addEventListener('keydown', (e) => {
       // defaultPrevented: o gerenciador de modais já usou este ESC para fechar algo
@@ -225,6 +252,23 @@ export class UIManager {
     }
   }
 
+  isLevelUpGuarded() {
+    return !$('levelup-modal').classList.contains('hidden') && performance.now() - this.levelUpOpenedAt < LEVELUP_KEY_GUARD_MS;
+  }
+
+  onLevelUpKey(e) {
+    if ($('levelup-modal').classList.contains('hidden') || e.ctrlKey || e.metaKey || e.altKey) return;
+    // quem estava apertando espaço para esquivar não pode escolher uma carta sem ler
+    if (e.key === ' ' && (e.repeat || this.isLevelUpGuarded())) {
+      e.preventDefault();
+      return;
+    }
+    if (e.repeat) return;
+    const cards = document.querySelectorAll('#levelup-cards-container .lvl-card');
+    const target = cards[Number(e.key) - 1] || { r: $('btn-lvl-reroll'), b: $('btn-lvl-banish'), x: $('btn-lvl-skip') }[e.key.toLowerCase()];
+    if (target && !target.disabled) target.click();
+  }
+
   togglePause(forceState) {
     const pauseModal = document.getElementById('pause-modal');
     if (!pauseModal) return;
@@ -265,8 +309,13 @@ export class UIManager {
 
     if (charName && p) charName.textContent = p.characterData?.name || 'Mago';
     if (runTime && hudTimer) runTime.textContent = hudTimer.textContent;
-    if (runKills && p) runKills.textContent = String(p.kills || 0);
-    if (runGold) runGold.textContent = String(saveManager.getGold());
+    if (runKills && p) runKills.textContent = num(p.kills);
+    if (runGold) runGold.textContent = num(saveManager.getGold());
+    if (p) {
+      $('pause-build').innerHTML = [...p.activeSkills.values(), ...p.passiveSkills.values()]
+        .map((slot) => `<div>${icon(slot.data.id)}${plainName(slot.data.name)}<b>${slot.data.stars ? '★'.repeat(slot.data.stars) : slot.level}</b></div>`)
+        .join('');
+    }
   }
 
   // ===========================================================================
@@ -281,43 +330,24 @@ export class UIManager {
     this.renderGrimoire();
   }
 
-  /** O Antigravity pode pôr estes elementos no index.html; enquanto não existirem, são criados aqui. */
-  ensureElement(id, create) {
-    return document.getElementById(id) || Object.assign(create(), { id });
-  }
-
   renderDailyButton() {
-    const start = document.getElementById('btn-start-game');
-    if (!start) return;
-    const btn = this.ensureElement('btn-daily-challenge', () => {
-      const el = document.createElement('button');
-      el.className = 'btn-arcane-gold';
-      start.before(el);
-      return el;
-    });
     const daily = getDailyChallenge();
     const mage = CHARACTERS_DATA.find((c) => c.id === daily.characterId);
     const best = saveManager.getBestResult({ mode: 'daily', dateKey: daily.dateKey });
-    btn.textContent = `📅 Desafio do Dia: ${mage.name.split(',')[0]}${best ? ` (${best.score.toLocaleString('pt-BR')} pts)` : ''}`;
-    btn.title = 'Mesmas ondas, baús e cartas para todo mundo, sem talentos';
+    const btn = $('btn-daily-challenge');
+    btn.innerHTML = `${icon('calendar')}Desafio do Dia com ${firstName(mage)}${best ? `: ${num(best.score)} pontos` : ''}`;
+    btn.title = 'As mesmas ondas, baús e cartas para todo mundo, sem talentos';
   }
 
   renderShareButton() {
-    const actions = document.querySelector('#gameover-modal .gameover-actions');
-    if (!actions) return;
-    const btn = this.ensureElement('btn-share-result', () => {
-      const el = document.createElement('button');
-      el.className = 'btn-arcane';
-      actions.append(el);
-      return el;
-    });
+    const btn = $('btn-share-result');
     btn.classList.toggle('hidden', this.scene.isZoeira);
-    btn.textContent = '📋 COPIAR RESULTADO';
+    btn.innerHTML = `${icon('share')}Copiar resultado`;
     btn.onclick = async () => {
       const text = buildShareText(this.scene.result);
       try {
         await navigator.clipboard.writeText(text);
-        btn.textContent = '✅ COPIADO!';
+        btn.innerHTML = `${icon('check')}Copiado`;
       } catch (_err) {
         window.prompt('Copie o resultado:', text);
       }
@@ -333,222 +363,182 @@ export class UIManager {
   }
 
   renderCharacterGrid() {
-    const grid = document.getElementById('char-grid');
-    if (!grid) return;
-
-    const selectedId = saveManager.getSelectedCharacterId();
-    grid.innerHTML = '';
-
-    for (const char of CHARACTERS_DATA) {
-      const unlocked = saveManager.isCharacterUnlocked(char.id);
-      const isSelected = char.id === selectedId;
-
-      const best = saveManager.getBestResult({ mode: 'normal', characterId: char.id });
-      const card = document.createElement('div');
-      card.className = `char-card ${isSelected ? 'selected' : ''} ${unlocked ? 'unlocked' : 'locked'}`;
-      card.dataset.charId = char.id;
-      card.style.setProperty('--char-accent', char.hexColor);
-
-      const extraStatBadge =
-        char.stats.critChance >= 0.15
-          ? `<span>🎯 Crit ${Math.round(char.stats.critChance * 100)}%</span>`
-          : char.stats.armor > 0
-          ? `<span>🛡️ Arm ${Math.round(char.stats.armor * 100)}%</span>`
-          : `<span>⚔️ Dano ${Math.round(char.stats.damageMult * 100)}%</span>`;
-
-      card.innerHTML = `
-        <div class="char-card-header">
-          <div class="char-avatar" style="border-color: ${char.hexColor}">
-            <div class="char-sprite-preview" style="background-image: url('assets/sprites/${char.spriteKey}_hd.png'), url('assets/sprites/${char.spriteKey}.png'); background-size: 190%, 400% 100%; background-position: 50% 14%, 0% 0%"></div>
-            <span class="char-icon char-icon-badge">${char.icon}</span>
-            ${char.hasFourArms ? '<span class="four-arms-badge" title="4 Braços Articulados">4 BRAÇOS</span>' : ''}
-          </div>
-          <div class="char-title-box">
-            <h4>${char.name}</h4>
-            <span class="char-element-tag" style="color: ${char.hexColor}">${char.elementLabel} • ${char.title}</span>
-          </div>
-        </div>
-        <div class="char-visual-trait">${char.visualDescription}</div>
-        <div class="char-stats-row">
-          <span>❤️ HP ${char.stats.hp}</span>
-          <span>👟 Vel ${Math.round(char.stats.speedMult * 100)}%</span>
-          ${extraStatBadge}
-          ${best ? `<span class="char-record">${best.victory ? '🏆' : '⭐'} ${best.score.toLocaleString('pt-BR')} pts</span>` : ''}
-        </div>
-        <div class="char-weapon-line">
-          <strong>Arma:</strong> ${char.starterSkillName}
-        </div>
-        <div class="char-passive-line">
-          <strong>Inata (${char.innatePassive.name}):</strong> ${char.innatePassive.description}
-        </div>
-        <button class="btn-char-action ${isSelected ? 'btn-selected' : unlocked ? 'btn-select' : 'btn-unlock'}">
-          ${
-            isSelected
-              ? '✔ SELECIONADO'
-              : unlocked
-              ? 'SELECIONAR MAGO'
-              : `🔓 DESBLOQUEAR (${char.unlockCost} 💰)`
-          }
-        </button>
-      `;
-
-      card.onclick = () => {
-        soundManager.playButtonClick();
-        if (unlocked) {
-          saveManager.selectCharacter(char.id);
-          this.renderCharacterGrid();
-        } else if (saveManager.unlockCharacter(char.id)) {
-          soundManager.playLevelUp();
-          saveManager.selectCharacter(char.id);
-          this.updateMenuGoldDisplay();
-          this.renderCharacterGrid();
-        }
-      };
-
-      grid.appendChild(card);
+    const grid = $('char-grid');
+    this.previewId = saveManager.getSelectedCharacterId();
+    if (!grid.childElementCount) {
+      for (const char of CHARACTERS_DATA) {
+        const card = document.createElement('button');
+        card.type = 'button';
+        card.dataset.charId = char.id;
+        card.style.setProperty('--mage', char.hexColor);
+        card.innerHTML = '<span class="char-sprite-preview strip"></span><span class="char-name"></span><small></small>';
+        card.children[0].style.backgroundImage = portrait(char.spriteKey);
+        card.children[1].textContent = firstName(char);
+        card.onclick = () => this.previewCharacter(char.id);
+        grid.append(card);
+      }
+      $('btn-unlock-char').onclick = () => this.unlockPreviewed();
     }
+    this.refreshCharacterSelection();
+  }
+
+  previewCharacter(id) {
+    if (id === this.previewId) return;
+    soundManager.playButtonClick();
+    this.previewId = id;
+    if (saveManager.isCharacterUnlocked(id)) saveManager.selectCharacter(id);
+    this.refreshCharacterSelection();
+  }
+
+  unlockPreviewed() {
+    if (!saveManager.unlockCharacter(this.previewId)) return;
+    soundManager.playEvolution();
+    saveManager.selectCharacter(this.previewId);
+    this.updateMenuGoldDisplay();
+    this.refreshCharacterSelection();
+    $('btn-start-game').focus();
+  }
+
+  refreshCharacterSelection() {
+    const selectedId = saveManager.getSelectedCharacterId();
+    for (const card of $('char-grid').children) {
+      const char = CHARACTERS_DATA.find((c) => c.id === card.dataset.charId);
+      const unlocked = saveManager.isCharacterUnlocked(char.id);
+      const best = saveManager.getBestResult({ mode: 'normal', characterId: char.id });
+      const previewing = char.id === this.previewId;
+      card.className = `char-card ${unlocked ? 'unlocked' : 'locked'}${char.id === selectedId ? ' selected' : ''}${previewing ? ' previewing' : ''}`;
+      card.setAttribute('aria-pressed', String(previewing));
+      card.lastElementChild.innerHTML = unlocked
+        ? best ? `${icon(best.victory ? 'trophy' : 'star')}${num(best.score)}` : ''
+        : `${icon('lock')}${num(char.unlockCost)}`;
+    }
+    this.renderHero(CHARACTERS_DATA.find((c) => c.id === this.previewId));
+  }
+
+  renderHero(char) {
+    const { stats } = char;
+    const unlocked = saveManager.isCharacterUnlocked(char.id);
+    $('menu-screen').style.setProperty('--mage', char.hexColor);
+
+    const sprite = $('hero-sprite');
+    sprite.style.backgroundImage = portrait(char.spriteKey);
+    sprite.classList.toggle('is-locked', !unlocked);
+    replay(sprite, 'enter');
+
+    const meter = (label, value, text) =>
+      `<span>${label}</span><span class="meter"><b style="width:${Math.round(Math.max(0.06, Math.min(1, value)) * 100)}%"></b></span><span>${text}</span>`;
+    const pct = (v) => `${Math.round(v * 100)}%`;
+    $('hero-text').innerHTML = `
+      <h2>${char.name}</h2>
+      <p class="hero-element">${icon(char.element)}${char.elementLabel}: ${char.title}</p>
+      <p class="char-visual-trait">${char.visualDescription}</p>
+      <div class="hero-stats">
+        ${meter('Vida', (stats.hp - 60) / 90, stats.hp)}
+        ${meter('Velocidade', (stats.speedMult - 0.8) / 0.45, pct(stats.speedMult))}
+        ${meter('Dano', (stats.damageMult - 0.6) / 0.6, pct(stats.damageMult))}
+        ${meter('Crítico', stats.critChance / 0.25, pct(stats.critChance))}
+        ${meter('Armadura', stats.armor / 0.12, pct(stats.armor))}
+      </div>
+      <div class="hero-skill">${icon(char.starterSkillId, 40)}<div><h3>${getSkillById(char.starterSkillId).name}</h3><p class="hint">Arma inicial</p></div></div>
+      <div class="hero-skill">${icon('star', 40)}<div><h3>${char.innatePassive.name}</h3><p>${char.innatePassive.description}</p></div></div>`;
+
+    const missing = char.unlockCost - saveManager.getGold();
+    const unlockBtn = $('btn-unlock-char');
+    $('btn-start-game').classList.toggle('hidden', !unlocked);
+    unlockBtn.classList.toggle('hidden', unlocked);
+    unlockBtn.disabled = missing > 0;
+    unlockBtn.innerHTML = missing > 0 ? `${icon('lock')}Faltam ${num(missing)} de ouro` : `${icon('coin')}Liberar por ${num(char.unlockCost)}`;
   }
 
   renderTalentShop() {
-    const container = document.getElementById('talent-shop-list');
-    if (!container) return;
-    container.innerHTML = '';
-
-    for (const item of TALENT_SHOP_ITEMS) {
+    const container = $('talent-shop-list');
+    const gold = saveManager.getGold();
+    const focused = document.activeElement?.dataset.talent;
+    container.innerHTML = TALENT_SHOP_ITEMS.map((item) => {
       const lvl = saveManager.getTalentLevel(item.id);
       const cost = saveManager.getTalentCost(item.id);
       const isMax = lvl >= item.maxLevel;
+      return `
+        <div class="talent-card ${item.isUltimate ? 'talent-ultimate' : ''}">
+          ${icon(item.id, 48)}
+          <div><h3>${item.name.replace(/^\W+(?=\p{L})/u, '')}</h3>${pips(lvl, item.maxLevel)}<p>${item.description}</p></div>
+          <button class="btn-buy-talent" data-talent="${item.id}" ${isMax || cost > gold ? 'disabled' : ''}>
+            ${isMax ? `${icon('check')}No máximo` : `${icon('coin')}${num(cost)}`}
+          </button>
+        </div>`;
+    }).join('');
 
-      const card = document.createElement('div');
-      card.className = `talent-card ${item.isUltimate ? 'talent-ultimate' : ''}`;
-      card.innerHTML = `
-        <div class="talent-top">
-          <span class="talent-icon">${item.icon}</span>
-          <div>
-            <h4>${item.name}</h4>
-            <span class="talent-lvl">Nível ${lvl} / ${item.maxLevel}</span>
-          </div>
-        </div>
-        <p class="talent-desc">${item.description}</p>
-        <button class="btn-buy-talent" ${isMax ? 'disabled' : ''}>
-          ${isMax ? 'MÁXIMO ALCANÇADO' : `MELHORAR (${cost} 💰)`}
-        </button>
-      `;
-
-      const btn = card.querySelector('.btn-buy-talent');
-      if (btn && !isMax) {
-        btn.onclick = () => {
-          soundManager.playButtonClick();
-          if (saveManager.buyTalent(item.id)) {
-            soundManager.playEvolution();
-            this.updateMenuGoldDisplay();
-            this.renderTalentShop();
-          }
-        };
-      }
-      container.appendChild(card);
+    for (const btn of container.querySelectorAll('[data-talent]')) {
+      btn.onclick = () => {
+        if (!saveManager.buyTalent(btn.dataset.talent)) return;
+        soundManager.playEvolution();
+        this.updateMenuGoldDisplay();
+        this.renderTalentShop();
+        if (this.previewId) this.refreshCharacterSelection();
+      };
+      if (btn.dataset.talent === focused) (btn.disabled ? $('btn-close-shop') : btn).focus();
     }
   }
 
   renderGrimoire() {
-    const container = document.getElementById('grimoire-content');
-    if (!container) return;
+    const { grimoireDiscovered, achievements } = saveManager.data;
+    const item = (id, title, body, { known = true, extra = '' } = {}) => `
+      <div class="grimoire-item ${known ? '' : 'undiscovered'}">
+        ${icon(id, 48)}<div class="grimoire-item-title">${title}</div>${extra}<p>${body}</p>
+      </div>`;
+    const recipe = (a, b) => `<div class="grimoire-recipe"><span>${icon(a)} ${getSkillById(a).name}</span> + <span>${icon(b)} ${getSkillById(b).name}</span></div>`;
+    const skills = (list) => list.map((s) => item(s.id, s.name, s.description, { known: grimoireDiscovered.includes(s.id) })).join('');
+    const found = (list) => `${list.filter((s) => grimoireDiscovered.includes(s.id)).length} de ${list.length} já usadas.`;
 
-    const activeHtml = ACTIVE_SKILLS.map((a) => {
-      const discovered = saveManager.data.grimoireDiscovered.includes(a.id);
-      return `
-        <div class="grimoire-item ${discovered ? 'ach-unlocked' : ''}">
-          <div class="grimoire-item-title">${a.icon} <strong>${a.name}</strong> <span class="badge-free-slot">${a.element.toUpperCase()}</span></div>
-          <p>${a.description}</p>
-        </div>
-      `;
-    }).join('');
+    const sections = [
+      ['Armas', 'Armas', found(ACTIVE_SKILLS), skills(ACTIVE_SKILLS)],
+      ['Passivas', 'Passivas', found(PASSIVE_SKILLS), skills(PASSIVE_SKILLS)],
+      ['Evoluções', 'Evoluções', 'Leve a arma e a passiva ao nível 5. A passiva sai e libera o espaço dela.',
+        SYNERGY_EVOLUTIONS.map((e) => item(e.id, plainName(e.name), e.description, { extra: recipe(e.activeId, e.passiveId) })).join('')],
+      ['Fusões', 'Fusões', 'Leve as duas armas ao nível 5. Elas viram uma só e sobra um espaço de arma.',
+        DUAL_FUSIONS.map((f) => item(f.id, plainName(f.name), f.description, { extra: recipe(f.activeAId, f.activeBId) })).join('')],
+      ['Reações', 'Reações', 'Acerte o mesmo inimigo com dois elementos.',
+        ELEMENTAL_REACTIONS.map((r) => item(r.elements[0], r.name, r.description, {
+          extra: `<div class="grimoire-recipe">${r.elements.map((e) => `${icon(e)}${ELEMENTS[e]?.name || 'Outro elemento'}`).join(' + ')}</div>`
+        })).join('')],
+      ['Conquistas', 'Conquistas', `${achievements.length} de ${ACHIEVEMENTS_DATA.length} conquistadas.`,
+        ACHIEVEMENTS_DATA.map((a) => item(a.id, a.name, a.description, { known: achievements.includes(a.id) })).join('')],
+      ['Bestiário', null, 'Quem você vai encontrar pela frente.',
+        [...ENEMY_TYPES, ...MINI_BOSS_TEMPLATES, ...MAIN_BOSS_TEMPLATES].map((m) => `
+          <div class="grimoire-item bestiary-item">
+            <div class="bestiary-sprite strip" data-sprite="${m.spriteKey}"></div>
+            <div class="grimoire-item-title">${m.name}</div>
+            <p>${m.roleLabel || m.affinityLabel || 'Chefe'}</p>
+            <p>${m.visualTrait || ''}</p>
+          </div>`).join('')]
+    ];
 
-    const passiveHtml = PASSIVE_SKILLS.map((p) => {
-      const discovered = saveManager.data.grimoireDiscovered.includes(p.id);
-      return `
-        <div class="grimoire-item ${discovered ? 'ach-unlocked' : ''}">
-          <div class="grimoire-item-title">${p.icon} <strong>${p.name}</strong></div>
-          <p>${p.description}</p>
-        </div>
-      `;
-    }).join('');
-
-    const evoHtml = SYNERGY_EVOLUTIONS.map((e) => {
-      const act = getSkillById(e.activeId);
-      const pas = getSkillById(e.passiveId);
-      return `
-        <div class="grimoire-item">
-          <div class="grimoire-item-title">${e.icon} <strong>${e.name}</strong> <span class="badge-free-slot">Libera 1 Slot Passivo</span></div>
-          <div class="grimoire-recipe">${act?.icon || ''} ${act?.name} (Nv.5) + ${pas?.icon || ''} ${pas?.name} (Nv.5)</div>
-          <p>${e.description}</p>
-        </div>
-      `;
-    }).join('');
-
-    const fusionHtml = DUAL_FUSIONS.map((f) => {
-      const actA = getSkillById(f.activeAId);
-      const actB = getSkillById(f.activeBId);
-      return `
-        <div class="grimoire-item fusion-item">
-          <div class="grimoire-item-title">${f.icon} <strong>${f.name}</strong> <span class="badge-free-slot">Libera 1 Slot Ativo</span></div>
-          <div class="grimoire-recipe">${actA?.icon || ''} ${actA?.name} (Nv.5) + ${actB?.icon || ''} ${actB?.name} (Nv.5)</div>
-          <p>${f.description}</p>
-        </div>
-      `;
-    }).join('');
-
-    const reactionHtml = ELEMENTAL_REACTIONS.map(
-      (r) => `
-        <div class="grimoire-item">
-          <div class="grimoire-item-title" style="color:${r.hex}"><strong>${r.name}</strong> (${r.elements.join(' + ').toUpperCase()})</div>
-          <p>${r.description}</p>
-        </div>
-      `
-    ).join('');
-
-    const bestiaryHtml = [...ENEMY_TYPES, ...MINI_BOSS_TEMPLATES, ...MAIN_BOSS_TEMPLATES]
-      .map(
-        (m) => `
-        <div class="grimoire-item bestiary-item">
-          <div class="bestiary-header">
-            <div class="bestiary-sprite" style="background-image: url('assets/sprites/${m.spriteKey || 'boss_archon'}_hd.png'), url('assets/sprites/${m.spriteKey || 'boss_archon'}.png'); background-size: 190%, 400% 100%; background-position: 50% 14%, 0% 0%"></div>
-            <div>
-              <div class="grimoire-item-title"><strong>${m.name}</strong> <span class="badge-free-slot">${m.roleLabel || 'Chefe Arcano'}</span></div>
-              <p>${m.visualTrait || 'Entidade abissal corrompida pelo éter.'}</p>
-            </div>
-          </div>
-        </div>
-      `
-      )
-      .join('');
-
-    const achHtml = ACHIEVEMENTS_DATA.map((a) => {
-      const unlocked = saveManager.data.achievements.includes(a.id);
-      return `
-        <div class="grimoire-item ${unlocked ? 'ach-unlocked' : 'ach-locked'}">
-          <div class="grimoire-item-title">${a.icon} <strong>${a.name}</strong> ${unlocked ? '✅' : '🔒'}</div>
-          <p>${a.description}</p>
-        </div>
-      `;
-    }).join('');
-
+    const container = $('grimoire-content');
     container.innerHTML = `
-      <h4 class="grimoire-section-title">⚔️ 12 Habilidades Ativas Elementais</h4>
-      <div class="grimoire-grid">${activeHtml}</div>
-      <h4 class="grimoire-section-title">🛡️ Habilidades Passivas</h4>
-      <div class="grimoire-grid">${passiveHtml}</div>
-      <h4 class="grimoire-section-title">★ 12 Evoluções Sinérgicas (Ativa Nv.5 + Passiva Nv.5 → Libera 1 Slot Passivo)</h4>
-      <div class="grimoire-grid">${evoHtml}</div>
-      <h4 class="grimoire-section-title">★★ 6 Fusões Duplas de Armas (Ativa A Nv.5 + Ativa B Nv.5 → Libera 1 Slot Ativo)</h4>
-      <div class="grimoire-grid">${fusionHtml}</div>
-      <h4 class="grimoire-section-title">⚡ 7 Reações Elementais Cruzadas</h4>
-      <div class="grimoire-grid">${reactionHtml}</div>
-      <h5 class="grimoire-bestiary-subtitle">👹 Bestiário de Hordas & Arcontes</h5>
-      <div class="grimoire-grid">${bestiaryHtml}</div>
-      <h4 class="grimoire-section-title">🏆 Conquistas</h4>
-      <div class="grimoire-grid">${achHtml}</div>
-    `;
+      <div class="tabs" role="tablist">${sections.map(([tab]) => `<button class="tab" role="tab">${tab}</button>`).join('')}</div>
+      ${sections.map(([, title, tip, body]) => `
+        <section class="grimoire-section" role="tabpanel">
+          ${title ? `<h3 class="grimoire-section-title">${title}</h3>` : '<h3 class="grimoire-bestiary-subtitle">Bestiário</h3>'}
+          <p class="hint">${tip}</p>
+          <div class="grimoire-grid">${body}</div>
+        </section>`).join('')}`;
+    for (const el of container.querySelectorAll('[data-sprite]')) el.style.backgroundImage = portrait(el.dataset.sprite);
+
+    const tabs = [...container.querySelectorAll('.tab')];
+    const panels = [...container.querySelectorAll('.grimoire-section')];
+    const show = (n) => {
+      this.grimoireTab = n;
+      tabs.forEach((t, i) => t.setAttribute('aria-selected', String(i === n)));
+      panels.forEach((p, i) => { p.hidden = i !== n; });
+      container.scrollTop = 0;
+    };
+    tabs.forEach((t, i) => {
+      t.onclick = () => {
+        soundManager.playButtonClick();
+        show(i);
+      };
+    });
+    show(this.grimoireTab || 0);
   }
 
   // ===========================================================================
@@ -560,99 +550,66 @@ export class UIManager {
     const player = scene?.player;
     if (!player) return;
 
-    // HP Bar
+    if (this.hudMage !== player.characterData.id) {
+      this.hudMage = player.characterData.id;
+      $('hud-portrait').style.backgroundImage = portrait(player.characterData.spriteKey);
+      $('hud-screen').style.setProperty('--mage', player.characterData.hexColor);
+    }
+
     const hpPct = Math.max(0, Math.min(100, (player.hp / player.maxHp) * 100));
-    const hpFill = document.getElementById('hud-hp-fill');
-    const hpText = document.getElementById('hud-hp-text');
-    if (hpFill) {
-      hpFill.style.width = `${hpPct}%`;
-      hpFill.classList.toggle('critical', hpPct <= 25);
-    }
-    if (hpText) {
-      const shieldTxt =
-        player.fairyShieldHp > 0 || player.barrierCharges > 0
-          ? ` (+🛡️${player.fairyShieldHp + player.barrierCharges * 25})`
-          : '';
-      hpText.textContent = `${Math.ceil(player.hp)} / ${player.maxHp}${shieldTxt}`;
-    }
+    $('hud-hp-fill').style.width = $('hud-hp-ghost').style.width = `${hpPct}%`;
+    $('hud-hp-fill').classList.toggle('critical', hpPct <= 25);
+    $('hurt-vignette').classList.toggle('is-low', hpPct <= 25);
+    const shield = player.fairyShieldHp + player.barrierCharges * 25;
+    $('hud-hp-text').textContent = `${Math.ceil(player.hp)} / ${Math.round(player.maxHp)}${shield > 0 ? ` + ${Math.round(shield)}` : ''}`;
 
-    // XP Bar & Level
-    const xpPct = Math.max(0, Math.min(100, (player.xp / player.xpToNext) * 100));
-    const xpFill = document.getElementById('hud-xp-fill');
-    const lvlBadge = document.getElementById('hud-level-badge');
-    if (xpFill) xpFill.style.width = `${xpPct}%`;
-    if (lvlBadge) lvlBadge.textContent = `NV. ${player.level}`;
-
-    // Timer Clock (Locks during Main Boss!)
-    const timerEl = document.getElementById('hud-timer');
-    if (timerEl) {
-      const totalSec = Math.floor(scene.runSeconds || 0);
-      const mm = String(Math.floor(totalSec / 60)).padStart(2, '0');
-      const ss = String(totalSec % 60).padStart(2, '0');
-      timerEl.textContent = scene.isTimerLockedByBoss ? `🔒 ${mm}:${ss}` : `${mm}:${ss}`;
-      timerEl.classList.toggle('timer-locked', Boolean(scene.isTimerLockedByBoss));
+    $('hud-xp-fill').style.width = `${Math.max(0, Math.min(100, (player.xp / player.xpToNext) * 100))}%`;
+    const level = $('hud-level-badge');
+    if (level.textContent !== String(player.level)) {
+      level.textContent = String(player.level);
+      replay(level, 'bump');
     }
 
-    // Kills, Gold & Dash Charges
-    const killsEl = document.getElementById('hud-kills');
-    if (killsEl) killsEl.textContent = `💀 ${player.kills}`;
+    const totalSec = Math.floor(scene.runSeconds || 0);
+    const timer = $('hud-timer');
+    timer.textContent = `${String(Math.floor(totalSec / 60)).padStart(2, '0')}:${String(totalSec % 60).padStart(2, '0')}`;
+    timer.classList.toggle('timer-locked', Boolean(scene.isTimerLockedByBoss));
+    timer.title = scene.isTimerLockedByBoss ? 'O relógio para enquanto o chefe estiver vivo' : '';
 
-    const goldEl = document.getElementById('hud-gold');
-    if (goldEl) goldEl.textContent = `💰 ${saveManager.getGold()}`;
+    $('hud-kills').textContent = num(player.kills);
+    $('hud-gold').textContent = num(saveManager.getGold());
 
-    const dashEl = document.getElementById('hud-dash-charges');
-    if (dashEl) {
-      dashEl.textContent = `💨 Dash: ${player.dashCharges}/${player.maxDashCharges}`;
-    }
+    const recharge = Math.min(1, (player.dashRechargeProgress || 0) / player.baseDashCooldownMs);
+    $('hud-dash-charges').innerHTML = Array.from({ length: player.maxDashCharges }, (_, i) => {
+      const fill = i < player.dashCharges ? 1 : i === player.dashCharges ? recharge : 0;
+      return `<span><b style="width:${Math.round(fill * 100)}%"></b></span>`;
+    }).join('');
 
-    // 5 Active Slots & 5 Passive Slots
     this.renderSkillSlotsHud(player);
-
-    // Boss / Mini-Boss Bar & 03:00 Blood Curse Sub-timer
     this.updateBossHud();
-
-    // Off-screen Chest & Pet Cage Arrows
     this.updateEdgeArrows();
   }
 
+  onPlayerHurt() {
+    replay($('hurt-vignette'), 'hit');
+  }
+
+  /** Só refaz os espaços quando algo muda; antes eram recriados oito vezes por segundo. */
   renderSkillSlotsHud(player) {
-    const activeContainer = document.getElementById('hud-active-slots');
-    const passiveContainer = document.getElementById('hud-passive-slots');
-    if (!activeContainer || !passiveContainer) return;
-
-    const activeEntries = Array.from(player.activeSkills.values());
-    activeContainer.innerHTML = '';
-    for (let i = 0; i < 5; i++) {
-      const slot = activeEntries[i];
-      const div = document.createElement('div');
-      div.className = `hud-slot active-slot ${slot ? 'occupied' : 'empty'} ${slot?.isEvolution ? 'evolved' : ''}`;
-      if (slot) {
-        const lvlLabel = slot.data.stars === 2 ? '★★' : slot.data.stars === 1 ? '★' : `Nv.${slot.level}`;
-        div.innerHTML = `
-          <span class="slot-icon" title="${slot.data.name}">${slot.data.icon}</span>
-          <span class="slot-lvl">${lvlLabel}</span>
-        `;
-      } else {
-        div.innerHTML = `<span class="slot-empty-label">ATIVO ${i + 1}</span>`;
-      }
-      activeContainer.appendChild(div);
-    }
-
-    const passiveEntries = Array.from(player.passiveSkills.values());
-    passiveContainer.innerHTML = '';
-    for (let i = 0; i < 5; i++) {
-      const slot = passiveEntries[i];
-      const div = document.createElement('div');
-      div.className = `hud-slot passive-slot ${slot ? 'occupied' : 'empty'}`;
-      if (slot) {
-        div.innerHTML = `
-          <span class="slot-icon" title="${slot.data.name}">${slot.data.icon}</span>
-          <span class="slot-lvl">Nv.${slot.level}</span>
-        `;
-      } else {
-        div.innerHTML = `<span class="slot-empty-label">PASSIVO ${i + 1}</span>`;
-      }
-      passiveContainer.appendChild(div);
+    for (const [id, skills] of [['hud-active-slots', player.activeSkills], ['hud-passive-slots', player.passiveSkills]]) {
+      const row = $(id);
+      const slots = Array.from(skills.values());
+      const signature = slots.map((s) => `${s.data.id}:${s.level}`).join('|');
+      if (row.dataset.signature === signature && row.childElementCount) continue;
+      const before = (row.dataset.signature || '').split('|');
+      row.dataset.signature = signature;
+      row.innerHTML = Array.from({ length: 5 }, (_, i) => {
+        const slot = slots[i];
+        if (!slot) return '<div class="hud-slot"></div>';
+        const fresh = !before.includes(`${slot.data.id}:${slot.level}`);
+        return `<div class="hud-slot occupied ${slot.isEvolution ? 'evolved' : ''} ${fresh ? 'fresh' : ''}" title="${slot.data.name}">
+          ${icon(slot.data.id)}${slot.isEvolution ? '' : pips(slot.level, 5)}</div>`;
+      }).join('');
     }
   }
 
@@ -673,9 +630,9 @@ export class UIManager {
     const hpFill = document.getElementById('boss-hud-hp-fill');
     const subTimerEl = document.getElementById('boss-hud-subtimer');
 
-    if (nameEl) nameEl.textContent = `${boss.isMilestoneBoss ? '👑' : boss.isBoss ? '💀' : '👹'} ${boss.template.name}`;
-    if (affixEl) affixEl.textContent = `Afixos: ${boss.getAffixLabel()}`;
-    if (affinityEl) affinityEl.textContent = boss.template.affinityLabel;
+    if (nameEl) nameEl.textContent = boss.template.name;
+    if (affixEl) affixEl.textContent = boss.getAffixLabel();
+    if (affinityEl) affinityEl.textContent = (boss.template.affinityLabel || '').replace(' | ', ', ').replace(/[[\]]/g, '');
     if (hpFill) {
       const pct = Math.max(0, Math.min(100, (boss.hp / boss.maxHp) * 100));
       hpFill.style.width = `${pct}%`;
@@ -687,14 +644,14 @@ export class UIManager {
         if (rem > 0) {
           const mm = String(Math.floor(rem / 60)).padStart(2, '0');
           const ss = String(rem % 60).padStart(2, '0');
-          subTimerEl.textContent = `⏳ Morte Súbita em: ${mm}:${ss}`;
+          subTimerEl.textContent = `Maldição em ${mm}:${ss}`;
           subTimerEl.className = 'boss-subtimer';
         } else {
-          subTimerEl.textContent = `🩸 MALDIÇÃO DE SANGUE ATIVA! (-HP/s)`;
+          subTimerEl.textContent = 'Maldição de sangue: você perde vida';
           subTimerEl.className = 'boss-subtimer blood-curse-active';
         }
       } else {
-        subTimerEl.textContent = 'Mini-Boss de Arena';
+        subTimerEl.textContent = 'Mini-chefe';
         subTimerEl.className = 'boss-subtimer';
       }
     }
@@ -738,9 +695,10 @@ export class UIManager {
 
       const badge = document.createElement('div');
       badge.className = `edge-arrow ${item.indicatorType === 'chest' ? 'edge-chest' : 'edge-cage'}`;
-      badge.style.left = `${Math.max(36, Math.min(window.innerWidth - 90, indX))}px`;
-      badge.style.top = `${Math.max(60, Math.min(window.innerHeight - 60, indY))}px`;
-      badge.innerHTML = `${item.indicatorType === 'chest' ? '📦' : '🐾'} ${distMeters}m`;
+      badge.style.left = `${Math.max(44, Math.min(window.innerWidth - 44, indX))}px`;
+      badge.style.top = `${Math.max(this.scene.spawnSystem.getActiveBoss() ? 230 : 118, Math.min(window.innerHeight - 110, indY))}px`;
+      badge.style.setProperty('--turn', `${angle}rad`);
+      badge.innerHTML = `${icon(item.indicatorType === 'chest' ? 'chest' : 'paw', 28)}${distMeters} m`;
       container.appendChild(badge);
     }
   }
@@ -749,9 +707,9 @@ export class UIManager {
     const el = document.getElementById('event-banner');
     if (!el) return;
     el.textContent = text;
-    el.style.borderColor = colorHex;
     el.style.color = colorHex;
     el.classList.remove('hidden');
+    replay(el, 'show');
 
     if (this.bannerTimeout) clearTimeout(this.bannerTimeout);
     this.bannerTimeout = setTimeout(() => {
@@ -769,7 +727,11 @@ export class UIManager {
 
     this.banishMode = false;
     this.cardRerolls = 0;
+    this.levelUpOpenedAt = performance.now();
     this.generateAndRenderLevelUpCards();
+    const waiting = this.scene.pendingLevelUps - 1;
+    $('levelup-modal-title').textContent = `Nível ${Math.max(1, this.scene.player.level - Math.max(0, waiting))}: escolha um poder`;
+    $('levelup-tip').textContent = waiting > 0 ? `Mais ${waiting} ${waiting > 1 ? 'escolhas' : 'escolha'} depois desta` : '';
     a11yModalManager.open(modal);
   }
 
@@ -793,16 +755,13 @@ export class UIManager {
         data: evoItem.recipe,
         rarity: {
           id: 'supreme',
-          name: evoItem.kind === 'fusion' ? 'FUSÃO DUPLA ★★' : 'EVOLUÇÃO SUPREMA ★',
-          levelJump: 5,
-          color: '#fde047',
-          borderHex: '#eab308',
-          badge: evoItem.kind === 'fusion' ? '★★ LIBERA 1 SLOT ATIVO!' : '★ LIBERA 1 SLOT PASSIVO!'
+          name: evoItem.kind === 'fusion' ? 'Fusão ★★' : 'Evolução ★',
+          levelJump: 5
         },
-        synergyHint:
-          evoItem.kind === 'fusion'
-            ? '🔥 Funde 2 Armas Nv.5 em 1 Super Arma e libera 1 Slot Ativo!'
-            : '✨ Funde Ativa Nv.5 + Passiva Nv.5 e libera 1 Slot Passivo!'
+        pairs: evoItem.kind === 'fusion'
+          ? [evoItem.recipe.activeAId, evoItem.recipe.activeBId]
+          : [evoItem.recipe.activeId, evoItem.recipe.passiveId],
+        pairNote: evoItem.kind === 'fusion' ? 'Libera um espaço de arma' : 'Libera um espaço de passiva'
       });
     }
 
@@ -843,24 +802,11 @@ export class UIManager {
       const rarity = rollCardRarity(player.luckMult, () => rng.at('raridade', draw, item.id));
       const nextLvl = Math.min(5, item.currentLevel + rarity.levelJump);
 
-      let synergyHint = '';
-      if (item.choiceType === 'active') {
-        const synPas = getSkillById(item.data.synergyPassiveId);
-        const fusAct = getSkillById(item.data.fusionPartnerId);
-        const hasPas = player.passiveSkills.has(item.data.synergyPassiveId);
-        const hasFus = player.activeSkills.has(item.data.fusionPartnerId);
-        synergyHint = `${hasPas ? '✅' : '🔗'} Evolui c/ ${synPas?.name || ''} | ${hasFus ? '✅' : '⚔️'} Funde c/ ${fusAct?.name || ''}`;
-      } else {
-        const synAct = getSkillById(item.data.synergyActiveId);
-        const hasAct = player.activeSkills.has(item.data.synergyActiveId);
-        synergyHint = `${hasAct ? '✅ PAR EQUIPADO:' : '🔗 Evolui:'} ${synAct?.name || ''}`;
-      }
-
       choices.push({
         ...item,
         rarity,
         targetLevel: nextLvl,
-        synergyHint
+        pairs: item.choiceType === 'active' ? [item.data.synergyPassiveId, item.data.fusionPartnerId] : [item.data.synergyActiveId]
       });
     }
 
@@ -873,13 +819,9 @@ export class UIManager {
           data: lb,
           rarity: {
             id: 'legendary',
-            name: 'LIMIT BREAK',
-            levelJump: 1,
-            color: '#fbbf24',
-            borderHex: '#d97706',
-            badge: 'LIMIT BREAK INFINITO'
-          },
-          synergyHint: 'Poder Além do Nível Máximo!'
+            name: 'Além do limite',
+            levelJump: 1
+          }
         });
       }
     }
@@ -893,46 +835,46 @@ export class UIManager {
     if (!container || !this.scene?.player) return;
 
     const player = this.scene.player;
-    container.innerHTML = '';
+    const owns = (id) => player.activeSkills.has(id) || player.passiveSkills.has(id);
+    const pairLine = (choice, id) => {
+      const pair = getSkillById(id);
+      if (!pair) return '';
+      if (choice.pairNote) return `<span class="has">${icon(id)}${pair.name}</span>`;
+      const verb = choice.choiceType === 'active' && ACTIVE_SKILLS.includes(pair) ? 'Funde' : 'Evolui';
+      return `<span class="${owns(id) ? 'has' : ''}">${icon(id)}${verb} com ${pair.name}${owns(id) ? ' (você tem)' : ''}</span>`;
+    };
 
-    for (const choice of this.currentChoices) {
+    container.innerHTML = '';
+    container.style.setProperty('--cards', this.currentChoices.length);
+    this.currentChoices.forEach((choice, n) => {
+      const { data, rarity } = choice;
+      const leveled = choice.choiceType === 'active' || choice.choiceType === 'passive';
+      const kind = choice.choiceType === 'active' ? 'Arma' : 'Passiva';
+      const step = !leveled ? choice.pairNote || 'Bônus permanente nesta partida'
+        : `${choice.currentLevel ? kind : `${kind} nova`} ${pips(choice.currentLevel, 5, choice.targetLevel)}`;
       const card = document.createElement('button');
       card.type = 'button';
-      card.className = `lvl-card rarity-${choice.rarity.id} ${this.banishMode ? 'banish-target' : ''}`;
-      card.style.borderColor = choice.rarity.borderHex;
-
-      const lvlInfo =
-        choice.choiceType === 'active' || choice.choiceType === 'passive'
-          ? `Nv.${choice.currentLevel} ➔ Nv.${choice.targetLevel}`
-          : choice.rarity.name;
-
+      card.className = `lvl-card rarity-${rarity.id} ${this.banishMode && leveled ? 'banish-target' : ''}`;
+      card.style.setProperty('--n', n);
       card.innerHTML = `
-        <span class="lvl-card-rarity" style="background:${choice.rarity.borderHex}">${choice.rarity.badge}</span>
-        <span class="lvl-card-icon">${choice.data.icon}</span>
-        <span class="lvl-card-title">${choice.data.name}</span>
-        <span class="lvl-card-step">${lvlInfo}</span>
-        <span class="lvl-card-desc">${choice.data.description}</span>
-        <span class="lvl-card-synergy">${choice.synergyHint}</span>
-      `;
-
+        <span class="lvl-card-rarity">${RARITY_NAMES[rarity.id] && leveled ? RARITY_NAMES[rarity.id] : rarity.name}</span>
+        ${icon(choice.id, 96)}
+        <span class="lvl-card-title">${plainName(data.name.replace('Limit Break: ', ''))}</span>
+        <span class="lvl-card-step">${step}</span>
+        <span class="lvl-card-desc">${data.description}</span>
+        ${choice.pairs ? `<span class="lvl-card-synergy">${choice.pairs.map((id) => pairLine(choice, id)).join('')}</span>` : ''}
+        <kbd>${n + 1}</kbd>`;
       card.onclick = () => this.selectLevelUpCard(choice);
-      container.appendChild(card);
-    }
+      container.append(card);
+    });
 
-    // Update Reroll / Banish button counters
-    const rerollBtn = document.getElementById('btn-lvl-reroll');
-    if (rerollBtn) {
-      rerollBtn.textContent = `🎲 Reroll (${player.rerollsRemaining})`;
-      rerollBtn.disabled = player.rerollsRemaining <= 0;
-    }
-
-    const banishBtn = document.getElementById('btn-lvl-banish');
-    if (banishBtn) {
-      banishBtn.textContent = this.banishMode
-        ? '🚫 Clique na Carta para Banir'
-        : `🚫 Banir (${player.banishesRemaining})`;
-      banishBtn.disabled = player.banishesRemaining <= 0;
-    }
+    const reroll = $('btn-lvl-reroll');
+    reroll.innerHTML = `${icon('dice')}Trocar cartas (${player.rerollsRemaining}) <kbd>R</kbd>`;
+    reroll.disabled = player.rerollsRemaining <= 0;
+    const banish = $('btn-lvl-banish');
+    banish.innerHTML = `${icon('ban')}${this.banishMode ? 'Escolha qual banir' : `Banir (${player.banishesRemaining})`} <kbd>B</kbd>`;
+    banish.setAttribute('aria-pressed', String(this.banishMode));
+    banish.disabled = player.banishesRemaining <= 0;
   }
 
   selectLevelUpCard(choice) {
@@ -991,7 +933,7 @@ export class UIManager {
   // GAME OVER & DPS ANALYTICS REPORT
   // ===========================================================================
 
-  showGameOverAnalytics(isRecord = false) {
+  showGameOverAnalytics() {
     const modal = document.getElementById('gameover-modal');
     if (!modal || !this.scene?.player) return;
 
@@ -1001,43 +943,43 @@ export class UIManager {
     const ss = String(elapsedSec % 60).padStart(2, '0');
 
     const titleEl = document.getElementById('gameover-modal-title');
-    if (titleEl) titleEl.textContent = this.scene.isVictory ? '🏆 VITÓRIA! A TRÍADE CAIU' : '💀 FIM DA PARTIDA';
+    if (titleEl) titleEl.textContent = this.scene.isVictory ? 'Vitória! A Tríade caiu' : 'Você caiu, mas levou um monte junto';
     this.renderShareButton();
 
     const summaryEl = document.getElementById('gameover-summary');
     if (summaryEl) {
-      summaryEl.innerHTML = `
-        ${this.scene.isZoeira ? '<div class="stat-pill">🤡 <strong>Modo zoeira: não vale recorde nem ouro</strong></div>' : ''}
-        <div class="stat-pill">🏅 Pontos: <strong>${this.scene.result.score.toLocaleString('pt-BR')}</strong>${isRecord ? ' <strong>NOVO RECORDE!</strong>' : ''}</div>
-        <div class="stat-pill">⏱️ Tempo: <strong>${mm}:${ss}</strong></div>
-        <div class="stat-pill">⭐ Nível: <strong>${player.level}</strong></div>
-        <div class="stat-pill">💀 Abates: <strong>${player.kills}</strong></div>
-        <div class="stat-pill">💰 Ouro Ganho: <strong>+${player.goldEarned}</strong></div>
-      `;
+      const stat = (label, value) => `<div class="stat-pill"><span>${label}</span><strong>${value}</strong></div>`;
+      summaryEl.innerHTML = [
+        stat('Pontos', num(this.scene.result.score)),
+        stat('Tempo', `${mm}:${ss}`),
+        stat('Nível', player.level),
+        stat('Derrotados', num(player.kills)),
+        this.scene.isZoeira ? stat('Modo zoeira', 'não vale recorde') : stat('Ouro ganho', num(player.goldEarned))
+      ].join('');
     }
 
     // Build DPS Rows for all Active Skills, Pets & Elemental Reactions
     const rows = [];
     for (const slot of player.activeSkills.values()) {
       rows.push({
-        name: `${slot.data.icon} ${slot.data.name}`,
-        type: slot.isEvolution ? 'Suprema' : `Ativa Nv.${slot.level}`,
+        icon: slot.data.id,
+        name: plainName(slot.data.name),
         damage: Math.round(slot.totalDamage || 0)
       });
     }
 
     for (const pet of this.scene.spawnSystem?.pets || []) {
       rows.push({
-        name: `${pet.petData.icon} Pet: ${pet.petData.name}`,
-        type: 'Pet Autônomo',
+        icon: 'paw',
+        name: pet.petData.name,
         damage: Math.round(pet.totalDamage || 0)
       });
     }
 
     if (this.scene.combatSystem?.reactionDamageTotal > 0) {
       rows.push({
-        name: '⚡ Reações Elementais Cruzadas',
-        type: 'Sinergia',
+        icon: 'arcane',
+        name: 'Reações elementais',
         damage: Math.round(this.scene.combatSystem.reactionDamageTotal)
       });
     }
@@ -1049,13 +991,13 @@ export class UIManager {
     if (tbody) {
       tbody.innerHTML = rows
         .map((r) => {
-          const dps = (r.damage / elapsedSec).toFixed(1);
-          const pct = ((r.damage / grandTotal) * 100).toFixed(1);
+          const dps = r.damage / elapsedSec;
+          const pct = Math.round((r.damage / grandTotal) * 100);
           return `
             <tr>
-              <td>${r.name} <small class="dps-tag">${r.type}</small></td>
-              <td>${r.damage.toLocaleString()}</td>
-              <td>${dps}/s</td>
+              <td><span class="dps-name">${icon(r.icon)}${r.name}</span></td>
+              <td>${num(r.damage)}</td>
+              <td>${num(dps)}</td>
               <td>
                 <div class="dps-bar-wrap">
                   <div class="dps-bar-fill" style="width:${pct}%"></div>

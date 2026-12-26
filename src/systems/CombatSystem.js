@@ -6,7 +6,7 @@ import ElementalReactionMatrix from './combat/ElementalReactionMatrix.js';
 import SupremeEffects, { EFFECTS } from './combat/SupremeEffects.js';
 
 // Projéteis eram 71% de todo o dano recebido no simulador
-const ENEMY_BOLT_DAMAGE = 0.7;
+const ENEMY_BOLT_DAMAGE = 0.55;
 
 export class CombatSystem {
   constructor(scene) {
@@ -346,7 +346,11 @@ export class CombatSystem {
     const baseAngle = Math.atan2(ty - oy, tx - ox);
 
     if (isMainPlayer) {
-      AnimationSystem.playCastAnimation(player.sprite);
+      // com várias armas o braço não parava: um gesto a cada 0,6 s já mostra que ele ataca
+      if (timeMs >= (this.nextCastPoseAt || 0)) {
+        this.nextCastPoseAt = timeMs + 600;
+        AnimationSystem.playCastAnimation(player.sprite);
+      }
 
       // Petrus 4-Arm Articulation & Every 4th Attack Seismic Megalith!
       if (player.fourArms.length > 0) {
@@ -519,7 +523,8 @@ export class CombatSystem {
     const startY = my - 150;
     const meteor = this.scene.add.image(startX, startY, 'proj_meteor').setDepth(18);
     meteor.setAlpha(this.getVfxAlpha(0.95));
-    meteor.setRotation(Math.atan2(my - startY, mx - startX));
+    // O desenho já aponta para baixo e para a esquerda (135 graus)
+    meteor.setRotation(Math.atan2(my - startY, mx - startX) - Math.PI * 0.75);
 
     // Subtle target shadow ring before impact
     const shadow = this.scene.add.circle(mx, my, radius * 0.35, 0xf97316, this.getVfxAlpha(0.25)).setDepth(4);
@@ -833,6 +838,7 @@ export class CombatSystem {
       AnimationSystem.triggerHitFlash(this.scene, enemy);
       soundManager.playHit(isCrit);
       if (enemy.sprite?.active) {
+        this.scene.impactFx?.burst(enemy.sprite.x, enemy.sprite.y, ELEMENTS[options.element]?.color || 0xfff3d0, isCrit ? 9 : 3);
         this.spawnDamageNumber(enemy.sprite.x, enemy.sprite.y, finalDamage, isCrit, incomingElem);
       }
     }
@@ -913,13 +919,15 @@ export class CombatSystem {
 
   triggerAoEExplosion(x, y, radius, damage, element, options = {}) {
     const color = options.color || ELEMENTS[element]?.color || 0xf97316;
-    const circle = this.scene.add.circle(x, y, radius, color, this.getVfxAlpha(0.38)).setDepth(11);
-    circle.setStrokeStyle(2, 0xffffff, this.getVfxAlpha(0.75));
+    const circle = this.scene.add.circle(x, y, radius, color, this.getVfxAlpha(0.26)).setDepth(11);
+    circle.setStrokeStyle(3, color, this.getVfxAlpha(0.85)).setScale(0.55);
+    if (!options.silent) this.scene.impactFx?.burst(x, y, color, 7);
     this.scene.tweens.add({
       targets: circle,
-      scale: 1.18,
+      scale: 1.06,
       alpha: 0,
-      duration: 220,
+      duration: 260,
+      ease: 'Cubic.easeOut',
       onComplete: () => circle.destroy()
     });
 
@@ -1156,7 +1164,7 @@ export class CombatSystem {
     const scatterX = (Math.random() - 0.5) * 20;
     const scatterY = (Math.random() - 0.5) * 10;
     const color = isCrit ? '#fde047' : '#ffffff';
-    const textStr = isCrit ? `💥${amount}` : `${amount}`;
+    const textStr = isCrit ? `${amount}!` : `${amount}`;
     const fontSize = isCrit ? '15px' : '12px';
     const txt = this.scene.add
       .text(x + scatterX, y - 14 + scatterY, textStr, {

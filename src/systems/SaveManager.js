@@ -83,7 +83,7 @@ export const TALENT_SHOP_ITEMS = [
   },
   {
     id: 'elemental_cloning',
-    name: '🌟 Clonagem Elemental',
+    name: 'Clonagem Elemental',
     icon: '👥',
     maxLevel: 3,
     baseCost: 500,

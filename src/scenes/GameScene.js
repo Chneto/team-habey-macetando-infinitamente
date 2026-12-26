@@ -4,11 +4,13 @@ import GemManager from '../entities/GemManager.js';
 import CombatSystem from '../systems/CombatSystem.js';
 import SpawnSystem from '../systems/SpawnSystem.js';
 import uiManager from '../ui/UIManager.js';
+import inputNavigator from '../ui/InputNavigator.js';
 import DebugPanel from '../ui/DebugPanel.js';
 import saveManager from '../systems/SaveManager.js';
 import soundManager from '../systems/SoundManager.js';
 import LightingSystem from '../systems/LightingSystem.js';
 import FloatingTextSystem from '../systems/FloatingTextSystem.js';
+import ImpactFx from '../vfx/ImpactFx.js';
 import RunRandom from '../systems/RunRandom.js';
 import BiomeSystem from '../systems/BiomeSystem.js';
 import { computeScore, getDailyChallenge, getTodayKey } from '../systems/RunResult.js';
@@ -69,15 +71,15 @@ export class GameScene extends Phaser.Scene {
     this.bossWeatherParticles = [];
 
     // Core Gameplay Systems & Entities
+    this.impactFx = new ImpactFx(this);
     this.player = new Player(this, 0, 0, this.selectedCharacterId);
     this.gemManager = new GemManager(this);
     this.combatSystem = new CombatSystem(this);
     this.spawnSystem = new SpawnSystem(this);
     this.spawnSystem.initStarterPets(this.player);
 
-    // Camera smoothly follows Player on infinite plane with 1.18x cinematic zoom
     this.cameras.main.startFollow(this.player.sprite, true, 0.12, 0.12);
-    this.cameras.main.setZoom(1.18);
+    this.fitCamera();
 
     // Systems & Effects
     this.floatingTextSystem = new FloatingTextSystem(this);
@@ -101,7 +103,7 @@ export class GameScene extends Phaser.Scene {
     this.setBossAtmosphere(false, false);
     uiManager.updateHud();
     if (this.daily) {
-      uiManager.showBanner(`📅 DESAFIO DO DIA: ${this.player.characterData.name.toUpperCase()}, SEM TALENTOS!`, '#38bdf8');
+      uiManager.showBanner(`Desafio do Dia com ${this.player.characterData.name.split(',')[0]}, sem talentos`, '#38bdf8');
     }
 
     // Global Restart / Return to Menu listeners
@@ -124,28 +126,29 @@ export class GameScene extends Phaser.Scene {
   initGroundProps() {
     this.initEmittersAndDecalPool();
     this.torches = [];
-    for (let i = 0; i < 36; i++) {
-      const px = (Math.random() - 0.5) * 2000;
-      const py = (Math.random() - 0.5) * 1600;
-      const kind = i % 4;
-      let node;
-      if (kind === 0) {
-        // Ancient arcane floor rune with glowing border
-        node = this.add.circle(px, py, 26, 0x8b5cf6, 0.10).setStrokeStyle(1.8, 0xa855f7, 0.35);
-      } else if (kind === 1) {
-        // Glowing magma/void fissure
-        node = this.add.rectangle(px, py, 42, 3.5, 0xf97316, 0.38).setRotation((i * 0.65) % Math.PI);
-      } else if (kind === 2) {
-        // Arcane luminous vegetation/crystal cluster
-        node = this.add.circle(px, py, 7, 0x10b981, 0.28).setStrokeStyle(1.2, 0x34d399, 0.45);
-      } else {
-        // Mystical torch brazier on dungeon floor
-        node = this.add.circle(px, py, 5.5, 0xf59e0b, 0.9).setStrokeStyle(1.5, 0xfef08a, 0.95);
-        this.torches.push({ x: px, y: py, node, seed: Math.random() * 10 });
-      }
-      node.setDepth(1);
-      this.groundProps.push(node);
+    for (let i = 0; i < 44; i++) {
+      const px = (Math.random() - 0.5) * 2200;
+      const py = (Math.random() - 0.5) * 1800;
+      const isTorch = i % 5 === 0;
+      const node = isTorch
+        ? this.add.sprite(px, py, 'biome_torch').play({ key: 'torch_burn', startFrame: i % 4 })
+        : this.add.image(px, py, 'decor_aethelgard', i % 6).setFlipX(i % 2 === 0);
+      if (isTorch) this.torches.push({ x: px, y: py, node, seed: Math.random() * 10 });
+      this.groundProps.push(node.setDepth(1));
     }
+  }
+
+  /** Cada bioma tem os próprios enfeites de chão. */
+  setDecor(key) {
+    for (const node of this.groundProps) {
+      if (node.texture.key.startsWith('decor_')) node.setTexture(key, node.frame.name);
+    }
+  }
+
+  /** Telas maiores mostram a mesma área com personagens maiores, em vez de encolher tudo. */
+  fitCamera() {
+    const { width, height } = this.scale;
+    this.cameras.main.setZoom(1.18 * Math.max(1, Math.min(width / 1280, height / 720)));
   }
 
   initEmittersAndDecalPool() {
@@ -153,7 +156,7 @@ export class GameScene extends Phaser.Scene {
     this.decalPool = [];
     this.decalPoolIndex = 0;
     for (let i = 0; i < 32; i++) {
-      const d = this.add.ellipse(-9999, -9999, 28, 20, 0x450a0a, 0).setDepth(2);
+      const d = this.add.image(-9999, -9999, 'decal_splat').setAlpha(0).setDepth(0.8);
       this.decalPool.push(d);
     }
 
@@ -235,11 +238,10 @@ export class GameScene extends Phaser.Scene {
     this.decalPoolIndex = (this.decalPoolIndex + 1) % this.decalPool.length;
 
     this.tweens.killTweensOf(decal);
-    const radius = 14 + Math.random() * 12;
     decal.setPosition(x, y);
-    decal.setSize(radius * 1.4, radius);
-    decal.setFillStyle(tint, 0.32);
-    decal.setAlpha(0.32);
+    decal.setScale(0.45 + Math.random() * 0.45).setFlipX(Math.random() < 0.5);
+    decal.setTint(tint);
+    decal.setAlpha(0.42);
 
     this.tweens.add({
       targets: decal,
@@ -287,6 +289,9 @@ export class GameScene extends Phaser.Scene {
 
   setupInputs() {
     this.cleanupListeners();
+    document.activeElement?.blur();
+    this.input.keyboard.enableGlobalCapture();
+    this.events.once('shutdown', () => this.input.keyboard?.disableGlobalCapture());
 
     this.cursors = this.input.keyboard.createCursorKeys();
     this.keys = this.input.keyboard.addKeys({
@@ -378,8 +383,8 @@ export class GameScene extends Phaser.Scene {
   }
 
   getMovementInputVector() {
-    let ix = this.joystickVec.x;
-    let iy = this.joystickVec.y;
+    let ix = this.joystickVec.x + inputNavigator.stick.x;
+    let iy = this.joystickVec.y + inputNavigator.stick.y;
 
     if (this.cursors.left.isDown || this.keys.A.isDown) ix -= 1;
     if (this.cursors.right.isDown || this.keys.D.isDown) ix += 1;
@@ -399,6 +404,10 @@ export class GameScene extends Phaser.Scene {
     else this.physics.resume();
 
     // No game over os efeitos visuais terminam normalmente; nas pausas tudo congela
+    // Nas janelas o teclado é da interface: espaço aciona botão e dá para digitar
+    if (this.isPaused) this.input.keyboard.disableGlobalCapture();
+    else this.input.keyboard.enableGlobalCapture();
+
     const freezeEffects = this.isPaused && !this.isGameOver;
     this.tweens.paused = freezeEffects;
     this.time.paused = freezeEffects;
@@ -407,6 +416,7 @@ export class GameScene extends Phaser.Scene {
   handleResize(width, height) {
     this.floorTile?.setSize(width * 2, height * 2);
     this.lightingSystem?.resize(width, height);
+    this.fitCamera();
   }
 
   /** Marca a partida como "zoeira": nada do que acontecer daqui em diante é salvo. */
@@ -479,7 +489,7 @@ export class GameScene extends Phaser.Scene {
 
     this.result = this.buildResult();
     const isRecord = saveManager.recordResult(this.result);
-    uiManager.showGameOverAnalytics(isRecord);
+    uiManager.showGameOverAnalytics();
     this.events.emit('run:ended', { result: this.result, isRecord, isZoeira: this.isZoeira });
   }
 

@@ -235,10 +235,12 @@ async function checkMenuAndRun(page) {
     await page.waitForTimeout(180);
     await page.keyboard.up('KeyD');
 
+    await page.click('#btn-pause-game');
     await page.locator('#vfx-opacity-slider').fill('60');
     await page.locator('#vfx-opacity-slider').dispatchEvent('input');
     const vfxVal = await page.evaluate(() => window.__HABEY_SCENE__.combatSystem.getVfxAlpha(1.0));
     assert(Math.abs(vfxVal - 0.6) < 0.01, `Expected VFX alpha 0.6, got ${vfxVal}`);
+    await page.click('#btn-pause-resume');
 
     // CHECK 4: Verify 5 Active + 5 Passive slot caps AND Active+Passive Evolution + Active+Active Fusion slot liberation
     const slotAndEvoResult = await page.evaluate(() => {
@@ -779,7 +781,10 @@ async function checkCombatAndVisuals(page) {
 
       // 2. Verify UI Character Sprite Previews & Grimoire Bestiary items
       const charPreviewCount = document.querySelectorAll('#char-grid .char-sprite-preview').length;
-      const charTraitCount = document.querySelectorAll('#char-grid .char-visual-trait').length;
+      const charTraitCount = [...document.querySelectorAll('#char-grid .char-card')].filter((card) => {
+        card.click();
+        return document.querySelector('#hero-text .char-visual-trait').textContent.length > 20;
+      }).length;
       const bestiaryCount = document.querySelectorAll('#grimoire-content .bestiary-item').length;
 
       // 3. Verify Player Trait Layer & Enemy Decor Layer

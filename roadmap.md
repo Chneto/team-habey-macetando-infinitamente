@@ -22,7 +22,7 @@
 ### 🔹 ETAPA 02: Centralização do Pipeline de Assets & Sprites
 - **Agente Responsável**: `spritesheet-slicer`
 - **Atividades**:
-  - Modificar `tools/process_sprites.mjs` para apontar `OUT_DIR` diretamente para a fonte canônica `public/assets/sprites`.
+  - Modificar `tools/art/build.mjs` para apontar `OUT_DIR` diretamente para a fonte canônica `public/assets/sprites`.
   - Ajustar `src/systems/AssetManager.js` para garantir que o Vite e o runtime do Phaser acessem unicamente `public/assets/sprites`.
   - Eliminar redundâncias e desfasamento entre pastas antigas de assets.
 - **Critério de Aceite (Merge Gate)**: `npm run sprites` atualiza diretamente a pasta servida pelo Vite e todas as referências carregam sem erro 404.

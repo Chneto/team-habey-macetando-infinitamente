@@ -3,10 +3,10 @@ import AnimationSystem from '../systems/AnimationSystem.js';
 import { FINAL_BOSS_SEC } from '../systems/RunResult.js';
 
 const BOSS_LABELS = {
-  boss_final_triad: { title: 'TRÍADE DO ECLIPSE', subtitle: 'CHEFE FINAL • DERROTE-A PARA VENCER', color: '#fde047', theme: 'final' },
-  boss_malakor_ash_titan: { title: 'MALAKOR', subtitle: 'ARCONTE DA CINZA E OBSIDIANA', color: '#fb923c', theme: 'malakor' },
-  boss_vorath_void_sovereign: { title: 'VORATH', subtitle: 'SOBERANO DO ECLIPSE ABISSAL', color: '#c084fc', theme: 'vorath' },
-  boss_kryos_eternal_winter: { title: 'KRYOS', subtitle: 'DRAGÃO DO INVERNO ETERNO', color: '#38bdf8', theme: 'kryos' }
+  boss_final_triad: { title: 'Tríade do Eclipse', subtitle: 'O último chefe. Derrote-a para vencer.', color: '#fde047', theme: 'final' },
+  boss_malakor_ash_titan: { title: 'Malakor', subtitle: 'Arconte da Cinza e Obsidiana', color: '#fb923c', theme: 'malakor' },
+  boss_vorath_void_sovereign: { title: 'Vorath', subtitle: 'Soberano do Eclipse Abissal', color: '#c084fc', theme: 'vorath' },
+  boss_kryos_eternal_winter: { title: 'Kryos', subtitle: 'Dragão do Inverno Eterno', color: '#38bdf8', theme: 'kryos' }
 };
 
 const FORM_COLORS = {
@@ -98,7 +98,6 @@ export class BossVfx {
       titleEl.style.color = accentColor;
     }
     if (subEl) subEl.textContent = subtitle;
-    el.style.borderColor = accentColor;
     el.classList.remove('hidden');
 
     if (this.bannerTimer) {
@@ -128,7 +127,7 @@ export class BossVfx {
     this.activeTheme = 'final';
     soundManager.setBossTheme('final');
     soundManager.playBossSpawn();
-    this.showIntroBanner(`👑 ${meta.title}`, meta.subtitle, meta.color, 3000);
+    this.showIntroBanner(meta.title, meta.subtitle, meta.color, 3000);
 
     const boss = this.scene.spawnSystem?.getActiveBoss();
     const bx = boss?.sprite?.x ?? this.scene.player?.sprite?.x ?? 0;
@@ -148,13 +147,13 @@ export class BossVfx {
     this.scene.cameras?.main?.shake(220, 0.006);
 
     if (formId) {
-      const formLabel = BOSS_LABELS[formId]?.title || String(formId).toUpperCase();
-      this.showIntroBanner(`⚡ FORMA ${phase}: ${formLabel}`, 'A TRÍADE DO ECLIPSE MUDA DE ASPECTO!', '#fde047', 2200);
+      const formLabel = BOSS_LABELS[formId]?.title || formId;
+      this.showIntroBanner(`Forma de ${formLabel}`, `A Tríade do Eclipse mudou: forma ${phase} de 3`, '#fde047', 2200);
     } else {
       const meta = BOSS_LABELS[bossId];
       this.showIntroBanner(
-        `🔥 ${meta ? meta.title : 'ARCONTE'} — FÚRIA!`,
-        `FASE ${phase} ATIVADA`,
+        `${meta?.title || 'O chefe'} em fúria`,
+        'Mais rápido e mais forte até o fim',
         meta?.color || '#f43f5e',
         2000
       );
@@ -165,7 +164,10 @@ export class BossVfx {
     soundManager.playBossTelegraph();
     const boss = this.scene?.spawnSystem?.getActiveBoss();
     if (boss?.sprite?.active) {
-      AnimationSystem.playCastAnimation(boss.sprite);
+      AnimationSystem.holdWindup(boss.sprite, this.scene.gameTimeMs + durationMs - 60);
+      this.scene.time.delayedCall(Math.max(0, durationMs - 80), () => {
+        if (boss.sprite?.active) AnimationSystem.playCastAnimation(boss.sprite);
+      });
     }
     if (!this.scene?.add || !this.scene?.tweens || typeof x !== 'number' || typeof y !== 'number') return;
 

@@ -1,6 +1,7 @@
 import saveManager from '../../systems/SaveManager.js';
 import soundManager from '../../systems/SoundManager.js';
 import a11yModalManager from '../A11yModalManager.js';
+import { icon } from '../icons.js';
 import { CHARACTERS_DATA, getCharacterById } from '../../config/charactersData.js';
 import { decodeResult, encodeResult, formatClock, getTodayKey } from '../../systems/RunResult.js';
 
@@ -12,100 +13,54 @@ function formatDateKey(dateKey) {
   return `${s.slice(6, 8)}/${s.slice(4, 6)}/${s.slice(0, 4)}`;
 }
 
-function drawResultCardCanvas(canvas, result, isRecord = false) {
-  if (!canvas || !result) return;
-  const ctx = canvas.getContext('2d');
-  if (!ctx) return;
-
-  const w = canvas.width;
-  const h = canvas.height;
+function drawResultCardCanvas(canvas, result, isRecord = false, art = null) {
+  const ctx = canvas?.getContext('2d');
+  if (!ctx || !result) return;
+  const { width: w, height: h } = canvas;
   const mage = getCharacterById(result.characterId);
-  const victory = Boolean(result.victory);
+  const text = (str, x, y, size, color, weight = 600) => {
+    ctx.font = `${weight} ${size}px "Jersey 20", "Trebuchet MS", sans-serif`;
+    ctx.fillStyle = color;
+    ctx.fillText(str, x, y);
+  };
 
-  // Dark fantasy background gradient
-  const bg = ctx.createLinearGradient(0, 0, w, h);
-  bg.addColorStop(0, victory ? '#1c1536' : '#160d1e');
-  bg.addColorStop(1, '#080a14');
-  ctx.fillStyle = bg;
+  ctx.fillStyle = '#1d2130';
   ctx.fillRect(0, 0, w, h);
+  const glow = ctx.createRadialGradient(560, 190, 10, 560, 190, 250);
+  glow.addColorStop(0, `${mage.hexColor}88`);
+  glow.addColorStop(1, `${mage.hexColor}00`);
+  ctx.fillStyle = glow;
+  ctx.fillRect(0, 0, w, h);
+  ctx.strokeStyle = result.victory ? '#f5c451' : '#4b5375';
+  ctx.lineWidth = 12;
+  ctx.strokeRect(6, 6, w - 12, h - 12);
 
-  // Ornate border
-  ctx.strokeStyle = victory ? '#fbbf24' : '#a855f7';
-  ctx.lineWidth = 4;
-  ctx.strokeRect(10, 10, w - 20, h - 20);
-  ctx.strokeStyle = 'rgba(255,255,255,0.16)';
-  ctx.lineWidth = 1;
-  ctx.strokeRect(18, 18, w - 36, h - 36);
+  text('Team Habey', 36, 56, 26, '#f0e8d6');
+  text(result.mode === 'daily' ? `Desafio do Dia ${formatDateKey(result.dateKey)}` : 'Macetando infinitamente', 36, 82, 18, '#ff8a3c', 500);
+  text(result.victory ? 'Vitória!' : 'Fim da partida', 36, 142, 40, result.victory ? '#f5c451' : '#ff9d8d');
+  text(`${result.score.toLocaleString('pt-BR')} pontos`, 36, 190, 36, '#f0e8d6');
+  if (isRecord) text('Novo recorde!', 36, 216, 20, '#7cc35a');
 
-  // Header
-  ctx.fillStyle = '#38bdf8';
-  ctx.font = '700 13px "Segoe UI", sans-serif';
-  const modeLabel = result.mode === 'daily'
-    ? `TEAM HABEY • DESAFIO DO DIA (${formatDateKey(result.dateKey)})`
-    : 'TEAM HABEY: MACETANDO INFINITAMENTE';
-  ctx.fillText(modeLabel, 34, 48);
-
-  // Outcome title
-  ctx.fillStyle = victory ? '#fde047' : '#f87171';
-  ctx.font = '900 32px Georgia, serif';
-  ctx.fillText(victory ? '🏆 VITÓRIA SUPREMA' : '💀 FIM DE PARTIDA', 34, 92);
-
-  if (isRecord) {
-    ctx.fillStyle = '#10b981';
-    ctx.font = '800 14px "Segoe UI", sans-serif';
-    ctx.fillText('★ NOVO RECORDE PESSOAL', 430, 88);
-  }
-
-  // Mage & Score highlight
-  ctx.fillStyle = '#f8fafc';
-  ctx.font = '700 20px "Segoe UI", sans-serif';
-  ctx.fillText(`Mago: ${mage.name}`, 34, 134);
-
-  ctx.fillStyle = '#fde047';
-  ctx.font = '900 38px Georgia, serif';
-  ctx.fillText(`${result.score.toLocaleString('pt-BR')} PTS`, 34, 188);
-
-  // Stats boxes
-  const stats = [
-    { label: 'TEMPO', value: formatClock(result.timeSec) },
-    { label: 'NÍVEL', value: `Nv. ${result.level}` },
-    { label: 'ABATES', value: String(result.kills) },
-    { label: 'CHEFES', value: String(result.bosses) }
-  ];
-  stats.forEach((st, idx) => {
-    const bx = 34 + idx * 165;
-    const by = 212;
-    ctx.fillStyle = 'rgba(30, 41, 59, 0.85)';
-    ctx.fillRect(bx, by, 150, 68);
-    ctx.strokeStyle = 'rgba(148, 163, 184, 0.35)';
-    ctx.lineWidth = 1;
-    ctx.strokeRect(bx, by, 150, 68);
-
-    ctx.fillStyle = '#94a3b8';
-    ctx.font = '700 11px "Segoe UI", sans-serif';
-    ctx.fillText(st.label, bx + 12, by + 22);
-
-    ctx.fillStyle = '#f8fafc';
-    ctx.font = '800 22px "Segoe UI", sans-serif';
-    ctx.fillText(st.value, bx + 12, by + 52);
+  const stats = [['Tempo', formatClock(result.timeSec)], ['Nível', result.level], ['Derrotados', result.kills], ['Chefes', result.bosses]];
+  stats.forEach(([label, value], i) => {
+    text(label, 36 + i * 104, 250, 16, '#b1aebf', 500);
+    text(String(value), 36 + i * 104, 278, 25, '#f0e8d6');
   });
+  text(encodeResult(result), 36, 324, 16, '#b1aebf', 500);
 
-  // Shareable verification code footer
-  const code = encodeResult(result);
-  ctx.fillStyle = 'rgba(15, 23, 42, 0.9)';
-  ctx.fillRect(34, 300, w - 68, 44);
-  ctx.strokeStyle = 'rgba(251, 191, 36, 0.45)';
-  ctx.strokeRect(34, 300, w - 68, 44);
-
-  ctx.fillStyle = '#cbd5e1';
-  ctx.font = '600 13px Consolas, monospace';
-  ctx.fillText(`CÓDIGO: ${code}`, 48, 327);
+  text(mage.name.split(',')[0], 500, 324, 26, mage.hexColor);
+  ctx.imageSmoothingEnabled = false;
+  if (art) ctx.drawImage(art, 0, 0, 216, 216, 460, 66, 216, 216);
+  else {
+    const image = new Image();
+    image.onload = () => drawResultCardCanvas(canvas, result, isRecord, image);
+    image.src = `assets/sprites/${mage.spriteKey}_hd.png`;
+  }
 }
 
 function handleRunEndedUi(detail) {
   latestRunPayload = detail;
   const modal = document.getElementById('gameover-modal');
-  const titleEl = document.getElementById('gameover-modal-title');
   const victoryBanner = document.getElementById('victory-banner');
   const cardWrap = document.getElementById('result-card-wrap');
   const cardCanvas = document.getElementById('result-card-canvas');
@@ -116,20 +71,14 @@ function handleRunEndedUi(detail) {
   const isVictory = Boolean(result.victory);
   modal.classList.toggle('is-victory', isVictory);
 
-  if (titleEl) {
-    titleEl.textContent = isVictory
-      ? '🏆 VITÓRIA SUPREMA — A TRÍADE DO ECLIPSE FOI DERROTADA!'
-      : '📊 RELATÓRIO FINAL DA PARTIDA & ANALYTICS DE DPS';
-  }
-
   if (victoryBanner) {
     if (isVictory) {
       victoryBanner.textContent = isRecord
-        ? `👑 NOVO RECORDE DE VITÓRIA: ${result.score.toLocaleString('pt-BR')} PONTOS!`
-        : `👑 VITÓRIA CONQUISTADA: ${result.score.toLocaleString('pt-BR')} PONTOS!`;
+        ? `Vitória com recorde novo: ${result.score.toLocaleString('pt-BR')} pontos`
+        : `A Tríade do Eclipse foi derrotada: ${result.score.toLocaleString('pt-BR')} pontos`;
       victoryBanner.classList.remove('hidden');
     } else if (isRecord && !isZoeira) {
-      victoryBanner.textContent = `⭐ NOVO RECORDE PESSOAL: ${result.score.toLocaleString('pt-BR')} PONTOS!`;
+      victoryBanner.textContent = `Recorde novo: ${result.score.toLocaleString('pt-BR')} pontos`;
       victoryBanner.classList.remove('hidden');
     } else {
       victoryBanner.classList.add('hidden');
@@ -159,7 +108,7 @@ function renderRecordsModal() {
     const todayKey = getTodayKey();
     const dailyEntries = Object.entries(records.daily || {}).sort((a, b) => b[0].localeCompare(a[0]));
     if (dailyEntries.length === 0) {
-      dailyBox.innerHTML = `<p class="records-empty">Nenhum Desafio do Dia concluído ainda (Hoje: ${formatDateKey(todayKey)}).</p>`;
+      dailyBox.innerHTML = `<p class="records-empty">Você ainda não jogou nenhum Desafio do Dia. O de hoje está esperando no menu.</p>`;
     } else {
       dailyBox.innerHTML = dailyEntries
         .slice(0, 7)
@@ -167,8 +116,8 @@ function renderRecordsModal() {
           const mage = getCharacterById(rec.characterId);
           return `
             <div class="record-row ${day === todayKey ? 'is-today' : ''}">
-              <span>📅 ${formatDateKey(day)} — <strong>${mage.name.split(',')[0]}</strong></span>
-              <span>${rec.victory ? '🏆' : '💀'} <strong>${rec.score.toLocaleString('pt-BR')} pts</strong> • ⏱️ ${formatClock(rec.timeSec)} • Nv.${rec.level}</span>
+              <span>${formatDateKey(day)} com <strong>${mage.name.split(',')[0]}</strong></span>
+              <span>${icon(rec.victory ? 'trophy' : 'skull', 16)} <strong>${rec.score.toLocaleString('pt-BR')} pontos</strong>, ${formatClock(rec.timeSec)}, nível ${rec.level}</span>
             </div>
           `;
         })
@@ -184,17 +133,17 @@ function renderRecordsModal() {
           .map(
             (rec, i) => `
               <li>
-                <span>#${i + 1} ${rec.victory ? '🏆' : '⭐'} <strong>${rec.score.toLocaleString('pt-BR')} pts</strong></span>
-                <span>⏱️ ${formatClock(rec.timeSec)} • Nv.${rec.level} • 💀 ${rec.kills}</span>
+                <span>${i + 1}º ${icon(rec.victory ? 'trophy' : 'star', 16)} <strong>${rec.score.toLocaleString('pt-BR')}</strong></span>
+                <span>${formatClock(rec.timeSec)}, nível ${rec.level}</span>
               </li>
             `
           )
           .join('')
-        : '<li class="records-empty">Sem partidas registradas</li>';
+        : '<li class="records-empty">Nenhuma partida ainda</li>';
 
       return `
         <div class="record-mage-card">
-          <h4>${char.icon || '🧙‍♂️'} ${char.name}</h4>
+          <h4>${icon(char.element)}${char.name.split(',')[0]}</h4>
           <ol class="record-mage-list">${rows}</ol>
         </div>
       `;
@@ -211,7 +160,7 @@ function handleCompareFriendCode() {
   const parsed = decodeResult(input.value.trim());
   if (!parsed) {
     output.className = 'friend-code-result is-error';
-    output.textContent = '❌ Código inválido ou corrompido. Cole o texto completo copiado do jogo (HB1-...).';
+    output.textContent = 'Esse código não é válido. Copie de novo a mensagem inteira que o jogo gerou, com o trecho HB1-...';
     return;
   }
 
@@ -226,18 +175,18 @@ function handleCompareFriendCode() {
   if (myBest) {
     const diff = myBest.score - parsed.score;
     if (diff > 0) {
-      diffText = `🏆 Seu recorde está +${diff.toLocaleString('pt-BR')} pts à frente (${myBest.score.toLocaleString('pt-BR')} pts)!`;
+      diffText = `Você está ${diff.toLocaleString('pt-BR')} pontos na frente, com ${myBest.score.toLocaleString('pt-BR')}.`;
     } else if (diff < 0) {
-      diffText = `🔥 Seu amigo está +${Math.abs(diff).toLocaleString('pt-BR')} pts à frente (seu recorde: ${myBest.score.toLocaleString('pt-BR')} pts).`;
+      diffText = `Seu amigo está ${Math.abs(diff).toLocaleString('pt-BR')} pontos na frente. Seu recorde é ${myBest.score.toLocaleString('pt-BR')}.`;
     } else {
-      diffText = `🤝 Empate exato em ${myBest.score.toLocaleString('pt-BR')} pts!`;
+      diffText = `Empate exato em ${myBest.score.toLocaleString('pt-BR')} pontos!`;
     }
   }
 
   output.className = 'friend-code-result is-valid';
   output.innerHTML = `
-    <div><strong>${parsed.mode === 'daily' ? `📅 Desafio do Dia (${formatDateKey(parsed.dateKey)})` : '⚔️ Partida Normal'}</strong> — ${mage.name}</div>
-    <div>${parsed.victory ? '🏆 Vitória' : '💀 Derrota'} • <strong>${parsed.score.toLocaleString('pt-BR')} pts</strong> • ⏱️ ${formatClock(parsed.timeSec)} • Nv.${parsed.level} • 💀 ${parsed.kills} abates • 👑 ${parsed.bosses} chefes</div>
+    <div><strong>${parsed.mode === 'daily' ? `Desafio do Dia de ${formatDateKey(parsed.dateKey)}` : 'Partida normal'}</strong> com ${mage.name}</div>
+    <div>${parsed.victory ? 'Vitória' : 'Derrota'} com <strong>${parsed.score.toLocaleString('pt-BR')} pontos</strong> em ${formatClock(parsed.timeSec)}: nível ${parsed.level}, ${parsed.kills} derrotados e ${parsed.bosses} chefes</div>
     <div class="friend-code-diff">${diffText}</div>
   `;
 }

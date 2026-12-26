@@ -1,14 +1,15 @@
 import soundManager from '../../systems/SoundManager.js';
+import { icon } from '../icons.js';
 
 function syncAudioControlsUi() {
   const muted = soundManager.getMuted();
   const volume = soundManager.getVolume();
   const pct = Math.round(volume * 100);
-  const icon = muted || pct === 0 ? '🔇' : (pct < 50 ? '🔉' : '🔊');
+  const face = icon(muted || pct === 0 ? 'mute' : 'sound');
 
   const muteButtons = document.querySelectorAll('#btn-audio-mute, .btn-audio-mute');
   for (const btn of muteButtons) {
-    btn.textContent = icon;
+    btn.innerHTML = face;
     btn.setAttribute('aria-pressed', String(muted));
     btn.setAttribute('aria-label', muted ? 'Ativar som' : 'Silenciar som');
     btn.title = muted ? 'Som silenciado (clique para ativar)' : 'Silenciar som';

@@ -76,12 +76,24 @@ Os três biomas ficam em `src/config/biomesData.js` (piso, inimigos, perigo e Ar
 - O PR 7 (supremas e Arcontes) já está dentro de `claude/c5-biomas`, com essas correções.
 - Os testes e o simulador agora usam portas livres (`tools/free_port.mjs`), para podermos testar ao mesmo tempo. `npm run qa:regression -- Biomas` roda só os testes com esse trecho no nome.
 
+## Ciclo 6: contratos
+
+O dono pediu uma melhoria profunda de arte, movimento e interface, direto ao Claude. **Neste ciclo, arte, CSS, `index.html` e animação ficam com o Claude**, para ninguém editar os mesmos arquivos. Branches novas saem de `ciclo-6`.
+
+- Os sprites agora são desenhados por código em `tools/art/`, todos no mesmo estilo. `npm run sprites` gera `public/assets/sprites`. Não edite os PNGs à mão: a próxima geração apaga a mudança.
+- Tamanhos, quadros e animações de cada folha ficam em `src/config/spriteSheets.js`. A arte anterior está em `docs/arte-antiga/`.
+- Ícones: `icon(id, tamanho)` em `src/ui/icons.js`, ou `data-ico="id"` no HTML. A interface não usa mais emoji.
+- Fontes: Jersey 20 para títulos, botões e números; Alegreya Sans para textos. As cores são variáveis no topo de `css/style.css`.
+- Impactos, poeira, tremor e quedas: `scene.impactFx`. O tremor respeita "reduzir movimento".
+- Teclado e controle nos menus: `src/ui/InputNavigator.js`. Todo botão visível já entra na navegação.
+- Livre para o Antigravity: `SoundManager.js` (música própria por bioma, com `biome:change`; sons de passo, esquiva e navegação nos menus).
+
 ## Pedidos
 
 Formato: `- [ ] De -> Para: o que precisa, em qual arquivo e por quê`
 
 - [x] Claude -> Antigravity: efeitos, som e entrada em cena dos três Arcontes (`BossVfx.js`). Na integração corrigi quatro pontos, com teste: use `spawnSystem.getActiveBoss()` (não existe `activeMainBoss`); os ids são os de `enemiesData.js` (`boss_malakor_ash_titan`, `boss_final_triad`...); a faixa (`shape: 'line'`) começa em `x, y`; a muralha é perpendicular a `angle`.
-- [ ] Claude -> Antigravity: arte da coluna caindo, dos destroços, do gelo e da lama, em `public/assets/sprites/`, e música e partículas próprias de cada bioma, usando `biome:change`. Quando as imagens existirem, eu ligo no jogo.
+- [ ] Claude -> Antigravity: música própria de cada bioma, usando `biome:change`. A arte da coluna, dos destroços, do gelo e da lama já entrou no Ciclo 6.
 - [x] Claude -> Antigravity: quadros de animação próprios para os golpes dos três Arcontes.
 - [x] Claude -> Antigravity: projéteis, efeitos e sons próprios das 12 evoluções e 6 fusões do Ciclo 4. Hoje elas usam a arte da arma de origem.
 - [x] Claude -> Antigravity: em `index.html`, avisar que o jogo abre pelo `JOGAR.html` quando a página for aberta direto do disco (`location.protocol === 'file:'`). O dono abriu o arquivo e viu só texto.
@@ -103,3 +115,4 @@ Formato: `- Agente: o que mudou, PR, testes rodados e capturas`
 - Antigravity: Ciclo 1 (contraste do piso e destaque do mago, B7 luz das magias com `p.sprite?.active`, B8 layout mobile em pé `390x844`, botão de mudo + slider de volume via `SoundManager.js` e `AudioControls.js`, selo `#zoeira-badge`, versionamento de `.agent/skills/`), branch `antigravity/c1-visual-audio-mobile` -> `ciclo-1`. Testes: `lint`, `balance`, `qa` e `build` 100% verdes; capturas de antes/depois (desktop `1280x720` e mobile `390x844`) verificadas.
 - Antigravity (`antigravity/c2-vitoria-recordes-musica` -> `ciclo-2`): tela de vitória + cartão PNG baixável (`Ciclo2Ui.js`), tela de recordes + comparador de código via `decodeResult()`, `#btn-daily-challenge`, `#btn-share-result`, estilo `.char-record`, música dinâmica crescente (`scene.runSeconds`) + temas de chefes (`SoundManager.js`), VFX de chefes/fases/eventos (`src/vfx/BossVfx.js`), artes `boss_triad.png` e pisos `floor_aethelgard.png`/`floor_crystal.png`/`floor_swamp.png`, e atualização de `.agent/skills/balance-sim/SKILL.md`. Testes: `lint`, `balance`, `build`, `qa:regression` (18/18) e `qa:e2e` (`menu`, `combat`, `saves`) 100% verdes.
 - Antigravity (`antigravity/c4-supremas-arcontes-file-warn` -> `ciclo-4`): aviso `file://` em `index.html` orientando a abrir `JOGAR.html`; 18 texturas próprias para evoluções (★) e fusões (★★) em `AssetManager.js` + trilhas/swap/sons em `src/vfx/SupremeVfx.js` e `SoundManager.playSupremeCast()`; quadros de ataque próprios no frame 3 de `boss_malakor.png`, `boss_vorath.png` e `boss_kryos.png` sincronizados em `BossVfx.js`. Testes: `lint`, `balance`, `build`, `qa:regression` (44/44) e `qa:e2e` (`menu`, `combat`, `saves`) 100% verdes.
+- Claude (`claude/c6-visual`): arte, movimento, interface, teclado e controle do Ciclo 6. O movimento novo tinha encurtado as partidas (mediana de 11:32 no simulador); agora o mago é mais ágil e os projéteis inimigos causam 55% do dano. Simulador, 40 partidas por semente: 14:30 (77) e 13:00 (31), com 16 vitórias em 80. Testes em `npm run qa:regression` (56).

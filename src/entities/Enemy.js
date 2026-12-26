@@ -1,5 +1,6 @@
 import { ELEMENTS } from '../config/elementsData.js';
 import { getScaledEnemyHp, getScaledXpDrop } from '../config/enemiesData.js';
+import { SHEETS, setBody } from '../config/spriteSheets.js';
 import AnimationSystem from '../systems/AnimationSystem.js';
 
 export class Enemy {
@@ -21,9 +22,9 @@ export class Enemy {
 
     this.sprite = scene.physics.add.sprite(x, y, typeData.spriteKey, 0);
     this.sprite.setDepth(10);
+    this.artScale = 1; // chefes são desenhados com o dobro de pixels
     this.sprite.setScale(this.baseScale);
-    this.sprite.body.setSize(28, 32);
-    this.sprite.body.setOffset(18, 18);
+    setBody(this.sprite, SHEETS.enemy, { w: 28, h: 32, x: 18, y: 22 });
     this.sprite.enemyRef = this;
 
     if (this.baseTint) {
@@ -176,6 +177,9 @@ export class Enemy {
       this.stampedeVelocity = null;
     }
 
+    // Vira para o mago mesmo quando recua ou anda de lado
+    const faceX = this.stampedeVelocity ? this.stampedeVelocity.vx : dx;
+
     // Dynamic Repositioning if far behind camera (> 1150px)
     if (!this.isBoss && !this.isMiniBoss && dist > 1150 && !this.stampedeVelocity) {
       const moveDir = player.lastMoveDir || { x: 1, y: 0 };
@@ -282,11 +286,12 @@ export class Enemy {
     }
 
     this.sprite.body.setVelocity(vx + this.kbVx, vy + this.kbVy);
-    AnimationSystem.updateLocomotion(this.sprite, vx, vy, timeMs, this.baseScale, this.phaseOffset);
+    AnimationSystem.updateLocomotion(this.sprite, vx, vy, timeMs, this.baseScale * this.artScale, this.phaseOffset, faceX);
 
     // Ranged enemy / Mini-Boss / Boss projectile attacks
     if (this.typeData.ranged && dist < (this.isBoss || this.isMiniBoss ? 620 : 520)) {
       this.fireTimer -= deltaMs;
+      if (this.fireTimer > 0 && this.fireTimer < 320) AnimationSystem.holdWindup(this.sprite, timeMs + this.fireTimer + 40);
       if (this.fireTimer <= 0) {
         this.fireTimer = this.typeData.fireInterval || 2500;
         AnimationSystem.playCastAnimation(this.sprite);
@@ -342,7 +347,7 @@ export class Enemy {
     }
 
     const sc = this.baseScale || 1.0;
-    const footY = (this.isBoss || this.isMiniBoss ? 30 : 20) * sc;
+    const footY = (this.isBoss || this.isMiniBoss ? 40 : 25) * sc;
     const shadowW = (this.isBoss ? 58 : this.isMiniBoss ? 46 : 28) * sc;
     const shadowH = (this.isBoss ? 20 : this.isMiniBoss ? 16 : 10) * sc;
 
@@ -411,7 +416,7 @@ export class Enemy {
     if (!this.isBoss && (this.isMiniBoss || this.hp < this.maxHp) && this.hp > 0) {
       const barW = this.isMiniBoss ? 54 : 30;
       const barH = this.isMiniBoss ? 5.5 : 4;
-      const barY = -(this.isMiniBoss ? 45 : 27) * sc;
+      const barY = -(this.isMiniBoss ? 50 : 35) * sc;
       const pct = Math.max(0, Math.min(1, this.hp / this.maxHp));
       g.fillStyle(0x06070b, 0.92);
       g.fillRect(-barW / 2 - 1, barY - 1, barW + 2, barH + 2);

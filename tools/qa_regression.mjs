@@ -696,7 +696,7 @@ const tests = {
       s.spawnSystem.onEnemyKilled(s.spawnSystem.enemies.find((e) => e.isFinalBoss));
     });
     assert.equal(await isHidden(page, 'gameover-modal'), false);
-    assert.match(await page.textContent('#gameover-modal-title'), /VITÓRIA/);
+    assert.match(await page.textContent('#gameover-modal-title'), /Vitória/);
     const [best] = (await readSave(page)).records.normal.petrus;
     assert.deepEqual([best.victory, best.bosses >= 1], [true, true]);
   },
@@ -731,6 +731,112 @@ const tests = {
     const { records } = await readSave(page);
     assert.deepEqual(records.normal.petrus.map((r) => r.kills), [70, 60, 50, 40, 30]);
     assert.deepEqual([Object.keys(records.normal), records.daily], [['petrus'], {}]);
+  },
+
+  async 'Espaço apertado na luta não escolhe carta, e os números escolhem'(page) {
+    await page.keyboard.down('Space');
+    await page.evaluate(() => window.__HABEY_SCENE__.queueLevelUp());
+    await sleep(120); // o foco já está na primeira carta
+    await page.keyboard.down('Space');
+    await page.keyboard.up('Space');
+    assert.equal(await isHidden(page, 'levelup-modal'), false, 'a barra de espaço não pode escolher sem ler');
+    const wanted = await page.evaluate(() => window.__HABEY_SCENE__.uiManager.currentChoices[1].id);
+    await page.keyboard.press('2');
+    assert.equal(await isHidden(page, 'levelup-modal'), true, 'a tecla 2 deve escolher a segunda carta');
+    const got = await page.evaluate((id) => {
+      const p = window.__HABEY_SCENE__.player;
+      return p.activeSkills.has(id) || p.passiveSkills.has(id);
+    }, wanted);
+    assert(got, 'o poder da segunda carta deve ser aprendido');
+    await assertRuns(page, 'a partida deve continuar');
+  },
+
+  async 'Setas percorrem o elenco e mago bloqueado só é comprado no botão'(page) {
+    await page.click('#btn-pause-game');
+    await page.click('#btn-pause-select-char');
+    await page.focus('.char-card[data-char-id="petrus"]');
+    await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('Enter');
+    const look = () => page.evaluate(async () => {
+      const { default: save } = await import('/src/systems/SaveManager.js');
+      const visible = (id) => !document.getElementById(id).classList.contains('hidden');
+      return [document.querySelector('#hero-text h2').textContent.split(',')[0], save.getSelectedCharacterId(), save.getGold(), visible('btn-start-game')];
+    });
+    assert.deepEqual(await look(), ['Ignis', 'petrus', 250, false], 'olhar um mago bloqueado não pode gastar ouro');
+    assert.equal(await page.isDisabled('#btn-unlock-char'), true, 'com 250 de ouro não dá para liberar o Ignis');
+    await page.evaluate(async () => {
+      const { default: save } = await import('/src/systems/SaveManager.js');
+      save.data.gold = 1000;
+      window.__HABEY_GAME__.scene.getScene('GameScene').uiManager.refreshCharacterSelection();
+    });
+    await page.click('#btn-unlock-char');
+    assert.deepEqual(await look(), ['Ignis', 'ignis', 700, true]);
+  },
+
+  async 'Controle move o mago, esquiva, pausa e navega na pausa'(page) {
+    await page.evaluate(() => {
+      window.pad = { axes: [1, 0], buttons: Array.from({ length: 16 }, () => ({ pressed: false })) };
+      Object.defineProperty(navigator, 'getGamepads', { value: () => [window.pad] });
+      window.dispatchEvent(new Event('gamepadconnected'));
+    });
+    const x = await page.evaluate(() => window.__HABEY_SCENE__.player.sprite.x);
+    await page.waitForFunction((from) => window.__HABEY_SCENE__.player.sprite.x > from + 40, x, { timeout: 15000 });
+    const tap = async (i) => {
+      for (const on of [true, false]) {
+        await page.evaluate(([n, v]) => { window.pad.buttons[n].pressed = v; }, [i, on]);
+        await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+      }
+    };
+    const charges = await page.evaluate(() => window.__HABEY_SCENE__.player.dashCharges);
+    await tap(0);
+    assert.equal(await page.evaluate(() => window.__HABEY_SCENE__.player.dashCharges), charges - 1, 'A deve esquivar');
+    await page.evaluate(() => { window.pad.axes = [0, 0]; });
+    await tap(9);
+    assert.equal(await isHidden(page, 'pause-modal'), false, 'Start deve pausar');
+    await page.waitForFunction(() => document.activeElement.id === 'btn-pause-resume');
+    await tap(13);
+    assert.equal(await page.evaluate(() => document.activeElement.id), 'btn-pause-shop', 'para baixo vai ao próximo botão');
+    await tap(1);
+    assert.equal(await isHidden(page, 'pause-modal'), true, 'B deve voltar ao jogo');
+  },
+
+  async 'Trocar de janela pausa a partida'(page) {
+    await page.evaluate(() => window.dispatchEvent(new Event('blur')));
+    assert.equal(await isHidden(page, 'pause-modal'), false);
+    assert.equal(await advancesBy(page, 300), 0, 'o relógio deve parar');
+  },
+
+  async 'Inimigos caídos são reaproveitados e a colisão acompanha o desenho'(page) {
+    const r = await page.evaluate(async () => {
+      const s = window.__HABEY_SCENE__;
+      const sp = s.spawnSystem;
+      s.isPausedByDebug = true;
+      const p = s.player.sprite;
+      const type = sp.spawnRandomMobAroundPlayer(s.player, 3, 0).typeData;
+      const fallen = [];
+      for (let i = 0; i < 90; i++) {
+        const e = sp.spawnEnemyAt(p.x + 200, p.y, type);
+        if (i === 0) {
+          await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+          fallen.push([e.sprite.body.sourceWidth, e.sprite.body.offset.x + 14 - e.sprite.frame.width / 2]);
+        }
+        sp.onEnemyKilled(e, s.player);
+      }
+      const boss = sp.spawnMainBossNow();
+      return {
+        corpses: s.impactFx.corpses.length,
+        visible: s.impactFx.corpses.some((c) => c.visible),
+        fallen,
+        bossSize: boss.sprite.body.sourceWidth * boss.artScale,
+        frame: [p.frame.width, boss.sprite.frame.width]
+      };
+    });
+    assert.equal(r.corpses, 36, 'noventa quedas usam no máximo 36 corpos');
+    assert.equal(r.visible, true);
+    assert.deepEqual(r.frame, [96, 256], 'a arte nova deve ter carregado');
+    assert.equal(r.fallen[0][0], 28);
+    assert(Math.abs(r.fallen[0][1]) < 1, 'a colisão deve ficar no centro do desenho');
+    assert.equal(r.bossSize, 48);
   },
 
   async 'ESC abre e fecha a pausa'(page) {

@@ -18,7 +18,7 @@ export class FloatingTextSystem {
     for (let i = 0; i < this.poolSize; i++) {
       const text = this.scene.add
         .text(0, 0, '', {
-          fontFamily: 'Cinzel, Georgia, serif',
+          fontFamily: '"Jersey 20", "Trebuchet MS", sans-serif',
           fontSize: '16px',
           fontStyle: 'bold',
           color: '#ffffff',
@@ -49,22 +49,22 @@ export class FloatingTextSystem {
 
     let displayStr = String(Math.round(amount));
     let color = '#f1f5f9';
-    let fontSize = isDot ? '13px' : '16px';
+    let fontSize = isDot ? '16px' : '20px';
     let duration = 650;
 
     if (isHeal) {
-      displayStr = `+${displayStr} PV`;
+      displayStr = `+${displayStr}`;
       color = '#34d399';
-      fontSize = '17px';
+      fontSize = '20px';
     } else if (reactionName) {
-      displayStr = `✨ ${reactionName}!`;
+      displayStr = `${reactionName}!`;
       color = '#e879f9';
-      fontSize = '18px';
+      fontSize = '22px';
       duration = 850;
     } else if (isCrit) {
-      displayStr = `💥 ${displayStr}!`;
+      displayStr = `${displayStr}!`;
       color = '#fde047';
-      fontSize = '21px';
+      fontSize = '26px';
       duration = 800;
     } else if (element === 'fire') {
       color = '#fb923c';

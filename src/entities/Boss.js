@@ -1,6 +1,8 @@
 import Enemy from './Enemy.js';
 import BossKit from './BossKit.js';
 import { BOSS_AFFIXES, ENEMY_TYPES, getBossOpeningEase } from '../config/enemiesData.js';
+import { SHEETS, setBody } from '../config/spriteSheets.js';
+import AnimationSystem from '../systems/AnimationSystem.js';
 import saveManager from '../systems/SaveManager.js';
 
 export class Boss extends Enemy {
@@ -47,8 +49,10 @@ export class Boss extends Enemy {
     this.preserveBasePalette = true;
     this.sprite.clearTint();
     this.sprite.setDepth(18);
-    this.sprite.body.setSize(48, 52);
-    this.sprite.body.setOffset(24, 22);
+    this.artScale = 1 / SHEETS.boss.px;
+    this.sprite.setScale(this.baseScale * this.artScale);
+    setBody(this.sprite, SHEETS.boss, { w: 48, h: 52, x: 24, y: 28 });
+    AnimationSystem.enter(scene, this.sprite);
 
     // Pick 3 random affixes for Milestone Apex Boss, 2 for Main Boss, 1 for Mini-Boss
     const affixCount = this.isMilestoneBoss ? 3 : isMainBoss ? 2 : 1;
@@ -117,7 +121,7 @@ export class Boss extends Enemy {
 
     this.scene.events.emit('boss:phase', { bossId: this.typeData.id, phase: index + 1, formId: form.id });
     if (index === 0) return;
-    this.scene.uiManager?.showBanner(`🌘 A TRÍADE ASSUME A FORMA DE ${form.name.split(',')[0].toUpperCase()}!`, '#c084fc');
+    this.scene.uiManager?.showBanner(`A Tríade assume a forma de ${form.name.split(',')[0]}`, '#c084fc');
     this.fireRadial(this.sprite.x, this.sprite.y, 16, 220, Math.round(this.damage * 0.5), form.tint);
   }
 
@@ -325,7 +329,7 @@ export class Boss extends Enemy {
 
     const g = this.decorGfx;
     const sc = this.baseScale || 2.0;
-    const footY = 28 * sc;
+    const footY = 40 * sc;
 
     // Milestone Apex Boss gets a radiant rotating multi-ring apex runic seal
     if (this.isMilestoneBoss) {
