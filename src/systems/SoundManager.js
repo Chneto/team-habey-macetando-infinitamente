@@ -173,15 +173,15 @@ class SoundManager {
 
   playFootstep(biomeId = 'aethelgard') {
     const now = performance.now();
-    if (now - (this.lastFootstepTime || 0) < 230) return;
+    if (now - (this.lastFootstepTime || 0) < 260) return;
     this.lastFootstepTime = now;
 
     if (biomeId === 'crystal') {
-      this.playTone({ freq: 620 + Math.random() * 140, endFreq: 340, duration: 0.045, type: 'sine', volume: 0.028 });
+      this.playTone({ freq: 560 + Math.random() * 110, endFreq: 320, duration: 0.045, type: 'sine', volume: 0.02, attack: 0.009 });
     } else if (biomeId === 'swamp') {
-      this.playTone({ freq: 115 + Math.random() * 25, endFreq: 68, duration: 0.065, type: 'triangle', volume: 0.036 });
+      this.playTone({ freq: 110 + Math.random() * 20, endFreq: 68, duration: 0.065, type: 'triangle', volume: 0.024, attack: 0.01 });
     } else {
-      this.playTone({ freq: 155 + Math.random() * 35, endFreq: 85, duration: 0.05, type: 'triangle', volume: 0.032 });
+      this.playTone({ freq: 145 + Math.random() * 30, endFreq: 84, duration: 0.05, type: 'triangle', volume: 0.022, attack: 0.009 });
     }
   }
 
@@ -230,9 +230,18 @@ class SoundManager {
     if (!weaponId) return;
     const id = String(weaponId).toLowerCase();
     const now = performance.now();
+    // Global limiter avoids audio mud when 5 weapons fire rapidly
+    if (now - (this.lastAnyWeaponSoundTime || 0) < 110) return;
     this.lastWeaponSoundTimes ??= {};
-    if (now - (this.lastWeaponSoundTimes[id] || 0) < 220) return;
+    const isContinuous =
+      id.includes('ember') || id.includes('brasa') ||
+      id.includes('blizzard') || id.includes('nevasca') ||
+      id.includes('mist') || id.includes('nevoa') ||
+      id.includes('still') || id.includes('zona');
+    const minGap = isContinuous ? 520 : 380;
+    if (now - (this.lastWeaponSoundTimes[id] || 0) < minGap) return;
     this.lastWeaponSoundTimes[id] = now;
+    this.lastAnyWeaponSoundTime = now;
 
     if (id.includes('muralha') || id.includes('wall')) {
       this.playTone({ freq: 120, endFreq: 62, duration: 0.18, type: 'triangle', volume: 0.1 });
@@ -502,15 +511,15 @@ class SoundManager {
       });
     }
 
-    // Layer 3: High tension pulse (above 55% intensity or boss/final)
+    // Layer 3: High tension pulse (smooth triangle avoids square-wave ear fatigue over 5+ min)
     if ((this.musicIntensity >= 0.55 || theme === 'final') && step % 4 === 2) {
       this.playTone({
         freq: scale[7] * (theme === 'final' ? 1.5 : 1.0),
         endFreq: scale[4],
-        duration: 0.12,
-        type: 'square',
-        volume: 0.022,
-        attack: 0.01
+        duration: 0.13,
+        type: 'triangle',
+        volume: 0.018,
+        attack: 0.014
       });
     }
 
