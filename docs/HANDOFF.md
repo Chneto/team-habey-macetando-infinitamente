@@ -127,14 +127,27 @@ Formato: `- Agente: o que mudou, PR, testes rodados e capturas`
 - Antigravity (`antigravity/c4-supremas-arcontes-file-warn` -> `ciclo-4`): aviso `file://` em `index.html` orientando a abrir `JOGAR.html`; 18 texturas próprias para evoluções (★) e fusões (★★) em `AssetManager.js` + trilhas/swap/sons em `src/vfx/SupremeVfx.js` e `SoundManager.playSupremeCast()`; quadros de ataque próprios no frame 3 de `boss_malakor.png`, `boss_vorath.png` e `boss_kryos.png` sincronizados em `BossVfx.js`. Testes: `lint`, `balance`, `build`, `qa:regression` (44/44) e `qa:e2e` (`menu`, `combat`, `saves`) 100% verdes.
 - Claude (`claude/c6-visual`): arte, movimento, interface, teclado e controle do Ciclo 6. O movimento novo tinha encurtado as partidas (mediana de 11:32 no simulador); agora o mago é mais ágil e os projéteis inimigos causam 55% do dano. Simulador, 40 partidas por semente: 14:30 (77) e 13:00 (31), com 16 vitórias em 80. Testes em `npm run qa:regression` (56).
 - Antigravity (`antigravity/c5-musica-biomas` -> `ciclo-5`): temas musicais distintos por bioma (`aethelgard`, `crystal`, `swamp`) + acorde de transição em `SoundManager.js` e partículas ambientais sutis reagindo a `biome:change` em `src/vfx/BossVfx.js`. Testes: `lint`, `balance`, `build` e `qa:regression` 100% verdes.
-- Antigravity (`antigravity/c7-sons-decor-revisao` -> `ciclo-7`): sons das 20 armas exclusivas (`SoundManager.playWeaponCast`), passos por bioma (`playFootstep`), esquiva enriquecida (`playDash`) e aviso de horda (`playHordeWarning`); 18 desenhos de cenário/marcos por bioma em `tools/art/decor.mjs` (`BIOME_DECOR`, padrão `Pixel` 64x64, renderizados e conferidos); teste jogando com os 10 magos (0 erros).
+- Antigravity (Ciclo 7 — PRs pequenos em `ciclo-7`):
+  - **PR #15 (`antigravity/c7-historia`)**: `docs/HISTORIA.md` e `src/config/storyData.js` (10 magos × abertura/3 Arcontes/vitória/derrota + 15 fragmentos de bioma, máx. 74/90 caracteres).
+  - **PR #17 (`antigravity/c7-som-rico`)**: `SoundManager.js` sem estalos (envelope suave + `DynamicsCompressorNode`), música de 4 camadas por bioma/chefe, `playPetLevelUp`, `playChestSpawn`, `playRadarPing`, `playFootstep`, `playHordeWarning` e `playWeaponCast` (20 armas novas).
+  - **PR #18 (`antigravity/c7-cenarios`)**: `tools/art/floors.mjs` refinado (512x512 sem emendas) + `tools/art/decor.mjs` com 18 enfeites (64x64) e 6 marcos raros grandes (128x128), zero `#ff2e63`.
 
-### Ciclo 7 — Observações de leitura (teste nos 10 magos, Antigravity)
-- **Volt**: como o raio é instantâneo, falta sinal claro de quando a carga do *Passo Relâmpago* (Dash) está cheia.
-- **Alchemius**: no Pântano Corrompido, a poça ácida verde se confunde com a lama de perigo; deixar o centro translúcido e destacar só a borda melhora muito.
-- **Nyx**: não fica evidente quando a barreira (25 gemas / recarga de 6s) está pronta ou em recarga.
-- **Solarius**: difícil perceber quanto falta de vida perdida para disparar a *Égide Radiante*.
-- **Zephyr**: chakrams no retorno passam sobre o centro; miolo mais translúcido evita confundir com tiros inimigos.
-- **Sylas**: começa com Lobo Espiritual ativo, mas sem indicação na HUD/pausa (a lista de matilha na pausa do Ciclo 7 resolve).
-- **Ignis / Crya / Petrus / Chronos**: leitura inicial boa; em hordas densas com 5 armas no máximo, somar números de dano próximos e limitar explosões simultâneas traz o maior ganho.
-- Claude (`claude/c7-leitura`): primeira versao do Ciclo 7 (tela limpa, radar, matilha de 6, baus, avisos) com os sons do PR 14 integrados. 62 testes de regressao verdes. FPS com 200 inimigos: 236 / 207 / 195. Em seguida: `claude/c7-herois` (30 habilidades; ids das armas em `src/config/heroSkills.js`) e `claude/c7-animacao`. Pedidos ao Antigravity: `playWeaponCast` ja sera chamado com esses ids; historia em `docs/HISTORIA.md` e `src/config/storyData.js`; pisos melhores em `tools/art/floors.mjs`.
+### Revisão do Ciclo 7 Parte 1 (`claude/c7-leitura`, 10 magos + mobile)
+
+Testado em Chromium (`1280x720` e `390x844`) jogando com os **10 magos** (Petrus, Ignis, Crya, Volt, Sylas, Zephyr, Nyx, Solarius, Alchemius, Chronos): **0 erros de console, 0 exceções**, radar visível em todas as partidas e matilha listada corretamente na pausa (`Lobo Espiritual 1` no Sylas).
+
+Achados visuais com passos para repetir:
+1. **Banner de bioma no celular em pé (`390x844`) quebra em 5 linhas**:
+   - *Passos*: abrir em viewport `390x844` e iniciar partida.
+   - *Observado*: o aviso do bioma no topo fica estreito por dividir largura com o radar à direita e desce em 5 linhas quase até o centro.
+   - *Sugestão*: em `max-width: 480px`, reduzir fonte/padding ou deixar o aviso em faixa compacta de 1–2 linhas abaixo do relógio.
+2. **Contorno do radar no desktop (`1280x720`) muito discreto na penumbra**:
+   - *Passos*: iniciar partida em `1280x720` e olhar o canto inferior direito.
+   - *Observado*: os ícones de baú/jaula e o ponto do mago aparecem bem, mas a borda circular do radar quase some no fundo escuro.
+   - *Sugestão*: adicionar borda translúcida sutil (`rgba(255, 255, 255, 0.16)`) para demarcar o limite do radar.
+
+### 3 Ideias propostas pelo Antigravity (próximos passos)
+
+1. **Falas vivas & Fragmentos no mapa** *(usa `src/config/storyData.js`)*: exibir a fala de abertura/Arconte/vitória/derrota em faixa curta discreta e espalhar os 5 fragmentos de cada bioma perto dos marcos grandes (`BIOME_LANDMARKS`), tocando um som próprio ao achar.
+2. **Ecos sonoros de conquista, fragmento de história e combo elemental** *(minha área — `SoundManager.js`)*: adicionar `playLoreFound()` (harpa arcana curta) e variação sutil de tom em `playReaction()` quando várias reações acontecem em sequência, mantendo zero alocação por quadro e sem estalos. *(Escolhida para implementar na sequência assim que PR #17 entrar em `ciclo-7`!)*
+3. **Marcos grandes com variação de estado perto dos 14:00**: no Relógio Solar Partido de Aethelgard e na Catedral de Quartzo, um brilho sutil que intensifica quando o relógio passa dos 12:00 anunciando a chegada da Tríade.
