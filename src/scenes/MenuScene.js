@@ -23,13 +23,24 @@ export class MenuScene extends Phaser.Scene {
 
     // Background atmospheric preview in Phaser canvas behind menu
     const { width, height } = this.scale;
-    this.bgTile = this.add.tileSprite(0, 0, width, height, 'arcane_floor').setOrigin(0, 0);
+    this.bgTile = this.add.tileSprite(0, 0, width, height, 'arcane_floor').setOrigin(0, 0).setTileScale(2);
+    const resize = ({ width: w, height: h }) => this.bgTile.setSize(w, h);
+    this.scale.on('resize', resize);
+    this.events.once('shutdown', () => this.scale.off('resize', resize));
 
     const startBtn = document.getElementById('btn-start-game');
     if (startBtn) {
       startBtn.onclick = () => {
         soundManager.playButtonClick();
         this.startGameRun();
+      };
+    }
+
+    const dailyBtn = document.getElementById('btn-daily-challenge');
+    if (dailyBtn) {
+      dailyBtn.onclick = () => {
+        soundManager.playButtonClick();
+        this.startGameRun(true);
       };
     }
 
@@ -90,7 +101,7 @@ export class MenuScene extends Phaser.Scene {
     }
   }
 
-  startGameRun() {
+  startGameRun(daily = false) {
     if (this.onStartRunBound) {
       window.removeEventListener('habey:start-run', this.onStartRunBound);
       this.onStartRunBound = null;
@@ -99,7 +110,7 @@ export class MenuScene extends Phaser.Scene {
     if (menuScreen) menuScreen.classList.add('hidden');
 
     const selectedCharId = saveManager.getSelectedCharacterId();
-    this.scene.start('GameScene', { characterId: selectedCharId });
+    this.scene.start('GameScene', { characterId: selectedCharId, daily });
   }
 }
 

@@ -6,6 +6,8 @@ import {
   DUAL_FUSIONS
 } from '../config/skillsData.js';
 
+import { computeScore } from './RunResult.js';
+
 const STORAGE_KEY = 'team_habey_save_v1';
 
 export const TALENT_SHOP_ITEMS = [
@@ -16,8 +18,8 @@ export const TALENT_SHOP_ITEMS = [
     maxLevel: 5,
     baseCost: 120,
     costScale: 1.5,
-    bonusPerLevel: 0.10,
-    description: '+10% de Dano Global por nível em todas as habilidades e reações.'
+    bonusPerLevel: 0.06,
+    description: '+6% de Dano Global por nível em todas as habilidades e reações.'
   },
   {
     id: 'arcane_luck',
@@ -46,8 +48,8 @@ export const TALENT_SHOP_ITEMS = [
     maxLevel: 5,
     baseCost: 140,
     costScale: 1.55,
-    bonusPerLevel: 0.06,
-    description: '-6% de Tempo de recarga de habilidades por nível.'
+    bonusPerLevel: 0.04,
+    description: '-4% de Tempo de recarga de habilidades por nível.'
   },
   {
     id: 'extra_shot',
@@ -81,14 +83,14 @@ export const TALENT_SHOP_ITEMS = [
   },
   {
     id: 'elemental_cloning',
-    name: '🌟 Clonagem Elemental',
+    name: 'Clonagem Elemental',
     icon: '👥',
     maxLevel: 3,
     baseCost: 500,
     costScale: 2.2,
     bonusPerLevel: 1,
     isUltimate: true,
-    description: 'Invoca Clones Espectrais permanentes (1 a 3) que caminham em formação e disparam cópias exatas de todas as suas habilidades ativas!'
+    description: 'Invoca Clones Espectrais permanentes (1 a 3) que caminham em formação e copiam todas as suas habilidades ativas com 35% do dano!'
   }
 ];
 
@@ -132,6 +134,8 @@ export const ACHIEVEMENTS_DATA = [
 ];
 
 const CURRENT_SAVE_VERSION = 2;
+const RECORDS_PER_MAGE = 5;
+const DAILY_RECORDS_KEPT = 30;
 const CORRUPT_BACKUP_KEY = 'habey_elemental_save_corrupt_backup';
 
 function createDefaultSave() {
@@ -158,12 +162,44 @@ function createDefaultSave() {
       bestTimeSeconds: 0,
       highestLevel: 1
     },
+    records: { normal: {}, daily: {} },
     settings: {
       vfxOpacity: 1.0,
-      muted: false
+      muted: false,
+      volume: 1.0
     },
     lastUpdated: Date.now()
   };
+}
+
+function sanitizeResult(r) {
+  if (!r || typeof r !== 'object' || !CHARACTERS_DATA.some((c) => c.id === r.characterId)) return null;
+  if (!/^\d{8}$/.test(r.dateKey)) return null;
+  const clean = {
+    mode: r.mode === 'daily' ? 'daily' : 'normal',
+    dateKey: r.dateKey,
+    characterId: r.characterId,
+    victory: Boolean(r.victory)
+  };
+  for (const k of ['clockSec', 'timeSec', 'level', 'kills', 'bosses']) {
+    if (!Number.isFinite(r[k]) || r[k] < 0) return null;
+    clean[k] = Math.floor(r[k]);
+  }
+  return { ...clean, score: computeScore(clean) };
+}
+
+function sanitizeRecords(raw) {
+  const normal = {};
+  for (const { id } of CHARACTERS_DATA) {
+    const list = Array.isArray(raw?.normal?.[id]) ? raw.normal[id].map(sanitizeResult).filter(Boolean) : [];
+    if (list.length) normal[id] = list.sort((a, b) => b.score - a.score).slice(0, RECORDS_PER_MAGE);
+  }
+  const daily = {};
+  for (const key of Object.keys(raw?.daily || {}).sort().slice(-DAILY_RECORDS_KEPT)) {
+    const best = sanitizeResult(raw.daily[key]);
+    if (best && best.dateKey === key) daily[key] = best;
+  }
+  return { normal, daily };
 }
 
 function migrateAndValidateSave(rawObj) {
@@ -219,7 +255,8 @@ function migrateAndValidateSave(rawObj) {
 
   const settings = {
     vfxOpacity: typeof migrated.settings?.vfxOpacity === 'number' ? Math.max(0.1, Math.min(1.0, migrated.settings.vfxOpacity)) : 1.0,
-    muted: Boolean(migrated.settings?.muted)
+    muted: Boolean(migrated.settings?.muted),
+    volume: typeof migrated.settings?.volume === 'number' ? Math.max(0, Math.min(1, migrated.settings.volume)) : 1.0
   };
 
   return {
@@ -231,6 +268,7 @@ function migrateAndValidateSave(rawObj) {
     grimoireDiscovered,
     achievements,
     stats,
+    records: sanitizeRecords(migrated.records),
     settings,
     lastUpdated: Date.now()
   };
@@ -241,6 +279,7 @@ class SaveManager {
     this.persistenceBlocked = false;
     this.blockedSaveWarningSent = false;
     this.startupNotice = null;
+    this.sandboxBackup = null;
     this.data = this.load();
     this.firebaseConnected = false;
   }
@@ -337,7 +376,28 @@ class SaveManager {
     }
   }
 
+  /** Modo zoeira: o progresso passa a valer só na memória até endSandbox(). */
+  beginSandbox() {
+    if (!this.sandboxBackup) this.sandboxBackup = JSON.parse(JSON.stringify(this.data));
+  }
+
+  /** Descarta o que aconteceu no modo zoeira. Retorna true se havia algo a descartar. */
+  endSandbox() {
+    if (!this.sandboxBackup) return false;
+    this.data = this.sandboxBackup;
+    this.sandboxBackup = null;
+    return true;
+  }
+
+  /** Preferências (som, efeitos) são gravadas mesmo no modo zoeira. */
+  saveSettings() {
+    if (!this.sandboxBackup) return this.save();
+    this.sandboxBackup.settings = { ...this.data.settings };
+    return this.persistenceBlocked ? false : this.persistRaw(JSON.stringify(this.sandboxBackup));
+  }
+
   save() {
+    if (this.sandboxBackup) return false;
     if (this.persistenceBlocked) {
       if (!this.blockedSaveWarningSent) {
         this.blockedSaveWarningSent = true;
@@ -447,13 +507,12 @@ class SaveManager {
     return true;
   }
 
-  getTalentBonuses() {
-    const t = this.data.talents;
+  getTalentBonuses(t = this.data.talents) {
     return {
-      damageMult: (t.elemental_power || 0) * 0.10,
+      damageMult: (t.elemental_power || 0) * 0.06,
       luckMult: (t.arcane_luck || 0) * 0.10,
       moveSpeedMult: (t.base_speed || 0) * 0.05,
-      cooldownReduction: (t.casting_speed || 0) * 0.06,
+      cooldownReduction: (t.casting_speed || 0) * 0.04,
       extraProjectiles: t.extra_shot || 0,
       petLimitBonus: t.supreme_tamer || 0,
       petPowerMult: (t.supreme_tamer || 0) * 0.20,
@@ -494,9 +553,49 @@ class SaveManager {
     this.save();
   }
 
+  /** Guarda o resultado e informa se é o melhor do mago (ou do dia, no Desafio). */
+  recordResult(result) {
+    if (this.sandboxBackup) return false;
+    const { records } = this.data;
+    const previous = this.getBestResult(result);
+    if (result.mode === 'daily') {
+      if (!previous || result.score > previous.score) records.daily[result.dateKey] = result;
+    } else {
+      records.normal[result.characterId] = [...(records.normal[result.characterId] || []), result];
+    }
+    this.data.records = sanitizeRecords(records);
+    this.save();
+    return !previous || result.score > previous.score;
+  }
+
+  getBestResult({ mode, characterId, dateKey }) {
+    const { normal, daily } = this.data.records;
+    return (mode === 'daily' ? daily[dateKey] : normal[characterId]?.[0]) || null;
+  }
+
   setVfxOpacity(opacity) {
     this.data.settings.vfxOpacity = Math.max(0.2, Math.min(1.0, Number(opacity) || 1.0));
-    this.save();
+    this.saveSettings();
+  }
+
+  getMuted() {
+    return Boolean(this.data.settings.muted);
+  }
+
+  setMuted(muted) {
+    this.data.settings.muted = Boolean(muted);
+    this.saveSettings();
+  }
+
+  getVolume() {
+    return this.data.settings.volume ?? 1.0;
+  }
+
+  setVolume(volume) {
+    const value = Number(volume);
+    if (!Number.isFinite(value)) return;
+    this.data.settings.volume = Math.max(0, Math.min(1, value));
+    this.saveSettings();
   }
 
   getVfxOpacity() {

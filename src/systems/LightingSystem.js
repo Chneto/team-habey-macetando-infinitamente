@@ -6,6 +6,13 @@
  * - Renderização suave com Canvas Texture dinâmica otimizada sem impacto de GC.
  */
 
+import { BossVfx } from '../vfx/BossVfx.js';
+import { SupremeVfx } from '../vfx/SupremeVfx.js';
+
+// A máscara é só degradê: um quarto da resolução fica igual na tela e poupa o envio
+// de uma imagem inteira à placa de vídeo a cada quadro
+const MASK_SCALE = 0.25;
+
 export class LightingSystem {
   constructor(scene) {
     this.scene = scene;
@@ -16,9 +23,11 @@ export class LightingSystem {
     this.pulsePhase = 0;
     this.secondaryLights = [];
     this.enabled = true;
-    this.darknessAlpha = 0.72; // Intensidade da penumbra gótica
+    this.darknessAlpha = 0.56; // Penumbra gótica equilibrada para legibilidade de combate
 
     this.initLightingCanvas();
+    this.bossVfx = new BossVfx(scene);
+    this.supremeVfx = new SupremeVfx(scene);
   }
 
   initLightingCanvas() {
@@ -31,10 +40,12 @@ export class LightingSystem {
       const w = Math.max(100, Math.floor(this.width || 1280));
       const h = Math.max(100, Math.floor(this.height || 720));
 
-      this.canvasTex = this.scene.textures.createCanvas(key, w, h);
+      this.canvasTex = this.scene.textures.createCanvas(key, Math.ceil(w * MASK_SCALE), Math.ceil(h * MASK_SCALE));
       if (!this.canvasTex) return;
 
+      this.canvasTex.setFilter(Phaser.Textures.FilterMode.LINEAR);
       this.ctx = this.canvasTex.getContext();
+      this.ctx.setTransform(MASK_SCALE, 0, 0, MASK_SCALE, 0, 0); // o desenho segue em pixels da tela
       this.ctx.fillStyle = `rgba(7, 9, 18, ${this.darknessAlpha})`;
       this.ctx.fillRect(0, 0, w, h);
       this.canvasTex.refresh();
@@ -42,6 +53,7 @@ export class LightingSystem {
       this.lightSprite = this.scene.add
         .image(0, 0, key)
         .setOrigin(0, 0)
+        .setScale(1 / MASK_SCALE)
         .setScrollFactor(0)
         .setDepth(25);
 
@@ -61,6 +73,8 @@ export class LightingSystem {
   }
 
   update(timeMs, player, projectiles = [], torches = []) {
+    if (this.bossVfx) this.bossVfx.update(timeMs);
+    if (this.supremeVfx) this.supremeVfx.update();
     if (!this.enabled || !this.ctx || !this.lightSprite || !player || !player.sprite) return;
 
     const ctx = this.ctx;
@@ -113,24 +127,29 @@ export class LightingSystem {
       }
     }
 
-    // 4. Luzes de Projéteis Flamejantes e Arcanos (Fogo, Raio, Meteoro)
-    for (let i = 0; i < projectiles.length && i < 12; i++) {
+    // 4. Luzes de Projéteis Elementais (B7: usa p.sprite?.active)
+    let litProjectiles = 0;
+    for (let i = 0; i < projectiles.length && litProjectiles < 16; i++) {
       const p = projectiles[i];
-      if (!p || !p.active) continue;
+      if (!p || !p.sprite?.active) continue;
       const elem = p.element || p.weaponData?.element;
-      if (elem === 'fire' || elem === 'lightning' || elem === 'arcane') {
-        const px = p.x - cam.scrollX;
-        const py = p.y - cam.scrollY;
-        if (px >= -50 && px <= w + 50 && py >= -50 && py <= h + 50) {
-          const pRad = elem === 'fire' ? 70 : 55;
-          const pGrad = ctx.createRadialGradient(px, py, 4, px, py, pRad);
-          pGrad.addColorStop(0, 'rgba(0, 0, 0, 0.7)');
+      if (elem === 'fire' || elem === 'lightning' || elem === 'arcane' || elem === 'ice' || elem === 'poison' || elem === 'wind' || elem === 'earth') {
+        const worldX = typeof p.x === 'number' ? p.x : p.sprite.x;
+        const worldY = typeof p.y === 'number' ? p.y : p.sprite.y;
+        const px = worldX - cam.scrollX;
+        const py = worldY - cam.scrollY;
+        if (px >= -70 && px <= w + 70 && py >= -70 && py <= h + 70) {
+          const pRad = elem === 'fire' ? 84 : (elem === 'lightning' || elem === 'arcane' ? 72 : 56);
+          const pGrad = ctx.createRadialGradient(px, py, 6, px, py, pRad);
+          pGrad.addColorStop(0, 'rgba(0, 0, 0, 0.85)');
+          pGrad.addColorStop(0.55, 'rgba(0, 0, 0, 0.45)');
           pGrad.addColorStop(1, 'rgba(0, 0, 0, 0.0)');
 
           ctx.fillStyle = pGrad;
           ctx.beginPath();
           ctx.arc(px, py, pRad, 0, Math.PI * 2);
           ctx.fill();
+          litProjectiles++;
         }
       }
     }
@@ -141,6 +160,10 @@ export class LightingSystem {
   }
 
   destroy() {
+    if (this.bossVfx) {
+      this.bossVfx.destroy();
+      this.bossVfx = null;
+    }
     if (this.lightSprite) {
       this.lightSprite.destroy();
       this.lightSprite = null;

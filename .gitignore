@@ -28,4 +28,4 @@ Thumbs.db
 # Testing and MCP scratch
 .playwright-mcp/
 tools/external/
-.agent/
+JOGAR.html

@@ -55,7 +55,7 @@ export const CHARACTERS_DATA = [
     starterSkillId: 'igneous_bombardment',
     starterSkillName: 'Bombardeio Ígneo (Fogo)',
     stats: {
-      hp: 95,
+      hp: 115,
       speedMult: 1.05,
       damageMult: 1.20,
       armor: 0,
@@ -94,10 +94,10 @@ export const CHARACTERS_DATA = [
     starterSkillId: 'ice_lance',
     starterSkillName: 'Lança de Gelo (Gelo)',
     stats: {
-      hp: 100,
+      hp: 120,
       speedMult: 1.00,
       damageMult: 1.00,
-      armor: 0,
+      armor: 0.05,
       knockbackMult: 1.00,
       critChance: 0.20,
       attackSpeedMult: 1.00,
@@ -133,7 +133,7 @@ export const CHARACTERS_DATA = [
     starterSkillId: 'electric_chain',
     starterSkillName: 'Corrente Elétrica (Raio)',
     stats: {
-      hp: 100,
+      hp: 120,
       speedMult: 1.20,
       damageMult: 1.00,
       armor: 0,
@@ -212,7 +212,7 @@ export const CHARACTERS_DATA = [
     starterSkillId: 'gale_chakram',
     starterSkillName: 'Chakram de Vendaval (Vento)',
     stats: {
-      hp: 90,
+      hp: 105,
       speedMult: 1.25,
       damageMult: 1.00,
       armor: 0,
@@ -272,7 +272,7 @@ export const CHARACTERS_DATA = [
     innatePassive: {
       id: 'horizon_hunger',
       name: 'Fome do Horizonte',
-      description: 'Todas as gemas de XP concedem +15% de experiência extra e cada 25 gemas coletadas geram uma barreira que bloqueia 1 instância de dano.'
+      description: 'Todas as gemas de XP concedem +15% de experiência extra e cada 25 gemas coletadas geram uma barreira que bloqueia 1 instância de dano (no máximo uma a cada 6 s).'
     },
     visualDescription: 'Bruxa astral flutuante cercada por anéis gravitacionais violeta-escuros.'
   },
@@ -372,7 +372,7 @@ export const CHARACTERS_DATA = [
     starterSkillId: 'temporal_needle',
     starterSkillName: 'Agulha Temporal (Arcano)',
     stats: {
-      hp: 100,
+      hp: 115,
       speedMult: 1.05,
       damageMult: 1.00,
       armor: 0,

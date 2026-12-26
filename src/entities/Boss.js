@@ -1,5 +1,8 @@
 import Enemy from './Enemy.js';
-import { BOSS_AFFIXES, ENEMY_TYPES } from '../config/enemiesData.js';
+import BossKit from './BossKit.js';
+import { BOSS_AFFIXES, ENEMY_TYPES, getBossOpeningEase } from '../config/enemiesData.js';
+import { SHEETS, setBody } from '../config/spriteSheets.js';
+import AnimationSystem from '../systems/AnimationSystem.js';
 import saveManager from '../systems/SaveManager.js';
 
 export class Boss extends Enemy {
@@ -15,12 +18,16 @@ export class Boss extends Enemy {
       }
     }
 
+    const ease = getBossOpeningEase(minuteT);
+
     super(
       scene,
       x,
       y,
       {
         ...template,
+        hp: template.hp * ease,
+        damage: template.damage * ease,
         ranged: true,
         fireInterval: extraConfig.isMilestoneBoss ? 1500 : isMainBoss ? 1900 : 2400,
         projectileSpeed: extraConfig.isMilestoneBoss ? 320 : isMainBoss ? 290 : 250,
@@ -42,13 +49,17 @@ export class Boss extends Enemy {
     this.preserveBasePalette = true;
     this.sprite.clearTint();
     this.sprite.setDepth(18);
-    this.sprite.body.setSize(48, 52);
-    this.sprite.body.setOffset(24, 22);
+    this.artScale = 1 / SHEETS.boss.px;
+    this.sprite.setScale(this.baseScale * this.artScale);
+    setBody(this.sprite, SHEETS.boss, { w: 48, h: 52, x: 24, y: 28 });
+    AnimationSystem.enter(scene, this.sprite);
 
     // Pick 3 random affixes for Milestone Apex Boss, 2 for Main Boss, 1 for Mini-Boss
     const affixCount = this.isMilestoneBoss ? 3 : isMainBoss ? 2 : 1;
-    const shuffled = [...BOSS_AFFIXES].sort(() => Math.random() - 0.5);
-    this.affixes = shuffled.slice(0, affixCount);
+    const pool = [...BOSS_AFFIXES];
+    this.affixes = template.affixIds
+      ? pool.filter((a) => template.affixIds.includes(a.id))
+      : Array.from({ length: affixCount }, () => pool.splice(Math.floor(scene.rng.next('afixos') * pool.length), 1)[0]);
     this.affixIds = new Set(this.affixes.map((a) => a.id));
 
     // Sudden Death 3-Minute Timer (180s) for Main Bosses
@@ -62,6 +73,63 @@ export class Boss extends Enemy {
     this.telegraphTimer = this.isMilestoneBoss ? 2600 : isMainBoss ? 3600 : 4200;
     this.affixTimer = this.isMilestoneBoss ? 4200 : 5000;
     this.reflectShieldUntil = 0;
+
+    this.exposedUntil = 0;
+    this.kit = BossKit.has(template.id) ? new BossKit(this, template.id) : null;
+
+    this.isFinalBoss = Boolean(template.forms);
+    // Duração mínima da luta, para um mago muito forte ainda ver os golpes do chefe
+    this.minFightSec = this.isFinalBoss ? 60 : !isMainBoss ? 0 : !this.isMilestoneBoss ? 20 : minuteT >= 6 ? 4 : 0;
+    this.damageBudget = this.maxHp;
+    if (this.minFightSec) this.damageBudget = this.maxHp / this.minFightSec;
+    this.formIndex = -1;
+    if (this.isFinalBoss) {
+      this.suddenDeathRemainingSec = 240;
+      this.assumeForm(0);
+    }
+  }
+
+  /** Quanto deste golpe o chefe realmente sofre, dado o teto de dano por segundo. */
+  limitDamage(amount) {
+    if (!this.minFightSec) return amount;
+    const taken = Math.min(amount, this.damageBudget);
+    this.damageBudget -= taken;
+    return taken;
+  }
+
+  getElementMultiplier(attackElement) {
+    const opening = this.scene.gameTimeMs < this.exposedUntil ? 1.5 : 1;
+    return super.getElementMultiplier(attackElement) * opening;
+  }
+
+  destroy() {
+    this.kit?.destroy();
+    super.destroy();
+  }
+
+  /** Troca cor, golpes, resistências e fraquezas pelos do Arconte da vez. */
+  assumeForm(index) {
+    const form = this.template.forms[index];
+    this.formIndex = index;
+    this.template = { ...this.template, affinityLabel: form.affinityLabel };
+    this.typeData.resistances = { [form.resistElement]: 0.5 };
+    this.typeData.vulnerabilities = Object.fromEntries(form.vulnerableElements.map((el) => [el, 0.5]));
+    this.typeData.color = form.tint;
+    this.baseTint = form.tint;
+    this.kit?.destroy();
+    this.kit = new BossKit(this, form.id, true);
+
+    this.scene.events.emit('boss:phase', { bossId: this.typeData.id, phase: index + 1, formId: form.id });
+    if (index === 0) return;
+    this.scene.uiManager?.showBanner(`A Tríade assume a forma de ${form.name.split(',')[0]}`, '#c084fc');
+    this.fireRadial(this.sprite.x, this.sprite.y, 16, 220, Math.round(this.damage * 0.5), form.tint);
+  }
+
+  fireRadial(x, y, count, speed, damage, color) {
+    for (let i = 0; i < count; i++) {
+      const ang = (Math.PI * 2 * i) / count;
+      this.scene.combatSystem?.spawnEnemyProjectile(x, y, x + Math.cos(ang) * 260, y + Math.sin(ang) * 260, speed, damage, color);
+    }
   }
 
   hasAffix(affixId) {
@@ -76,6 +144,17 @@ export class Boss extends Enemy {
     if (this.isDead || !this.sprite || !this.sprite.active) return;
 
     const dtSec = deltaMs / 1000;
+
+    if (this.minFightSec) {
+      // A abertura também afrouxa o teto: acertar a fraqueza encurta a luta para qualquer mago
+      const perSecond = (this.maxHp / this.minFightSec) * (timeMs < this.exposedUntil ? 2.5 : 1);
+      this.damageBudget = Math.min(perSecond, this.damageBudget + perSecond * dtSec);
+    }
+
+    if (this.isFinalBoss) {
+      const form = Math.min(2, Math.floor((1 - this.hp / this.maxHp) * 3));
+      if (form > this.formIndex) this.assumeForm(form);
+    }
 
     // Berserker affix: +40% speed & attack below 50% HP
     if (this.hasAffix('berserker') && this.hp < this.maxHp * 0.5) {
@@ -119,7 +198,7 @@ export class Boss extends Enemy {
     }
 
     // Affix periodic behaviors (Teleporter, Reflector Shield, Summoner)
-    this.affixTimer -= deltaMs;
+    if (!this.kit?.charging) this.affixTimer -= deltaMs;
     if (this.affixTimer <= 0) {
       this.affixTimer = 5800;
 
@@ -166,10 +245,17 @@ export class Boss extends Enemy {
     }
 
     // Ground Telegraph AoE Strike
-    this.telegraphTimer -= deltaMs;
-    if (this.telegraphTimer <= 0) {
-      this.telegraphTimer = this.isMilestoneBoss ? 2600 : this.isBoss ? 3600 : 4800;
-      this.castGroundTelegraph(player);
+    if (this.kit) {
+      if (this.kit.update(timeMs, deltaMs)) {
+        if (!this.isDead) this.updateDecor(timeMs);
+        return;
+      }
+    } else {
+      this.telegraphTimer -= deltaMs;
+      if (this.telegraphTimer <= 0) {
+        this.telegraphTimer = 4800;
+        this.castGroundTelegraph(player);
+      }
     }
 
     super.update(timeMs, deltaMs, player);
@@ -189,10 +275,13 @@ export class Boss extends Enemy {
     innerRing.setStrokeStyle(2, 0xffffff, 0.8);
     innerRing.setDepth(4);
 
+    const durationMs = this.isMilestoneBoss ? 950 : 1150;
+    this.scene.events.emit('boss:telegraph', { bossId: this.typeData.id, x: tx, y: ty, radius, durationMs });
+
     this.scene.tweens.add({
       targets: innerRing,
       radius,
-      duration: this.isMilestoneBoss ? 950 : 1150,
+      duration: durationMs,
       onComplete: () => {
         circle.destroy();
         innerRing.destroy();
@@ -228,7 +317,7 @@ export class Boss extends Enemy {
 
         const dist = Math.hypot(player.sprite.x - tx, player.sprite.y - ty);
         if (dist <= radius) {
-          player.takeDamage(Math.round(this.damage * 1.35), performance.now());
+          player.takeDamage(Math.round(this.damage * 1.35), this.scene.gameTimeMs);
         }
       }
     });
@@ -240,7 +329,7 @@ export class Boss extends Enemy {
 
     const g = this.decorGfx;
     const sc = this.baseScale || 2.0;
-    const footY = 28 * sc;
+    const footY = 40 * sc;
 
     // Milestone Apex Boss gets a radiant rotating multi-ring apex runic seal
     if (this.isMilestoneBoss) {

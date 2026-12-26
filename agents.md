@@ -1,6 +1,7 @@
 # 🧙‍♂️ Team Habey: Macetando Infinitamente — Arquitetura do Sistema Multi-Agentes (Multi-Agent Swarm)
 
 > **Padrão Arquitetural**: ECC Multi-Agent Swarm com Comunicação por Barramento de Eventos e Portões de Aceite Determinísticos (*Merge Gates*).
+> **Plano vigente**: `docs/PLANO-DE-CICLOS.md` (ciclos, donos dos arquivos e branches). Em caso de conflito, o plano prevalece sobre este documento.
 > **Versão**: 1.1.0-alpha
 > **Regra de Operação**: Nenhum agente pode avançar para a próxima etapa sem que a etapa anterior tenha gerado evidência verificável (testes verdes, build sem erros, atlas válidos e métricas estáveis).
 
@@ -57,7 +58,7 @@ graph TD
 
 ### Agente 01: Lead Orchestrator (`lead-orchestrator`)
 - **Proprietário**: Antigravity Core Lead
-- **Escopo**: Coordenação do avanço das 20 etapas do roadmap, gestão de dependências entre agentes, resolução de bloqueios e manutenção do estado global.
+- **Escopo**: Coordenação do avanço dos ciclos do plano vigente, gestão de dependências entre agentes, resolução de bloqueios e manutenção do estado global.
 - **Entrada**: `roadmap.md`, relatórios de execução de cada agente.
 - **Saída**: Despacho de tarefas, logs de sincronização e transição de etapas.
 - **Portão de Aceite (Merge Gate)**: Todas as tarefas da etapa atual com evidência de aprovação registrada.
@@ -66,7 +67,7 @@ graph TD
 
 ### Agente 02: Character & Lore Architect (`character-architect`)
 - **Proprietário**: Mestre de Lore & Design de Heróis
-- **Escopo**: Especificação dos 10 Magos Elementais (Petrus, Ignis, Marina, Zephyr, etc.), arquétipos de combate, atributos base, afinidades elementais, sinergias e pets guardiões.
+- **Escopo**: Especificação dos 10 Magos Elementais (Petrus, Ignis, Crya, Zephyr, etc.), arquétipos de combate, atributos base, afinidades elementais, sinergias e pets guardiões.
 - **Entrada**: `src/config/charactersData.js`, `src/config/enemiesData.js`.
 - **Saída**: Tabelas canônicas de heróis, passivas inatas e especificações para geração de arte.
 - **Portão de Aceite**: 100% dos Magos com atributos balanceados e sem sobreposição de identidade.
@@ -76,7 +77,7 @@ graph TD
 ### Agente 03: Bestiary & Apex Boss Designer (`bestiary-designer`)
 - **Proprietário**: Especialista em Inimigos & Encontros
 - **Escopo**: Hierarquia dos monstros (swarms, atiradores, tanques), hordas cronometradas a cada 45s e os Chefes Supremos de Marco (Apex Bosses a cada 10 níveis: Nv 10 Golem Rochoso, Nv 20 Fênix Solar, Nv 30 Leviatã, etc.).
-- **Entrada**: `src/config/enemiesData.js`, `src/systems/EnemySpawner.js`.
+- **Entrada**: `src/config/enemiesData.js`, `src/systems/SpawnSystem.js`.
 - **Saída**: Definição de padrões de ataque, telegrafia de dano (red circles/cones) e escalonamento de vida/velocidade.
 - **Portão de Aceite**: Validador de balanceamento confirmando curvas de HP exponenciais sem picos injustos.
 
@@ -103,8 +104,8 @@ graph TD
 ### Agente 06: Spritesheet Slicer & Atlas Packager (`spritesheet-slicer`)
 - **Proprietário**: Engenheiro de Pipeline de Assets
 - **Escopo**: Remoção de fundo (canal alfa puro), recorte de frames, geração de atlas de texturas compatíveis com Phaser 3 e **centralização canônica única em `public/assets/sprites`**, eliminando redundância em `assets/sprites`.
-- **Entrada**: Saídas brutas de `flux-art-director`, script `tools/process_sprites.mjs`.
-- **Saída**: Spritesheets padronizados (64x64, 96x96, 128x128) e metadados JSON em `public/assets/sprites`.
+- **Entrada**: Saídas brutas de `flux-art-director`, gerador `tools/art/build.mjs`.
+- **Saída**: Spritesheets padronizados (64x64, 96x96, 128x128) em `public/assets/sprites`, descritos em `src/config/spriteSheets.js`.
 - **Portão de Aceite**: Execução de `npm run sprites` gravando diretamente em `public/assets/sprites` e validado por carregamento no Phaser.
 
 ---
@@ -148,8 +149,8 @@ graph TD
 ### Agente 11: Combat Math & Reaction Balancer (`combat-balancer`)
 - **Proprietário**: Matemático de Sistemas de Combate
 - **Escopo**: Modelagem e balanceamento das 12 Armas Ativas, 12 Passivas, 12 Evoluções (★), 6 Fusões Duplas (★★) e Reações Elementais. Desacoplamento da lógica de reações e dano de `CombatSystem.js` para submódulos testáveis.
-- **Entrada**: `src/systems/CombatSystem.js`, `src/config/weaponsData.js`, `tools/validate_balance.mjs`.
-- **Saída**: Submódulos desacoplados (`ElementalReactionMatrix.js`, `DamageCalculator.js`) e simulações com zero loop infinito.
+- **Entrada**: `src/systems/CombatSystem.js`, `src/config/skillsData.js`, `tools/validate_balance.mjs`, `tools/sim_bot.mjs`.
+- **Saída**: Submódulos desacoplados (`ElementalReactionMatrix.js`) e simulações com zero loop infinito.
 - **Portão de Aceite**: `npm run balance` executando com 100% de sucesso e tempo de sobrevivência médio balanceado em 15-20 minutos.
 
 ---
@@ -192,7 +193,7 @@ graph TD
 
 ### Agente 16: Evolution Judge & Loop Gatekeeper (`evolution-judge`)
 - **Proprietário**: Guardião da Qualidade & Ciclo de Vida
-- **Escopo**: Auditoria final de cada ciclo de 20 etapas. Valida se todos os portões de aceite foram cumpridos, dispara o pipeline de CI/CD para GitHub Pages e reabre o ciclo de produção na Etapa 01 para novas iterações de polimento e maturidade.
+- **Escopo**: Auditoria final de cada ciclo do plano vigente. Valida se todos os portões de aceite foram cumpridos e entrega o ciclo ao usuário. A publicação na `main` só acontece depois que ele joga e aprova.
 - **Entrada**: Relatórios de todos os 15 agentes, status do build do Vite.
 - **Saída**: Atualização da versão semântica de maturidade, commit no repositório e relatório de ciclo concluído.
 - **Portão de Aceite**: Build de produção verde (`npm run build`), testes de CI verdes e deploy ativo no GitHub Pages.
@@ -206,4 +207,4 @@ graph TD
 2. **Critério de Falha e Recuperação**:
    - Se um agente encontrar um erro (ex: falha de compilação ou teste quebrado), a etapa é pausada, o agente corretor correspondente é despachado, e a etapa só avança após o teste ficar verde.
 3. **Loop Contínuo de Maturidade**:
-   - Ao atingir a Etapa 20 com aprovação de `evolution-judge`, o sistema gera o changelog do ciclo, faz o bump da versão e reinicia na Etapa 01 para elevar a complexidade e polimento do jogo.
+   - Com os portões verdes e a aprovação do usuário, `ciclo-N` entra na `main` e o ciclo seguinte do plano começa.

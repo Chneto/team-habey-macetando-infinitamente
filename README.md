@@ -51,7 +51,7 @@ O jogo apresenta um sistema de alquimia tática onde habilidades ativas e passiv
 | :--- | :--- | :--- |
 | **Mover Mago** | `W`, `A`, `S`, `D` ou `Setas` | Analógico Virtual (canto inferior esquerdo) |
 | **Esquiva (Dash)** | `Espaço` | Botão `💨 DASH` (canto inferior direito) |
-| **Painel de Desenvolvedor** | Tecla `P` | Botão `⚙️ DEV` (topo direito) |
+| **Modo zoeira** (cheats; a partida deixa de valer recorde e ouro) | Tecla `P` | Botão `⚙️ DEV` (topo direito) |
 
 ---
 
@@ -105,6 +105,10 @@ O projeto conta com suíte automatizada de testes e simulação combinatória:
   ```bash
   npm run qa:install  # execute uma vez para instalar o Chromium do Playwright
   npm run qa
+  ```
+* **Simulador de Dificuldade** (um bot joga partidas aceleradas e mostra quanto cada mago sobrevive):
+  ```bash
+  npm run sim -- --runs=4 --mages=petrus,ignis
   ```
 
 Se já tiver outro Chromium instalado, defina `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH` com o caminho do executável antes de rodar `npm run qa`.

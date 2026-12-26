@@ -6,11 +6,30 @@ export function getBonusKills(minuteT, killsK) {
 
 export function getForceMultiplier(minuteT, killsK) {
   const T = Math.max(0, minuteT);
-  return 1 + T * 0.30 + getBonusKills(T, killsK);
+  // Depois dos 6 minutos o poder do jogador dispara; os inimigos aceleram junto
+  const lateGame = 0.14 * Math.max(0, T - 6) ** 2;
+  return 1 + T * 0.30 + getBonusKills(T, killsK) + lateGame;
 }
 
 export function getScaledEnemyHp(baseHp, minuteT, killsK) {
   return Math.round(baseHp * getForceMultiplier(minuteT, killsK));
+}
+
+/**
+ * Força do Titã de cada marco (nível 10, 20, 30...) sobre o chefe em que ele se baseia.
+ * O primeiro chega com cerca de 1 minuto de partida, então começa fraco e cresce até o teto.
+ */
+export function getMilestoneScaling(milestoneLevel) {
+  const step = milestoneLevel / 10;
+  return {
+    hp: Math.min(1.6 + step * 0.45, 0.5 * Math.pow(step, 1.4)),
+    damage: Math.min(1.25 + step * 0.15, 0.7 * Math.pow(step, 0.7))
+  };
+}
+
+/** Chefes que chegam cedo vêm mais fracos; aos 5 minutos têm força total. */
+export function getBossOpeningEase(minuteT) {
+  return Math.min(1, 0.28 + Math.max(0, minuteT) * 0.144);
 }
 
 export function getScaledXpDrop(baseXp, minuteT, killsK) {
@@ -313,6 +332,23 @@ export const MAIN_BOSS_TEMPLATES = [
     affinityLabel: 'Resistente a Gelo [-50%] | Vulnerável a Fogo/Terra [+50%]'
   }
 ];
+
+/** Chefe final: assume a forma dos três Arcontes, uma a cada terço da vida. */
+export const FINAL_BOSS_TEMPLATE = {
+  id: 'boss_final_triad',
+  name: 'Tríade do Eclipse, Fim de Aethelgard',
+  roleLabel: 'Chefe Final',
+  spriteKey: 'boss_triad',
+  hp: 15000,
+  speed: 90,
+  damage: 50,
+  weight: 14.0,
+  xp: 0,
+  gold: 1000,
+  scale: 2.5,
+  affixIds: ['summoner'],
+  forms: MAIN_BOSS_TEMPLATES
+};
 
 export const PETS_DATA = [
   {

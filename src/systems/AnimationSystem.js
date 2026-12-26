@@ -1,6 +1,13 @@
 import { CHARACTERS_DATA } from '../config/charactersData.js';
-import { ENEMY_TYPES, MINI_BOSS_TEMPLATES, MAIN_BOSS_TEMPLATES, PETS_DATA } from '../config/enemiesData.js';
+import { ENEMY_TYPES, MINI_BOSS_TEMPLATES, MAIN_BOSS_TEMPLATES, FINAL_BOSS_TEMPLATE, PETS_DATA } from '../config/enemiesData.js';
 import { ELEMENTS } from '../config/elementsData.js';
+import { ANIMS } from '../config/spriteSheets.js';
+
+/** Meia tinta: mostra o elemento sem apagar o desenho. */
+const wash = (color) => {
+  const half = (v) => (v + 255) >> 1;
+  return (half((color >> 16) & 255) << 16) | (half((color >> 8) & 255) << 8) | half(color & 255);
+};
 
 export class AnimationSystem {
   static registerAllAnimations(scene) {
@@ -8,7 +15,7 @@ export class AnimationSystem {
       ...CHARACTERS_DATA.map((c) => c.spriteKey),
       ...PETS_DATA.map((p) => p.spriteKey),
       ...ENEMY_TYPES.map((e) => e.spriteKey),
-      'boss_archon',
+      FINAL_BOSS_TEMPLATE.spriteKey,
       ...MINI_BOSS_TEMPLATES.map((b) => b.spriteKey).filter(Boolean),
       ...MAIN_BOSS_TEMPLATES.map((b) => b.spriteKey).filter(Boolean)
     ]);
@@ -16,107 +23,81 @@ export class AnimationSystem {
     for (const key of keys) {
       if (!scene.textures.exists(key)) continue;
 
-      if (!scene.anims.exists(`${key}_idle`)) {
+      for (const [name, { from, count, fps, repeat }] of Object.entries(ANIMS)) {
+        if (scene.anims.exists(`${key}_${name}`)) continue;
         scene.anims.create({
-          key: `${key}_idle`,
-          frames: [{ key, frame: 0 }],
-          frameRate: 4,
-          repeat: -1
+          key: `${key}_${name}`,
+          frames: scene.anims.generateFrameNumbers(key, { start: from, end: from + count - 1 }),
+          frameRate: fps,
+          repeat
         });
       }
-
-      if (!scene.anims.exists(`${key}_walk`)) {
-        scene.anims.create({
-          key: `${key}_walk`,
-          frames: [
-            { key, frame: 1 },
-            { key, frame: 2 }
-          ],
-          frameRate: 8,
-          repeat: -1
-        });
-      }
-
-      if (!scene.anims.exists(`${key}_cast`)) {
-        scene.anims.create({
-          key: `${key}_cast`,
-          frames: [
-            { key, frame: 3 },
-            { key, frame: 0 }
-          ],
-          frameRate: 8,
-          repeat: 0
-        });
-      }
+    }
+    if (scene.textures.exists('biome_torch') && !scene.anims.exists('torch_burn')) {
+      scene.anims.create({ key: 'torch_burn', frames: scene.anims.generateFrameNumbers('biome_torch', { start: 0, end: 3 }), frameRate: 9, repeat: -1 });
     }
   }
 
   /**
-   * Applies sinusoidal Squash & Stretch:
-   * scaleX = baseScale * (1 + 0.06 * sin(wt))
-   * scaleY = baseScale * (1 - 0.06 * sin(wt))
-   * and +-5 deg lean angle in movement direction.
+   * Postura do quadro: escolhe parado ou andando, acerta o passo à velocidade, inclina o corpo
+   * para onde vai e devolve o "amassado" do último golpe ao normal.
    */
-  static updateLocomotion(sprite, vx, vy, timeMs, baseScale = 1.0, phaseOffset = 0) {
+  static updateLocomotion(sprite, vx, vy, timeMs, scale = 1.0, phaseOffset = 0, faceX = vx) {
     if (!sprite || !sprite.active) return;
+    const speed = Math.hypot(vx, vy);
+    const isMoving = speed > 12;
+    const pose = (sprite.pose ??= { lean: 0, squash: 0, grow: 1, stretch: 0 });
 
-    const speedSq = vx * vx + vy * vy;
-    const isMoving = speedSq > 4;
-    const omega = isMoving ? 0.016 : 0.005;
-    const amp = isMoving ? 0.075 : 0.025;
-    const wave = Math.sin(timeMs * omega + phaseOffset);
+    pose.squash *= 0.82;
+    pose.lean += ((isMoving ? Math.max(-1, Math.min(1, vx / 160)) * 5 : 0) - pose.lean) * 0.18;
+    const s = scale * pose.grow;
+    sprite.setScale(s * (1 + pose.squash + pose.stretch), s * (1 - pose.squash - pose.stretch * 0.6));
+    sprite.setAngle(pose.lean);
+    if (Math.abs(faceX) > 10) sprite.setFlipX(faceX < 0);
 
-    // Sinusoidal Squash & Stretch
-    const sx = baseScale * (1 + amp * wave);
-    const sy = baseScale * (1 - amp * wave);
-    sprite.setScale(sx, sy);
-
-    if (Math.abs(vx) > 2) {
-      sprite.setFlipX(vx < 0);
+    if (timeMs < (pose.windupUntil || 0)) return;
+    const { anims } = sprite;
+    const key = sprite.texture.key;
+    const current = anims.currentAnim?.key;
+    if (anims.isPlaying && (current === `${key}_cast` || current === `${key}_hurt`)) return;
+    const wanted = isMoving ? `${key}_walk` : `${key}_idle`;
+    if (current !== wanted || !anims.isPlaying) {
+      if (!sprite.scene.anims.exists(wanted)) return;
+      sprite.play(wanted);
+      // cada um começa num ponto do ciclo, senão a horda marcha em sincronia
+      anims.setProgress((phaseOffset / (Math.PI * 2)) % 1);
     }
-
-    if (isMoving) {
-      const leanSign = vx >= 0 ? 1 : -1;
-      sprite.setAngle(leanSign * 6.5 * Math.sin(timeMs * 0.014 + phaseOffset));
-
-      // Subtle dynamic footstep dust / spark puffs when running
-      if (Math.random() < 0.08 && sprite.scene) {
-        const puff = sprite.scene.add
-          .circle(sprite.x + (Math.random() - 0.5) * 12, sprite.y + 16 * baseScale, 3.5, 0x94a3b8, 0.3)
-          .setDepth(5);
-        sprite.scene.tweens.add({
-          targets: puff,
-          scale: 1.8,
-          alpha: 0,
-          duration: 180,
-          onComplete: () => puff.destroy()
-        });
-      }
-    } else {
-      sprite.setAngle(0);
-    }
-
-    const texKey = sprite.texture?.key;
-    if (texKey && sprite.anims) {
-      const currentAnim = sprite.anims.currentAnim?.key;
-      const castAnim = `${texKey}_cast`;
-      if (currentAnim === castAnim && sprite.anims.isPlaying) {
-        return;
-      }
-      const targetAnim = isMoving ? `${texKey}_walk` : `${texKey}_idle`;
-      if (currentAnim !== targetAnim && sprite.scene.anims.exists(targetAnim)) {
-        sprite.play(targetAnim, true);
-      }
-    }
+    anims.timeScale = isMoving ? Math.max(0.55, Math.min(2.1, speed / 125)) : 1;
   }
 
+  static play(sprite, name, startFrame = 0) {
+    const key = `${sprite?.texture?.key}_${name}`;
+    if (!sprite?.active || !sprite.scene.anims.exists(key)) return;
+    sprite.anims.timeScale = 1;
+    sprite.play({ key, startFrame });
+  }
+
+  /** Golpe. Se o braço já estava erguido, solta direto. */
   static playCastAnimation(sprite) {
-    if (!sprite || !sprite.active || !sprite.anims) return;
-    const texKey = sprite.texture?.key;
-    const castAnim = `${texKey}_cast`;
-    if (sprite.scene.anims.exists(castAnim)) {
-      sprite.play(castAnim, true);
-    }
+    const raised = sprite?.pose?.windupUntil > 0;
+    if (raised) sprite.pose.windupUntil = 0;
+    this.play(sprite, 'cast', raised ? 1 : 0);
+  }
+
+  /** Ergue a arma e segura: avisa que o golpe vem aí. */
+  static holdWindup(sprite, untilMs) {
+    if (!sprite?.active || !sprite.anims) return;
+    sprite.pose ??= { lean: 0, squash: 0, grow: 1, stretch: 0 };
+    if (sprite.pose.windupUntil >= untilMs) return;
+    sprite.pose.windupUntil = untilMs;
+    sprite.anims.stop();
+    sprite.setFrame(ANIMS.cast.from);
+  }
+
+  /** Chefes surgem crescendo do chão, em vez de aparecer prontos. */
+  static enter(scene, sprite) {
+    sprite.pose = { lean: 0, squash: 0, grow: 0.05, stretch: 0 };
+    scene.tweens.add({ targets: sprite.pose, grow: 1, duration: 520, ease: 'Back.easeOut' });
   }
 
   /**
@@ -229,37 +210,29 @@ export class AnimationSystem {
     const t = timeMs * 0.001;
     const pulse = 0.5 + 0.5 * Math.sin(t * 3.5);
 
-    // Subtle ground shadow + arcane class ring under feet
-    g.fillStyle(0x05050a, 0.45);
-    g.fillEllipse(0, 22, 34, 12);
-    g.lineStyle(1.6, layer.accentColor, 0.32 + pulse * 0.18);
-    g.strokeEllipse(0, 22, 36 + pulse * 3, 13 + pulse * 1.5);
+    // Sombra e anel no chão: o mago é sempre fácil de achar na multidão
+    g.fillStyle(0x03050a, 0.55);
+    g.fillEllipse(0, 25, 34, 11);
+    g.lineStyle(1.8, layer.accentColor, 0.5 + pulse * 0.25);
+    g.strokeEllipse(0, 25, 38 + pulse * 2, 13 + pulse);
 
     // Temporary Chest / Pet Buff Rings (Fury Chalice / Rock Golem Seismic)
     if (player && timeMs < player.furyBuffUntil) {
       g.lineStyle(2.2, 0xef4444, 0.75 + pulse * 0.2);
-      g.strokeEllipse(0, 22, 44 + pulse * 4, 16 + pulse * 2);
+      g.strokeEllipse(0, 25, 46 + pulse * 4, 17 + pulse * 2);
     }
     if (player && timeMs < player.seismicBuffUntil) {
       g.lineStyle(2.0, 0xf59e0b, 0.75);
-      g.strokeEllipse(0, 22, 48, 18);
+      g.strokeEllipse(0, 25, 50, 19);
     }
 
     switch (layer.charId) {
       case 'petrus': {
-        // Orbiting seismic shards around waist
-        for (let i = 0; i < 3; i++) {
-          const a = t * 1.8 + (i * Math.PI * 2) / 3;
-          const sx = Math.cos(a) * 28;
-          const sy = 6 + Math.sin(a) * 10;
-          g.fillStyle(0xd97706, 0.8);
-          g.fillRect(sx - 2.5, sy - 2.5, 5, 5);
-        }
         // Innate Passive: Quatro Punhos da Montanha (4-hit cycle indicator pips above crown)
         const charge = player ? (player.attackCounter || 0) % 4 : 0;
         for (let p = 0; p < 4; p++) {
           const px = -12 + p * 8;
-          const py = -34;
+          const py = -38;
           const active = p <= charge;
           g.fillStyle(active ? (charge === 3 ? 0xfef08a : 0xf59e0b) : 0x44403c, active ? 0.92 : 0.45);
           g.fillCircle(px, py, active && charge === 3 ? 3.2 : 2.3);
@@ -268,8 +241,6 @@ export class AnimationSystem {
       }
       case 'ignis': {
         // Rising solar-flame embers + volcanic heat shimmer ring
-        g.lineStyle(1.4, 0xf97316, 0.35 + pulse * 0.25);
-        g.strokeCircle(0, -2, 24 + pulse * 3);
         for (let i = 0; i < 5; i++) {
           const phase = (t * 2.4 + i * 1.25) % (Math.PI * 2);
           const ex = Math.cos(phase * 1.5 + i) * 21;
@@ -281,8 +252,6 @@ export class AnimationSystem {
       }
       case 'crya': {
         // 4 orbiting crystalline frost diamonds + Zero Absoluto frost mist ring
-        g.lineStyle(1.3, 0x38bdf8, 0.38);
-        g.strokeEllipse(0, 4, 48, 22);
         for (let i = 0; i < 4; i++) {
           const a = -t * 1.6 + (i * Math.PI) / 2;
           const fx = Math.cos(a) * 26;
@@ -343,11 +312,9 @@ export class AnimationSystem {
         break;
       }
       case 'nyx': {
-        // Dual counter-rotating void singularity rings + Horizon Hunger barrier satellites
-        g.lineStyle(1.6, 0xc084fc, 0.6);
-        g.strokeEllipse(0, 0, 46, 20);
+        // Um orbe por barreira guardada
         const barriers = player ? player.barrierCharges || 0 : 0;
-        const satelliteCount = Math.max(2, barriers + 1);
+        const satelliteCount = barriers;
         for (let i = 0; i < satelliteCount; i++) {
           const a = t * 2.4 + (i * Math.PI * 2) / satelliteCount;
           g.fillStyle(barriers > 0 ? 0xf0abfc : 0xe879f9, 0.92);
@@ -356,20 +323,15 @@ export class AnimationSystem {
         break;
       }
       case 'solarius': {
-        // Rotating golden solar halo behind head + Égide Radiante charge glow
         const aegisRatio =
           player && player.maxHp > 0
             ? Math.min(1, (player.cumulativeHpLost || 0) / (player.maxHp * 0.2))
             : 0;
-        g.lineStyle(2 + aegisRatio * 1.2, 0xfde047, 0.78 + aegisRatio * 0.2);
-        g.strokeCircle(0, -14, 15 + pulse * 1.5 + aegisRatio * 3);
-        for (let i = 0; i < 8; i++) {
-          const a = t * 1.2 + (i * Math.PI) / 4;
-          g.beginPath();
-          g.moveTo(Math.cos(a) * 15, -14 + Math.sin(a) * 15);
-          g.lineTo(Math.cos(a) * (20 + aegisRatio * 4), -14 + Math.sin(a) * (20 + aegisRatio * 4));
-          g.strokePath();
-        }
+        // o arco enche conforme ele apanha; cheio, vira Supernova
+        g.lineStyle(3, 0xfde047, 0.9);
+        g.beginPath();
+        g.arc(0, 25, 24, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * aegisRatio);
+        g.strokePath();
         break;
       }
       case 'alchemius': {
@@ -386,19 +348,6 @@ export class AnimationSystem {
         }
         break;
       }
-      case 'chronos': {
-        // Counter-rotating golden clockwork gears behind shoulders
-        g.lineStyle(1.8, 0xfde047, 0.75);
-        g.strokeCircle(0, -4, 22);
-        for (let i = 0; i < 6; i++) {
-          const a = t * 1.5 + (i * Math.PI) / 3;
-          const gx = Math.cos(a) * 22;
-          const gy = -4 + Math.sin(a) * 22;
-          g.fillStyle(0xfbbf24, 0.88);
-          g.fillRect(gx - 2, gy - 2, 4, 4);
-        }
-        break;
-      }
       default:
         break;
     }
@@ -412,6 +361,12 @@ export class AnimationSystem {
     if (!sprite || !sprite.active) return;
 
     sprite.setTintFill(0xffffff);
+    if (sprite.pose) sprite.pose.squash = 0.16;
+    // a careta de dor não se repete a cada golpe, senão quem apanha muito parece congelado
+    if (!(scene.gameTimeMs < sprite.nextHurtAt) && !entity.isBoss) {
+      sprite.nextHurtAt = scene.gameTimeMs + 450;
+      this.play(sprite, 'hurt');
+    }
     if (entity.hitFlashTimer) {
       entity.hitFlashTimer.remove(false);
     }
@@ -428,11 +383,11 @@ export class AnimationSystem {
     if (!sprite || !sprite.active) return;
 
     if (entity.activeElement && ELEMENTS[entity.activeElement]) {
-      sprite.setTint(ELEMENTS[entity.activeElement].color);
+      sprite.setTint(wash(ELEMENTS[entity.activeElement].color));
     } else if (entity.preserveBasePalette) {
       sprite.clearTint();
     } else if (entity.baseTint) {
-      sprite.setTint(entity.baseTint);
+      sprite.setTint(wash(entity.baseTint));
     } else {
       sprite.clearTint();
     }

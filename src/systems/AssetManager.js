@@ -1,73 +1,77 @@
 import { CHARACTERS_DATA } from '../config/charactersData.js';
-import { ENEMY_TYPES, MINI_BOSS_TEMPLATES, MAIN_BOSS_TEMPLATES, PETS_DATA } from '../config/enemiesData.js';
+import { BIOMES } from '../config/biomesData.js';
+import { FRAME_COUNT, SHEETS, frameSize } from '../config/spriteSheets.js';
+import { ENEMY_TYPES, MINI_BOSS_TEMPLATES, MAIN_BOSS_TEMPLATES, FINAL_BOSS_TEMPLATE, PETS_DATA } from '../config/enemiesData.js';
+
+/** Imagens soltas que o gerador de arte entrega; sem o arquivo, vale o desenho reserva daqui. */
+const IMAGES = [
+  'petrus_rock_arm', 'treasure_chest', 'pet_cage', 'arcane_floor', 'xp_gem', 'super_xp_gem',
+  'proj_rock', 'proj_fireball', 'proj_icelance', 'proj_thorn', 'proj_chakram', 'proj_void_orb', 'proj_solar_hammer',
+  'proj_temporal_needle', 'proj_acid_flask', 'proj_meteor', 'proj_totem', 'enemy_proj_bolt',
+  'particle_spark', 'particle_dust', 'decal_splat', 'hazard_crystal', 'hazard_mana_geyser',
+  'biome_column', 'biome_rubble', 'biome_ice', 'biome_mud'
+];
 
 export class AssetManager {
+  static loadSheet(scene, key, spec) {
+    const size = frameSize(spec);
+    scene.load.spritesheet(key, `assets/sprites/${key}.png`, { frameWidth: size, frameHeight: size });
+  }
+
   static preload(scene) {
     // Suppress default file missing crash; fallback generator handles any failed file seamlessly
     scene.load.on('loaderror', () => {});
 
     for (const char of CHARACTERS_DATA) {
-      scene.load.spritesheet(char.spriteKey, `assets/sprites/${char.spriteKey}.png`, {
-        frameWidth: 64,
-        frameHeight: 64
-      });
+      this.loadSheet(scene, char.spriteKey, SHEETS.mage);
     }
 
-    scene.load.image('petrus_rock_arm', 'assets/sprites/petrus_rock_arm.png');
-
     for (const pet of PETS_DATA) {
-      scene.load.spritesheet(pet.spriteKey, `assets/sprites/${pet.spriteKey}.png`, {
-        frameWidth: 48,
-        frameHeight: 48
-      });
+      this.loadSheet(scene, pet.spriteKey, SHEETS.pet);
     }
 
     for (const enemy of ENEMY_TYPES) {
-      scene.load.spritesheet(enemy.spriteKey, `assets/sprites/${enemy.spriteKey}.png`, {
-        frameWidth: 64,
-        frameHeight: 64
-      });
+      this.loadSheet(scene, enemy.spriteKey, SHEETS.enemy);
     }
 
     const bossKeys = new Set([
-      'boss_archon',
+      FINAL_BOSS_TEMPLATE.spriteKey,
       ...MINI_BOSS_TEMPLATES.map((b) => b.spriteKey).filter(Boolean),
       ...MAIN_BOSS_TEMPLATES.map((b) => b.spriteKey).filter(Boolean)
     ]);
     for (const bossKey of bossKeys) {
-      scene.load.spritesheet(bossKey, `assets/sprites/${bossKey}.png`, {
-        frameWidth: 96,
-        frameHeight: 96
-      });
+      this.loadSheet(scene, bossKey, SHEETS.boss);
     }
 
-    scene.load.image('treasure_chest', 'assets/sprites/treasure_chest.png');
-    scene.load.image('pet_cage', 'assets/sprites/pet_cage.png');
-    scene.load.image('arcane_floor', 'assets/sprites/arcane_floor.png');
+    for (const key of IMAGES) scene.load.image(key, `assets/sprites/${key}.png`);
+    scene.load.spritesheet('biome_torch', 'assets/sprites/biome_torch.png', { frameWidth: 28, frameHeight: 52 });
+    for (const biome of BIOMES) {
+      scene.load.image(biome.floorKey, `assets/sprites/${biome.floorKey}.png`);
+      scene.load.spritesheet(biome.decorKey, `assets/sprites/${biome.decorKey}.png`, { frameWidth: 64, frameHeight: 64 });
+    }
   }
 
   static ensureAllAssets(scene) {
     for (const char of CHARACTERS_DATA) {
-      this.ensureFourFrameSheet(scene, char.spriteKey, 64, 64, char.primaryColor, char.accentColor);
+      this.ensureSheet(scene, char.spriteKey, SHEETS.mage, char.primaryColor, char.accentColor);
     }
 
     for (const pet of PETS_DATA) {
-      this.ensureFourFrameSheet(scene, pet.spriteKey, 48, 48, pet.color, 0xffffff);
+      this.ensureSheet(scene, pet.spriteKey, SHEETS.pet, pet.color, 0xffffff);
     }
 
     for (const enemy of ENEMY_TYPES) {
-      this.ensureFourFrameSheet(scene, enemy.spriteKey, 64, 64, enemy.color, 0xef4444);
+      this.ensureSheet(scene, enemy.spriteKey, SHEETS.enemy, enemy.color, 0xef4444);
     }
 
-    this.ensureFourFrameSheet(scene, 'boss_archon', 96, 96, 0x4c1d95, 0xf97316);
     for (const mb of MINI_BOSS_TEMPLATES) {
       if (mb.spriteKey) {
-        this.ensureFourFrameSheet(scene, mb.spriteKey, 96, 96, mb.tint || 0x4c1d95, 0xfbbf24);
+        this.ensureSheet(scene, mb.spriteKey, SHEETS.boss, mb.tint || 0x4c1d95, 0xfbbf24);
       }
     }
-    for (const b of MAIN_BOSS_TEMPLATES) {
+    for (const b of [...MAIN_BOSS_TEMPLATES, FINAL_BOSS_TEMPLATE]) {
       if (b.spriteKey) {
-        this.ensureFourFrameSheet(scene, b.spriteKey, 96, 96, b.tint || 0x991b1b, 0xfef08a);
+        this.ensureSheet(scene, b.spriteKey, SHEETS.boss, b.tint || 0x991b1b, 0xfef08a);
       }
     }
 
@@ -116,15 +120,15 @@ export class AssetManager {
     });
 
     this.ensureSingleTexture(scene, 'arcane_floor', 128, 128, (ctx) => {
-      ctx.fillStyle = '#141622';
+      ctx.fillStyle = '#121521';
       ctx.fillRect(0, 0, 128, 128);
-      ctx.strokeStyle = '#23273a';
+      ctx.strokeStyle = '#1a1f30';
       ctx.lineWidth = 2;
       ctx.strokeRect(2, 2, 60, 60);
       ctx.strokeRect(66, 2, 60, 60);
       ctx.strokeRect(2, 66, 60, 60);
       ctx.strokeRect(66, 66, 60, 60);
-      ctx.strokeStyle = 'rgba(139, 92, 246, 0.45)';
+      ctx.strokeStyle = 'rgba(99, 102, 241, 0.14)';
       ctx.beginPath();
       ctx.arc(64, 64, 20, 0, Math.PI * 2);
       ctx.stroke();
@@ -466,6 +470,15 @@ export class AssetManager {
       ctx.fill();
     });
 
+    for (const key of ['particle_dust', 'decal_splat']) {
+      this.ensureSingleTexture(scene, key, 16, 16, (ctx) => {
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(8, 8, 6, 0, Math.PI * 2);
+        ctx.fill();
+      });
+    }
+
     this.ensureSingleTexture(scene, 'hazard_crystal', 40, 40, (ctx) => {
       ctx.clearRect(0, 0, 40, 40);
       ctx.fillStyle = '#ec4899';
@@ -495,6 +508,113 @@ export class AssetManager {
       ctx.arc(22, 22, 7, 0, Math.PI * 2);
       ctx.fill();
     });
+
+    this.ensureSupremeProjectileTextures(scene);
+  }
+
+  static ensureSupremeProjectileTextures(scene) {
+    const specs = [
+      // 12 Evoluções (★)
+      { id: 'evo_four_fists_cataclysm', size: 36, shape: 'boulder', c1: '#78716c', c2: '#f59e0b', core: '#fef08a' },
+      { id: 'evo_inner_blazing_sun', size: 36, shape: 'star', c1: '#dc2626', c2: '#f97316', core: '#fef08a' },
+      { id: 'evo_absolute_zero_icicle', size: 36, shape: 'lance', c1: '#0284c7', c2: '#38bdf8', core: '#f0f9ff' },
+      { id: 'evo_infinite_thor_storm', size: 36, shape: 'star', c1: '#eab308', c2: '#38bdf8', core: '#ffffff' },
+      { id: 'evo_carnivorous_forest', size: 36, shape: 'lance', c1: '#15803d', c2: '#4ade80', core: '#dcfce7' },
+      { id: 'evo_blade_cyclone', size: 36, shape: 'chakram', c1: '#0d9488', c2: '#5eead4', core: '#f0fdfa' },
+      { id: 'evo_event_horizon', size: 36, shape: 'vortex', c1: '#4c1d95', c2: '#c084fc', core: '#090a12' },
+      { id: 'evo_sun_god_judgment', size: 36, shape: 'star', c1: '#d97706', c2: '#fde047', core: '#ffffff' },
+      { id: 'evo_biochemical_deluge', size: 36, shape: 'flask', c1: '#365314', c2: '#84cc16', core: '#ecfccb' },
+      { id: 'evo_spacetime_collapse', size: 36, shape: 'lance', c1: '#7e22ce', c2: '#e879f9', core: '#fdf4ff' },
+      { id: 'evo_golden_stellar_apocalypse', size: 36, shape: 'boulder', c1: '#b45309', c2: '#fbbf24', core: '#fef9c3' },
+      { id: 'evo_ancestors_avatar', size: 36, shape: 'vortex', c1: '#92400e', c2: '#fbbf24', core: '#fef3c7' },
+      // 6 Fusões Duplas (★★)
+      { id: 'fusion_volcanic_tectonic_titan', size: 42, shape: 'boulder', c1: '#991b1b', c2: '#f97316', core: '#fde047', double: true },
+      { id: 'fusion_nine_winds_blizzard', size: 42, shape: 'chakram', c1: '#0369a1', c2: '#7dd3fc', core: '#ffffff', double: true },
+      { id: 'fusion_corrosive_plasma_cloud', size: 42, shape: 'flask', c1: '#4d7c0f', c2: '#a3e635', core: '#facc15', double: true },
+      { id: 'fusion_paradox_singularity', size: 42, shape: 'vortex', c1: '#581c87', c2: '#e879f9', core: '#38bdf8', double: true },
+      { id: 'fusion_primordial_gaia_wrath', size: 42, shape: 'lance', c1: '#065f46', c2: '#34d399', core: '#fde047', double: true },
+      { id: 'fusion_solar_firmament_wrath', size: 42, shape: 'star', c1: '#b45309', c2: '#fde047', core: '#ffffff', double: true }
+    ];
+
+    for (const s of specs) {
+      this.ensureSingleTexture(scene, `proj_${s.id}`, s.size, s.size, (ctx) => {
+        const half = s.size / 2;
+        ctx.clearRect(0, 0, s.size, s.size);
+
+        // Luminous outer aura
+        const grad = ctx.createRadialGradient(half, half, 2, half, half, half - 1);
+        grad.addColorStop(0, s.core);
+        grad.addColorStop(0.55, s.c2);
+        grad.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.arc(half, half, half - 1, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = s.c1;
+        ctx.strokeStyle = s.double ? '#fde047' : s.c2;
+        ctx.lineWidth = s.double ? 2.4 : 1.8;
+
+        if (s.shape === 'lance') {
+          ctx.beginPath();
+          ctx.moveTo(s.size - 3, half);
+          ctx.lineTo(half - 2, half - 9);
+          ctx.lineTo(4, half);
+          ctx.lineTo(half - 2, half + 9);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+        } else if (s.shape === 'chakram') {
+          ctx.beginPath();
+          ctx.arc(half, half, half - 5, 0, Math.PI * 2);
+          ctx.stroke();
+          for (let i = 0; i < 4; i++) {
+            const a = (i * Math.PI) / 2;
+            ctx.beginPath();
+            ctx.moveTo(half + Math.cos(a) * (half - 10), half + Math.sin(a) * (half - 10));
+            ctx.lineTo(half + Math.cos(a + 0.35) * (half - 2), half + Math.sin(a + 0.35) * (half - 2));
+            ctx.stroke();
+          }
+        } else if (s.shape === 'vortex') {
+          ctx.beginPath();
+          ctx.arc(half, half, half - 6, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+          ctx.strokeStyle = s.core;
+          ctx.beginPath();
+          ctx.arc(half, half, half - 11, 0, Math.PI * 1.6);
+          ctx.stroke();
+        } else if (s.shape === 'flask') {
+          ctx.beginPath();
+          ctx.arc(half, half + 2, half - 8, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+          ctx.fillStyle = s.core;
+          ctx.fillRect(half - 4, 4, 8, 6);
+        } else {
+          // Star / Boulder polygon
+          const pts = s.shape === 'star' ? 8 : 6;
+          ctx.beginPath();
+          for (let i = 0; i < pts * 2; i++) {
+            const r = i % 2 === 0 ? half - 3 : half - 10;
+            const a = (i * Math.PI) / pts;
+            const px = half + Math.cos(a) * r;
+            const py = half + Math.sin(a) * r;
+            if (i === 0) ctx.moveTo(px, py);
+            else ctx.lineTo(px, py);
+          }
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+        }
+
+        // Crisp inner core pip
+        ctx.fillStyle = s.core;
+        ctx.beginPath();
+        ctx.arc(half, half, s.double ? 5 : 3.5, 0, Math.PI * 2);
+        ctx.fill();
+      });
+    }
   }
 
   static isValidTexture(scene, key, minFrames = 1) {
@@ -516,12 +636,15 @@ export class AssetManager {
     canvasTex.refresh();
   }
 
-  static ensureFourFrameSheet(scene, key, fw, fh, primaryHexInt, accentHexInt) {
-    if (this.isValidTexture(scene, key, 4)) return;
+  static ensureSheet(scene, key, spec, primaryHexInt, accentHexInt) {
+    if (this.isValidTexture(scene, key, FRAME_COUNT)) return;
     if (scene.textures.exists(key)) scene.textures.remove(key);
 
-    const width = fw * 4;
-    const height = fh;
+    const size = frameSize(spec);
+    const fw = spec.box * spec.px;
+    const fh = fw;
+    const width = size * FRAME_COUNT;
+    const height = size;
     const canvasTex = scene.textures.createCanvas(key, width, height);
     const ctx = canvasTex.getContext();
     ctx.clearRect(0, 0, width, height);
@@ -529,11 +652,11 @@ export class AssetManager {
     const primary = `#${primaryHexInt.toString(16).padStart(6, '0')}`;
     const accent = `#${accentHexInt.toString(16).padStart(6, '0')}`;
 
-    for (let f = 0; f < 4; f++) {
-      const ox = f * fw;
-      const cx = ox + fw / 2;
-      const cy = fh / 2 + (f === 1 || f === 2 ? -2 : 0);
-      const legShift = f === 1 ? -3 : f === 2 ? 3 : 0;
+    for (let f = 0; f < FRAME_COUNT; f++) {
+      const ox = f * size;
+      const cx = ox + size / 2;
+      const cy = size / 2 + (f % 2 ? -2 : 0);
+      const legShift = f % 2 ? 3 : -3;
 
       // Legs
       ctx.fillStyle = '#1e293b';
@@ -561,10 +684,10 @@ export class AssetManager {
       // Accent Rune / Cast Glow
       ctx.fillStyle = accent;
       ctx.beginPath();
-      ctx.arc(cx + (f === 3 ? fw * 0.22 : 0), cy, fw * (f === 3 ? 0.1 : 0.06), 0, Math.PI * 2);
+      ctx.arc(cx, cy, fw * 0.06, 0, Math.PI * 2);
       ctx.fill();
 
-      canvasTex.add(f, 0, ox, 0, fw, fh);
+      canvasTex.add(f, 0, ox, 0, size, size);
     }
 
     canvasTex.refresh();

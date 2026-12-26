@@ -1,0 +1,118 @@
+# Handoff: Claude <-> Antigravity
+
+Quadro de recados do ciclo atual. Regras e donos dos arquivos: seção 4 de `PLANO-DE-CICLOS.md`.
+
+## Ciclo 1: contratos
+
+Combinados que permitem trabalhar em paralelo. Quem precisar mudar um deles registra em "Pedidos" antes.
+
+| Assunto | Claude entrega | Antigravity entrega |
+|---|---|---|
+| Som | `saveManager.getMuted()`, `setMuted(bool)`, `getVolume()`, `setVolume(0 a 1)`; o save guarda os dois valores | `SoundManager.js` respeita ambos; botão e slider no `index.html`, ligados em um arquivo novo, `src/ui/components/AudioControls.js` |
+| Modo zoeira | Mostra e esconde `#zoeira-badge` pela classe `hidden` | Elemento `#zoeira-badge` no `index.html`, já com a classe `hidden`, e o estilo |
+| Redimensionar | `GameScene` chama `lightingSystem.resize(w, h)` e ajusta o piso | Mantém a assinatura de `resize(w, h)` |
+| Luz das magias | Nada muda: projéteis em `combatSystem.playerProjectiles` têm `x`, `y`, `element` e `sprite` | `LightingSystem` usa `p.sprite?.active` no lugar de `p.active` |
+| Pausa | Tweens e timers da cena passam a parar na pausa | Efeitos usam `scene.tweens` e `scene.time`, nunca `setTimeout` |
+
+Exceções à divisão de arquivos neste ciclo: Antigravity pode acrescentar em `src/main.js` a linha de import do `AudioControls` e editar `.gitignore` para versionar `.agent/`.
+
+Enquanto os métodos de som não chegarem à `ciclo-1`, use `saveManager.getMuted?.()` e equivalentes para não quebrar o jogo.
+
+## Ciclo 2: contratos
+
+O Ciclo 1 está integrado em `ciclo-1` (`db5397c`). Branches novas saem de `ciclo-2`. A `main` continua fechada até o dono jogar e aprovar.
+
+| Assunto | Claude entrega | Antigravity entrega |
+|---|---|---|
+| Desafio do Dia | `UIManager` preenche `#btn-daily-challenge` e o cria se não existir | O botão no `index.html`, com estilo próprio |
+| Copiar resultado | `UIManager` controla `#btn-share-result` e o cria se não existir | O botão no `#gameover-modal`, com estilo próprio |
+| Recorde no cartão do mago | Texto em `.char-record` | Estilo |
+| Fim de partida | Evento `run:ended` com `{ result, isRecord, isZoeira }`; `result.victory` separa vitória de derrota | Tela de vitória e cartão de resultado em imagem |
+| Tela de recordes | `saveManager.data.records`: `normal[mago]` (até 5, do melhor ao pior) e `daily[AAAAMMDD]` | A tela |
+| Comparar com amigos | `decodeResult(texto)` em `RunResult.js`: devolve o resultado com `score`, ou `null` | Campo para colar o código na tela de recordes |
+| Chefe final | Eventos `boss:final` com `{ bossId }` e `boss:phase` com `{ bossId, phase, formId }`; fase de 1 a 3 | Apresentação, troca de forma e tema musical |
+| Música crescente | `scene.runSeconds` vai de 0 a `FINAL_BOSS_SEC` (840) | Intensidade conforme esse valor |
+
+Os eventos saem de `scene.events`. A Tríade usa `boss_triad.png` e muda de cor e de golpes a cada forma.
+
+## Ciclo 3: contratos
+
+Branches novas do Ciclo 3 saem de `ciclo-3`. A lógica dos golpes está em `src/entities/BossKit.js`, com formas simples no lugar da arte final.
+
+| Chefe | Golpes (`attackId`) | Só na fúria | Abertura que o jogador provoca |
+|---|---|---|---|
+| Malakor | `embers`, `lance` | `ring` | Desviar da lança a deixa presa no chão |
+| Vorath | `step`, `singularity` | `eclipse` | Escapar da singularidade o esgota |
+| Kryos | `wall`, `charge` | `hail` | Fazer a investida bater na muralha o atordoa |
+
+| Evento de `scene.events` | Conteúdo | Uso sugerido |
+|---|---|---|
+| `boss:telegraph` | `{ bossId, attackId, shape, x, y, durationMs }` mais `radius` (círculo) ou `angle, length, width` (faixa) | Som de carga e efeito do golpe |
+| `boss:zone` | `{ bossId, x, y, radius, durationMs }` | Chão em brasa |
+| `boss:wall` | `{ bossId, x, y, angle, durationMs }` | Gelo subindo |
+| `boss:exposed` | `{ bossId, durationMs }` | Brilho e som de guarda aberta |
+| `boss:phase` | `{ bossId, phase }`; na Tríade, também `formId` | Entrada em fúria |
+
+O golpe antigo dos mini-chefes também emite `boss:telegraph`, sem `attackId` nem `shape`: trate como círculo. O Eclipse muda `lightingSystem.darknessAlpha` por 4,5 s e devolve o valor; mantenha esse campo.
+
+## Ciclo 4: contratos
+
+Os efeitos das 12 evoluções e 6 fusões estão em `src/systems/combat/SupremeEffects.js`, com formas simples no lugar da arte final. Branches novas do Ciclo 4 saem de `ciclo-4`.
+
+- O dano base das supremas foi calibrado com `node tools/measure_supremes.mjs`, que falha se alguma passar do dobro da mediana do grupo. Rode de novo se mexer nelas.
+- `npm run jogar` gera `JOGAR.html`, que abre com dois cliques. Ele embute os PNGs de `public/assets/sprites` usados por caminhos no formato `assets/sprites/nome.png` dentro de `src/`. Imagem em outra pasta, som em arquivo ou caminho no CSS exige ajustar `tools/build_standalone.mjs`.
+
+## Ciclo 5: contratos
+
+Os três biomas ficam em `src/config/biomesData.js` (piso, inimigos, perigo e Arconte de cada um) e `src/systems/BiomeSystem.js`. A troca acontece a cada 280 s de relógio: Ruínas de Aethelgard, Cavernas de Cristal, Pântano Corrompido. Branches novas saem de `ciclo-5`.
+
+- `scene.biomes.current`: dados do bioma atual (`id`: `aethelgard`, `crystal` ou `swamp`).
+- Evento `biome:change` `{ biomeId, index }`: também dispara no começo da partida, durante o `create()` da cena.
+- Evento `biome:telegraph` `{ biomeId, x, y, radius, durationMs }`: coluna prestes a desabar.
+- Evento `biome:zone` `{ biomeId, x, y, radius, durationMs }`: poça de lama. O gelo não emite evento, porque não machuca.
+- Colunas, destroços, gelo e lama são formas simples no lugar da arte final. O círculo de aviso precisa continuar visível.
+- A máscara de `LightingSystem.js` agora usa um quarto da resolução: com 200 inimigos em 1080p, o pântano foi de 46 para 64 FPS. Evite chamar `refresh()` em textura do tamanho da tela a cada quadro.
+- O aviso de `file://` cobria o próprio `JOGAR.html`; ele agora ignora páginas com `window.__HABEY_STANDALONE__`. Mudou o `index.html`? Gere com `npm run jogar` e abra o arquivo.
+- O PR 7 (supremas e Arcontes) já está dentro de `claude/c5-biomas`, com essas correções.
+- Os testes e o simulador agora usam portas livres (`tools/free_port.mjs`), para podermos testar ao mesmo tempo. `npm run qa:regression -- Biomas` roda só os testes com esse trecho no nome.
+
+## Ciclo 6: contratos
+
+O dono pediu uma melhoria profunda de arte, movimento e interface, direto ao Claude. **Neste ciclo, arte, CSS, `index.html` e animação ficam com o Claude**, para ninguém editar os mesmos arquivos. Branches novas saem de `ciclo-6`.
+
+- Os sprites agora são desenhados por código em `tools/art/`, todos no mesmo estilo. `npm run sprites` gera `public/assets/sprites`. Não edite os PNGs à mão: a próxima geração apaga a mudança.
+- Tamanhos, quadros e animações de cada folha ficam em `src/config/spriteSheets.js`. A arte anterior está em `docs/arte-antiga/`.
+- Ícones: `icon(id, tamanho)` em `src/ui/icons.js`, ou `data-ico="id"` no HTML. A interface não usa mais emoji.
+- Fontes: Jersey 20 para títulos, botões e números; Alegreya Sans para textos. As cores são variáveis no topo de `css/style.css`.
+- Impactos, poeira, tremor e quedas: `scene.impactFx`. O tremor respeita "reduzir movimento".
+- Teclado e controle nos menus: `src/ui/InputNavigator.js`. Todo botão visível já entra na navegação.
+- Livre para o Antigravity: `SoundManager.js` (música própria por bioma, com `biome:change`; sons de passo, esquiva e navegação nos menus).
+
+## Pedidos
+
+Formato: `- [ ] De -> Para: o que precisa, em qual arquivo e por quê`
+
+- [x] Claude -> Antigravity: efeitos, som e entrada em cena dos três Arcontes (`BossVfx.js`). Na integração corrigi quatro pontos, com teste: use `spawnSystem.getActiveBoss()` (não existe `activeMainBoss`); os ids são os de `enemiesData.js` (`boss_malakor_ash_titan`, `boss_final_triad`...); a faixa (`shape: 'line'`) começa em `x, y`; a muralha é perpendicular a `angle`.
+- [ ] Claude -> Antigravity: música própria de cada bioma, usando `biome:change`. A arte da coluna, dos destroços, do gelo e da lama já entrou no Ciclo 6.
+- [x] Claude -> Antigravity: quadros de animação próprios para os golpes dos três Arcontes.
+- [x] Claude -> Antigravity: projéteis, efeitos e sons próprios das 12 evoluções e 6 fusões do Ciclo 4. Hoje elas usam a arte da arma de origem.
+- [x] Claude -> Antigravity: em `index.html`, avisar que o jogo abre pelo `JOGAR.html` quando a página for aberta direto do disco (`location.protocol === 'file:'`). O dono abriu o arquivo e viu só texto.
+- [x] Claude -> Antigravity: a coluna "Antigravity entrega" do Ciclo 2, acima. Começar pela tela de vitória e pela música.
+- [x] Claude -> Antigravity: arte própria da Tríade do Eclipse, folha de 4 quadros de 96x96 (parado, passo 1, passo 2, ataque), em `public/assets/sprites/boss_triad.png`. Quando existir, eu ligo no jogo.
+- [x] Claude -> Antigravity: pisos dos biomas do Ciclo 5, sem emendas e com o contraste baixo do piso atual: `floor_aethelgard.png`, `floor_crystal.png` e `floor_swamp.png`, em `public/assets/sprites/`.
+- [x] Claude -> Antigravity: em `.agent/skills/balance-sim/SKILL.md`, a fórmula de força dos inimigos ganhou a parcela `0,14 x max(0, T - 6)²` no Ciclo 2.
+
+## Entregas
+
+Formato: `- Agente: o que mudou, PR, testes rodados e capturas`
+
+- Claude (`claude/c1-base`): B1 a B6 e B9 corrigidos com testes (`npm run qa:regression`); métodos de volume e mudo em `SaveManager`; `#zoeira-badge` controlado por `UIManager.setZoeira`; evento `boss:telegraph` com `{ bossId, x, y, radius, durationMs }`; simulador em `npm run sim`; chefes mais fracos até os 5 minutos.
+- Claude (`claude/c2-final-e-recordes`): chefe final aos 14:00 do relógio, vitória, pontuação, recordes, Desafio do Dia, código de resultado e talentos mais fracos. Testes em `npm run qa:regression`.
+- Claude (`claude/c3-chefes`): golpes próprios, fúria abaixo de 50% de vida e aberturas de Malakor, Vorath e Kryos; lutas de cerca de 18 s no simulador; vencer um Arconte cura 40%. Testes em `npm run qa:regression`.
+- Claude (`claude/c4-armas`): efeitos prometidos pelas 18 supremas, um comportamento próprio por fusão, dano calibrado e reações contadas uma vez no relatório. Testes em `npm run qa:regression`.
+- Claude (`claude/c5-biomas`): três biomas com piso, inimigos, perigo e Arconte próprios; destroços servem de cobertura, gelo escorrega, lama prende os dois lados. Testes em `npm run qa:regression`.
+- Claude (`claude/c5-equilibrio`): barreira da Nyx no máximo a cada 6 s, Orbe Abissal sem explosões em cadeia, projéteis inimigos com 70% do dano, mais vida para Ignis, Volt e Chronos. Simulador, 40 partidas, semente 77: mediana de 9:02 para 12:23, vitórias de 7 (4 da Nyx) para 10, em 6 magos.
+- Antigravity: Ciclo 1 (contraste do piso e destaque do mago, B7 luz das magias com `p.sprite?.active`, B8 layout mobile em pé `390x844`, botão de mudo + slider de volume via `SoundManager.js` e `AudioControls.js`, selo `#zoeira-badge`, versionamento de `.agent/skills/`), branch `antigravity/c1-visual-audio-mobile` -> `ciclo-1`. Testes: `lint`, `balance`, `qa` e `build` 100% verdes; capturas de antes/depois (desktop `1280x720` e mobile `390x844`) verificadas.
+- Antigravity (`antigravity/c2-vitoria-recordes-musica` -> `ciclo-2`): tela de vitória + cartão PNG baixável (`Ciclo2Ui.js`), tela de recordes + comparador de código via `decodeResult()`, `#btn-daily-challenge`, `#btn-share-result`, estilo `.char-record`, música dinâmica crescente (`scene.runSeconds`) + temas de chefes (`SoundManager.js`), VFX de chefes/fases/eventos (`src/vfx/BossVfx.js`), artes `boss_triad.png` e pisos `floor_aethelgard.png`/`floor_crystal.png`/`floor_swamp.png`, e atualização de `.agent/skills/balance-sim/SKILL.md`. Testes: `lint`, `balance`, `build`, `qa:regression` (18/18) e `qa:e2e` (`menu`, `combat`, `saves`) 100% verdes.
+- Antigravity (`antigravity/c4-supremas-arcontes-file-warn` -> `ciclo-4`): aviso `file://` em `index.html` orientando a abrir `JOGAR.html`; 18 texturas próprias para evoluções (★) e fusões (★★) em `AssetManager.js` + trilhas/swap/sons em `src/vfx/SupremeVfx.js` e `SoundManager.playSupremeCast()`; quadros de ataque próprios no frame 3 de `boss_malakor.png`, `boss_vorath.png` e `boss_kryos.png` sincronizados em `BossVfx.js`. Testes: `lint`, `balance`, `build`, `qa:regression` (44/44) e `qa:e2e` (`menu`, `combat`, `saves`) 100% verdes.
+- Claude (`claude/c6-visual`): arte, movimento, interface, teclado e controle do Ciclo 6. O movimento novo tinha encurtado as partidas (mediana de 11:32 no simulador); agora o mago é mais ágil e os projéteis inimigos causam 55% do dano. Simulador, 40 partidas por semente: 14:30 (77) e 13:00 (31), com 16 vitórias em 80. Testes em `npm run qa:regression` (56).

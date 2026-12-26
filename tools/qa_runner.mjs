@@ -1,8 +1,11 @@
 import assert from 'node:assert/strict';
+import os from 'node:os';
 import { spawn } from 'node:child_process';
 import { chromium } from 'playwright';
+import { warmUpWebGL } from './warm_browser.mjs';
+import { getFreePort } from './free_port.mjs';
 
-const PORT = 5179;
+const PORT = await getFreePort();
 const URL = `http://127.0.0.1:${PORT}/`;
 
 function startViteServer() {
@@ -56,6 +59,32 @@ async function runQaSuite() {
       launchOptions.executablePath = process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH;
     }
     browser = await chromium.launch(launchOptions);
+    await warmUpWebGL(browser);
+    // Cada parte usa um contexto isolado (save próprio). Uma só: npm run qa:e2e -- combat
+    const parts = { menu: checkMenuAndRun, combat: checkCombatAndVisuals, saves: checkSaves };
+    const only = process.argv[2];
+    if (only && !parts[only]) throw new Error(`Parte desconhecida: ${only}. Use ${Object.keys(parts).join(', ')}`);
+    const queue = only ? [parts[only]] : Object.values(parts);
+
+    // Renderização por software é pesada: com poucos núcleos, uma parte por vez
+    const outcomes = [];
+    const worker = async () => {
+      for (let part = queue.shift(); part; part = queue.shift()) {
+        outcomes.push(...(await Promise.allSettled([runPart(browser, part)])));
+      }
+    };
+    await Promise.all(Array.from({ length: os.cpus().length >= 8 ? 3 : 1 }, worker));
+    const failed = outcomes.filter((o) => o.status === 'rejected');
+    for (const f of failed) console.error('❌ [auto-qa-runner]', f.reason);
+    if (failed.length) throw new Error(`${failed.length} parte(s) do QA falharam`);
+    console.log('=== [auto-qa-runner] ALL E2E CHECKS PASSED SUCCESSFULLY ===');
+  } finally {
+    if (browser) await browser.close();
+    viteProc.kill();
+  }
+}
+
+async function runPart(browser, part) {
     const context = await browser.newContext({
       viewport: { width: 1280, height: 720 },
       hasTouch: true
@@ -78,10 +107,18 @@ async function runQaSuite() {
     });
 
     await page.goto(URL, { waitUntil: 'networkidle' });
-
     // Wait for Phaser BootScene -> MenuScene transition
-    await page.waitForSelector('#char-grid .char-card', { timeout: 10000 });
+    await page.waitForSelector('#char-grid .char-card', { timeout: 30000 });
 
+    await part(page, browser);
+
+    assert.equal(consoleErrors.length, 0, `Console errors detected: ${consoleErrors.join('; ')}`);
+    assert.equal(pageErrors.length, 0, `Uncaught page errors detected: ${pageErrors.join('; ')}`);
+    console.log(`✔ ${part.name}: zero console errors and zero page exceptions.`);
+    await context.close();
+}
+
+async function checkMenuAndRun(page) {
     const touchScrollState = await page.evaluate(() => ({
       page: getComputedStyle(document.body).touchAction,
       menu: getComputedStyle(document.getElementById('menu-screen')).touchAction,
@@ -128,7 +165,13 @@ async function runQaSuite() {
     // Start the Game Run with Petrus
     await page.click('#btn-start-game');
     await page.waitForFunction(() => Boolean(window.__HABEY_SCENE__ && window.__HABEY_SCENE__.player), {
-      timeout: 10000
+      timeout: 30000
+    });
+
+    // XP natural e o Tomo do Despertar (baú) abririam outro level-up por cima dos botões testados
+    await page.evaluate(() => { 
+      window.__HABEY_SCENE__.player.gainXp = () => {};
+      window.__HABEY_SCENE__.spawnSystem.applyChestDropItem = () => {};
     });
 
     // CHECK 2: Verify Petrus 4 articulated arms, Barragem de Rocha starter weapon, and transparent alpha sprites
@@ -192,10 +235,12 @@ async function runQaSuite() {
     await page.waitForTimeout(180);
     await page.keyboard.up('KeyD');
 
+    await page.click('#btn-pause-game');
     await page.locator('#vfx-opacity-slider').fill('60');
     await page.locator('#vfx-opacity-slider').dispatchEvent('input');
     const vfxVal = await page.evaluate(() => window.__HABEY_SCENE__.combatSystem.getVfxAlpha(1.0));
     assert(Math.abs(vfxVal - 0.6) < 0.01, `Expected VFX alpha 0.6, got ${vfxVal}`);
+    await page.click('#btn-pause-resume');
 
     // CHECK 4: Verify 5 Active + 5 Passive slot caps AND Active+Passive Evolution + Active+Active Fusion slot liberation
     const slotAndEvoResult = await page.evaluate(() => {
@@ -341,13 +386,18 @@ async function runQaSuite() {
 
     // Button 10: +10.000 Gold & Unlock All 10 Characters / Grimoire
     await page.click('#dbg-btn-10-unlock-all');
-    const unlockCheck = await page.evaluate(() => {
+    const unlockCheck = await page.evaluate(async () => {
+      const { saveManager } = await import('/src/systems/SaveManager.js');
       const raw = JSON.parse(localStorage.getItem('team_habey_save_v1'));
       return {
-        gold: raw.gold,
-        unlockedCount: raw.unlockedCharacters.length
+        gold: saveManager.getGold(),
+        unlockedCount: saveManager.data.unlockedCharacters.length,
+        savedGold: raw.gold,
+        savedUnlocked: raw.unlockedCharacters.length
       };
     });
+    assert(unlockCheck.savedGold < 10000, 'Cheated gold must never reach the save');
+    assert.equal(unlockCheck.savedUnlocked, 1, 'Cheated unlocks must never reach the save');
     assert(unlockCheck.gold >= 10000, 'Button 10 must grant +10,000 Gold');
     assert.equal(unlockCheck.unlockedCount, 10, 'Button 10 must unlock all 10 characters');
 
@@ -442,11 +492,12 @@ async function runQaSuite() {
       const s = window.__HABEY_SCENE__;
       return {
         isPausedManually: s.isPausedManually,
-        physicsPaused: s.physics.world.isPaused
+        physicsPaused: s.physics.world.isPaused,
+        why: { levelUp: s.isPausedByLevelUp, debug: s.isPausedByDebug, gameOver: s.isGameOver }
       };
     });
     assert.equal(resumedState.isPausedManually, false, 'Resuming must clear isPausedManually');
-    assert.equal(resumedState.physicsPaused, false, 'Resuming must unpause physics');
+    assert.equal(resumedState.physicsPaused, false, `Resuming must unpause physics: ${JSON.stringify(resumedState.why)}`);
 
     // Test Pause and Return to Character Select
     await page.click('#btn-pause-game');
@@ -461,12 +512,18 @@ async function runQaSuite() {
     await page.waitForFunction(() => document.getElementById('menu-screen').classList.contains('hidden'));
     console.log('✔ Check 5b: In-Game Pause Menu, Dynamic Lighting, Floating Damage Numbers, and Return to Character Select verified.');
 
+}
+
+async function checkCombatAndVisuals(page) {
+    await page.click('#btn-start-game');
+    await page.waitForFunction(() => Boolean(window.__HABEY_SCENE__?.player));
+
     // DEEP EDGE CASE 6: All 7 Elemental Cross-Reactions, Pet Cage Rescue, 6 Chest Items & Boss Blood Curse
     const deepCombatCheck = await page.evaluate(() => {
       const s = window.__HABEY_SCENE__;
       const cs = s.combatSystem;
       const ss = s.spawnSystem;
-      const now = performance.now();
+      const now = s.gameTimeMs;
 
       // Test all 7 Elemental Cross-Reactions on a high-HP target
       const dummy = ss.spawnEnemyAt(s.player.sprite.x + 80, s.player.sprite.y, ss.enemies[0]?.typeData || {
@@ -536,17 +593,18 @@ async function runQaSuite() {
       }
       const raw = JSON.parse(localStorage.getItem('team_habey_save_v1'));
       raw.talents.elemental_cloning = 2;
+      raw.unlockedCharacters.push('chronos');
       raw.selectedCharacterId = 'chronos';
       localStorage.setItem('team_habey_save_v1', JSON.stringify(raw));
     });
     await page.reload({ waitUntil: 'networkidle' });
 
-    await page.waitForSelector('#char-grid .char-card[data-char-id="chronos"]', { state: 'visible', timeout: 10000 });
+    await page.waitForSelector('#char-grid .char-card[data-char-id="chronos"]', { state: 'visible', timeout: 30000 });
     await page.click('#char-grid .char-card[data-char-id="chronos"]');
     await page.click('#btn-start-game');
     await page.waitForFunction(
       () => Boolean(window.__HABEY_SCENE__ && window.__HABEY_SCENE__.player?.characterData?.id === 'chronos'),
-      { timeout: 10000 }
+      { timeout: 30000 }
     );
 
     const chronosState = await page.evaluate(() => {
@@ -582,7 +640,7 @@ async function runQaSuite() {
       });
       thornTarget.hp = 5000;
       s.player.invincibleUntil = 0;
-      s.player.takeDamage(10, performance.now() + 5000);
+      s.player.takeDamage(10, s.gameTimeMs + 5000);
       const thornReflectedDamage = thornTarget.hp < 5000;
 
       // Test Environmental Hazards: both Cristal Instável and Gêiser de Mana + auto-detonation on warning timer
@@ -590,7 +648,7 @@ async function runQaSuite() {
       const hz2 = s.spawnSystem.spawnEnvironmentalHazard(s.player, 'mana_geyser');
       const bothHazardTypesExist = hz1.kind === 'unstable_crystal' && hz2.kind === 'mana_geyser' && Boolean(hz1.innerRing);
       const hazardsBeforeFuse = s.spawnSystem.hazards.length;
-      s.spawnSystem.update(performance.now() + 9000, 4500, s.player, s.runSeconds);
+      s.spawnSystem.update(s.gameTimeMs + 9000, 4500, s.player, s.runSeconds);
       const hazardsAutoDetonated = s.spawnSystem.hazards.length < hazardsBeforeFuse;
 
       // Test Boss Berserker affix boosts both speed and damage below 50% HP
@@ -598,7 +656,7 @@ async function runQaSuite() {
       bBoss.affixIds.add('berserker');
       const baseBossDmg = bBoss.initialDamage;
       bBoss.hp = Math.floor(bBoss.maxHp * 0.35);
-      bBoss.update(performance.now() + 10000, 16, s.player);
+      bBoss.update(s.gameTimeMs + 10000, 16, s.player);
       const berserkerBoostedAttack = bBoss.damage > baseBossDmg && bBoss.baseSpeed > bBoss.template.speed;
 
       // Test Multi-Touch pointerId isolation on Virtual Joystick + Dash button
@@ -693,7 +751,7 @@ async function runQaSuite() {
       const s = window.__HABEY_SCENE__;
       const cs = s.combatSystem;
       const ss = s.spawnSystem;
-      const now = performance.now();
+      const now = s.gameTimeMs;
 
       // 1. Verify all 6 custom Boss/Mini-Boss textures and all 12 bespoke weapon/enemy projectile textures exist in Phaser
       const bossTexKeys = [
@@ -723,7 +781,10 @@ async function runQaSuite() {
 
       // 2. Verify UI Character Sprite Previews & Grimoire Bestiary items
       const charPreviewCount = document.querySelectorAll('#char-grid .char-sprite-preview').length;
-      const charTraitCount = document.querySelectorAll('#char-grid .char-visual-trait').length;
+      const charTraitCount = [...document.querySelectorAll('#char-grid .char-card')].filter((card) => {
+        card.click();
+        return document.querySelector('#hero-text .char-visual-trait').textContent.length > 20;
+      }).length;
       const bestiaryCount = document.querySelectorAll('#grimoire-content .bestiary-item').length;
 
       // 3. Verify Player Trait Layer & Enemy Decor Layer
@@ -878,6 +939,9 @@ async function runQaSuite() {
     assert.equal(visualAndFixesCheck.totemSpriteCreated, true, 'Spirit Totem zone must spawn a proj_totem pillar sprite');
     console.log('✔ Deep Edge Case 8: Custom Boss/Projectile Textures, Boss Elemental Tints, Dual Fusion Mechanics, Totems, Character Trait Layers, Enemy World HP Bars & Bestiary verified.');
 
+}
+
+async function checkSaves(page, browser) {
     const saveFailureUi = await page.evaluate(async () => {
       const { saveManager } = await import('/src/systems/SaveManager.js');
       const originalSetItem = Storage.prototype.setItem;
@@ -914,7 +978,7 @@ async function runQaSuite() {
       return raw;
     });
     await page.reload({ waitUntil: 'networkidle' });
-    await page.waitForSelector('#char-grid .char-card', { timeout: 10000 });
+    await page.waitForSelector('#char-grid .char-card', { timeout: 30000 });
     const futureSaveCheck = await page.evaluate(async () => {
       const { saveManager } = await import('/src/systems/SaveManager.js');
       const beforeSave = localStorage.getItem('team_habey_save_v1');
@@ -941,7 +1005,7 @@ async function runQaSuite() {
       localStorage.setItem('team_habey_save_v1', '{invalid-json');
     });
     await recoveryPage.goto(URL, { waitUntil: 'networkidle' });
-    await recoveryPage.waitForSelector('#char-grid .char-card', { timeout: 10000 });
+    await recoveryPage.waitForSelector('#char-grid .char-card', { timeout: 30000 });
     const recoveryCheck = await recoveryPage.evaluate(() => {
       const save = JSON.parse(localStorage.getItem('team_habey_save_v1'));
       const backupKeys = Object.keys(localStorage).filter((key) =>
@@ -960,14 +1024,6 @@ async function runQaSuite() {
     await recoveryContext.close();
     console.log('✔ Corrupt saves are backed up, recovered, and explained in the interface.');
 
-    assert.equal(consoleErrors.length, 0, `Console errors detected: ${consoleErrors.join('; ')}`);
-    assert.equal(pageErrors.length, 0, `Uncaught page errors detected: ${pageErrors.join('; ')}`);
-    console.log('✔ Zero Console Errors & Zero Page Exceptions confirmed!');
-    console.log('=== [auto-qa-runner] ALL E2E CHECKS PASSED SUCCESSFULLY ===');
-  } finally {
-    if (browser) await browser.close();
-    viteProc.kill();
-  }
 }
 
 runQaSuite().catch((err) => {

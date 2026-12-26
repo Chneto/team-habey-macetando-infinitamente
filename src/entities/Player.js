@@ -6,6 +6,7 @@ import {
   getXpRequiredForLevel,
   getSkillById
 } from '../config/skillsData.js';
+import { SHEETS, setBody } from '../config/spriteSheets.js';
 import AnimationSystem from '../systems/AnimationSystem.js';
 import saveManager from '../systems/SaveManager.js';
 import soundManager from '../systems/SoundManager.js';
@@ -14,18 +15,22 @@ export class Player {
   constructor(scene, x, y, characterId = 'petrus') {
     this.scene = scene;
     this.characterData = getCharacterById(characterId);
-    this.talentBonuses = saveManager.getTalentBonuses();
+    // No Desafio do Dia ninguém usa talentos: quem jogou mais não começa na frente
+    this.talentBonuses = saveManager.getTalentBonuses(scene.daily ? {} : undefined);
 
     this.sprite = scene.physics.add.sprite(x, y, this.characterData.spriteKey, 0);
     this.sprite.setDepth(15);
-    this.sprite.body.setSize(28, 34);
-    this.sprite.body.setOffset(18, 18);
+    setBody(this.sprite, SHEETS.mage, { w: 28, h: 34, x: 18, y: 21 });
+    this.moveVel = { x: 0, y: 0 };
+    this.stepTimer = 0;
+    this.ghostTimer = 0;
 
     // Core Stats
     this.level = 1;
     this.xp = 0;
     this.xpToNext = getXpRequiredForLevel(1);
     this.kills = 0;
+    this.bossesDefeated = 0;
     this.goldEarned = 0;
 
     // Derived Combat & Movement Modifiers
@@ -45,6 +50,7 @@ export class Player {
     this.barrierCharges = 0;
     this.fairyShieldHp = 0;
     this.gemsCollectedCount = 0;
+    this.nextBarrierAt = 0;
     this.cumulativeHpLost = 0;
 
     // Temporary Buffs (from Chests & Pets)
@@ -350,6 +356,12 @@ export class Player {
     this.dashVy = (this.lastMoveDir.y / len) * dashSpeed;
 
     soundManager.playDash();
+    this.ghostTimer = 0;
+    this.scene.impactFx?.puff(this.sprite.x, this.sprite.y + 24, 7);
+    if (this.sprite.pose) {
+      this.sprite.pose.stretch = 0.26;
+      this.scene.tweens.add({ targets: this.sprite.pose, stretch: 0, duration: 260, ease: 'Quad.easeOut' });
+    }
 
     // Volt's Innate Passive: Passo Relâmpago
     if (this.characterData.id === 'volt' && this.scene.combatSystem) {
@@ -360,7 +372,7 @@ export class Player {
     return true;
   }
 
-  takeDamage(rawDamage, timeMs = performance.now()) {
+  takeDamage(rawDamage, timeMs = this.scene.gameTimeMs) {
     if (this.isDead || this.isGodMode || this.isDashing || timeMs < this.invincibleUntil) {
       return 0;
     }
@@ -396,6 +408,9 @@ export class Player {
     this.invincibleUntil = timeMs + 500; // 0.5s i-frames
 
     AnimationSystem.triggerHitFlash(this.scene, this);
+    this.scene.impactFx?.shake(130, 0.004 + 0.012 * Math.min(1, reduced / this.maxHp));
+    this.scene.impactFx?.burst(this.sprite.x, this.sprite.y, 0xff5a5a, 8);
+    this.scene.uiManager?.onPlayerHurt?.();
 
     // Armadura de Espinhos: reflects seismic damage to nearby attackers
     if (this.thornArmorLevel > 0) {
@@ -454,8 +469,10 @@ export class Player {
 
   onGemCollected() {
     this.gemsCollectedCount += 1;
-    // Nyx Innate Passive: every 25 gems grants 1 barrier charge
-    if (this.characterData.id === 'nyx' && this.gemsCollectedCount % 25 === 0) {
+    // Nyx: 25 gemas dão uma barreira, no máximo uma a cada 6 s (sem isso, o fim da partida vira imunidade)
+    if (this.characterData.id === 'nyx' && this.gemsCollectedCount >= 25 && this.scene.gameTimeMs >= this.nextBarrierAt) {
+      this.gemsCollectedCount = 0;
+      this.nextBarrierAt = this.scene.gameTimeMs + 6000;
       this.barrierCharges = Math.min(3, this.barrierCharges + 1);
       this.scene.combatSystem?.spawnFloatingText(this.sprite.x, this.sprite.y - 28, '+ESCUDOS DO VAZIO', '#a855f7');
     }
@@ -493,17 +510,18 @@ export class Player {
       } else {
         vx = this.dashVx;
         vy = this.dashVy;
-        // Spawn ghost afterimage every ~45ms
-        if (Math.random() < 0.45) {
-          const ghost = this.scene.add.sprite(this.sprite.x, this.sprite.y, this.characterData.spriteKey, 1);
+        this.ghostTimer -= deltaMs;
+        if (this.ghostTimer <= 0) {
+          this.ghostTimer = 34;
+          const ghost = this.scene.add.sprite(this.sprite.x, this.sprite.y, this.characterData.spriteKey, this.sprite.frame.name);
           ghost.setDepth(13);
           ghost.setAlpha(0.45 * saveManager.getVfxOpacity());
-          ghost.setTint(this.characterData.accentColor);
+          ghost.setTintFill(this.characterData.accentColor);
           ghost.setFlipX(this.sprite.flipX);
           this.scene.tweens.add({
             targets: ghost,
             alpha: 0,
-            duration: 180,
+            duration: 240,
             onComplete: () => ghost.destroy()
           });
         }
@@ -524,8 +542,27 @@ export class Player {
       }
     }
 
+    // Arranca e freia em poucos quadros: responde na hora, mas com peso
+    if (!this.isDashing) {
+      const grip = Math.min(1, deltaMs / (vx || vy ? 26 : 45));
+      this.moveVel.x += (vx - this.moveVel.x) * grip;
+      this.moveVel.y += (vy - this.moveVel.y) * grip;
+      if (Math.hypot(this.moveVel.x, this.moveVel.y) < 4) this.moveVel = { x: 0, y: 0 };
+      vx = this.moveVel.x;
+      vy = this.moveVel.y;
+    } else {
+      this.moveVel = { x: vx / 3.1, y: vy / 3.1 };
+    }
+
+    if (!this.isDashing && this.scene.biomes) ({ x: vx, y: vy } = this.scene.biomes.steer(this, vx, vy, deltaMs));
+
     this.sprite.body.setVelocity(vx, vy);
     AnimationSystem.updateLocomotion(this.sprite, vx, vy, timeMs, 1.0, 0);
+    this.stepTimer -= deltaMs * (Math.hypot(vx, vy) / 195);
+    if (this.stepTimer <= 0) {
+      this.stepTimer = 270; // uma pisada por passo do ciclo de caminhada
+      if (Math.hypot(vx, vy) > 40) this.scene.impactFx?.puff(this.sprite.x, this.sprite.y + 25, 1);
+    }
     AnimationSystem.updateCharacterTraitLayer(
       this.traitLayer,
       this.sprite.x,

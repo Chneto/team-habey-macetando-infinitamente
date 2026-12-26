@@ -4,11 +4,16 @@ import GemManager from '../entities/GemManager.js';
 import CombatSystem from '../systems/CombatSystem.js';
 import SpawnSystem from '../systems/SpawnSystem.js';
 import uiManager from '../ui/UIManager.js';
+import inputNavigator from '../ui/InputNavigator.js';
 import DebugPanel from '../ui/DebugPanel.js';
 import saveManager from '../systems/SaveManager.js';
 import soundManager from '../systems/SoundManager.js';
 import LightingSystem from '../systems/LightingSystem.js';
 import FloatingTextSystem from '../systems/FloatingTextSystem.js';
+import ImpactFx from '../vfx/ImpactFx.js';
+import RunRandom from '../systems/RunRandom.js';
+import BiomeSystem from '../systems/BiomeSystem.js';
+import { computeScore, getDailyChallenge, getTodayKey } from '../systems/RunResult.js';
 
 export class GameScene extends Phaser.Scene {
   constructor() {
@@ -16,8 +21,16 @@ export class GameScene extends Phaser.Scene {
   }
 
   init(data) {
-    this.selectedCharacterId = data?.characterId || saveManager.getSelectedCharacterId() || 'petrus';
+    this.daily = data?.daily ? getDailyChallenge() : null;
+    this.selectedCharacterId =
+      this.daily?.characterId || data?.characterId || saveManager.getSelectedCharacterId() || 'petrus';
+    this.rng = new RunRandom(this.daily?.seed);
+    this.runDateKey = this.daily?.dateKey || getTodayKey();
+    this.levelUpsDone = 0;
+    this.isVictory = false;
     this.runSeconds = 0;
+    this.gameTimeMs = 0; // Relógio de combate: só avança com a partida rodando
+    this.isZoeira = false;
     this.isTimerLockedByBoss = false;
     this.isPausedByDebug = false;
     this.isPausedByLevelUp = false;
@@ -58,15 +71,15 @@ export class GameScene extends Phaser.Scene {
     this.bossWeatherParticles = [];
 
     // Core Gameplay Systems & Entities
+    this.impactFx = new ImpactFx(this);
     this.player = new Player(this, 0, 0, this.selectedCharacterId);
     this.gemManager = new GemManager(this);
     this.combatSystem = new CombatSystem(this);
     this.spawnSystem = new SpawnSystem(this);
     this.spawnSystem.initStarterPets(this.player);
 
-    // Camera smoothly follows Player on infinite plane with 1.18x cinematic zoom
     this.cameras.main.startFollow(this.player.sprite, true, 0.12, 0.12);
-    this.cameras.main.setZoom(1.18);
+    this.fitCamera();
 
     // Systems & Effects
     this.floatingTextSystem = new FloatingTextSystem(this);
@@ -76,22 +89,32 @@ export class GameScene extends Phaser.Scene {
     this.uiManager = uiManager;
     uiManager.setGameScene(this);
     this.debugPanel = new DebugPanel(this);
+    this.biomes = new BiomeSystem(this);
 
     // Spawn 1 initial Chest & 1 Pet Cage at moderate distance so edge arrows are immediately visible
     this.spawnSystem.createTreasureChest(520, -340);
     this.spawnSystem.createPetCage(-540, 320);
 
     this.setupInputs();
+    this.syncPause();
+    uiManager.setZoeira(false);
+    this.onResizeBound = (size) => this.handleResize(size.width, size.height);
+    this.scale.on('resize', this.onResizeBound);
     this.setBossAtmosphere(false, false);
     uiManager.updateHud();
+    if (this.daily) {
+      uiManager.showBanner(`Desafio do Dia com ${this.player.characterData.name.split(',')[0]}, sem talentos`, '#38bdf8');
+    }
 
     // Global Restart / Return to Menu listeners
     this.onRestartBound = () => {
       this.cleanupListeners();
-      this.scene.restart({ characterId: saveManager.getSelectedCharacterId() });
+      saveManager.endSandbox();
+      this.scene.restart({ characterId: saveManager.getSelectedCharacterId(), daily: Boolean(this.daily) });
     };
     this.onReturnMenuBound = () => {
       this.cleanupListeners();
+      if (saveManager.endSandbox()) uiManager.renderMainMenu();
       this.scene.start('MenuScene');
     };
     window.addEventListener('habey:start-run', this.onRestartBound);
@@ -103,28 +126,29 @@ export class GameScene extends Phaser.Scene {
   initGroundProps() {
     this.initEmittersAndDecalPool();
     this.torches = [];
-    for (let i = 0; i < 36; i++) {
-      const px = (Math.random() - 0.5) * 2000;
-      const py = (Math.random() - 0.5) * 1600;
-      const kind = i % 4;
-      let node;
-      if (kind === 0) {
-        // Ancient arcane floor rune with glowing border
-        node = this.add.circle(px, py, 26, 0x8b5cf6, 0.10).setStrokeStyle(1.8, 0xa855f7, 0.35);
-      } else if (kind === 1) {
-        // Glowing magma/void fissure
-        node = this.add.rectangle(px, py, 42, 3.5, 0xf97316, 0.38).setRotation((i * 0.65) % Math.PI);
-      } else if (kind === 2) {
-        // Arcane luminous vegetation/crystal cluster
-        node = this.add.circle(px, py, 7, 0x10b981, 0.28).setStrokeStyle(1.2, 0x34d399, 0.45);
-      } else {
-        // Mystical torch brazier on dungeon floor
-        node = this.add.circle(px, py, 5.5, 0xf59e0b, 0.9).setStrokeStyle(1.5, 0xfef08a, 0.95);
-        this.torches.push({ x: px, y: py, node, seed: Math.random() * 10 });
-      }
-      node.setDepth(1);
-      this.groundProps.push(node);
+    for (let i = 0; i < 44; i++) {
+      const px = (Math.random() - 0.5) * 2200;
+      const py = (Math.random() - 0.5) * 1800;
+      const isTorch = i % 5 === 0;
+      const node = isTorch
+        ? this.add.sprite(px, py, 'biome_torch').play({ key: 'torch_burn', startFrame: i % 4 })
+        : this.add.image(px, py, 'decor_aethelgard', i % 6).setFlipX(i % 2 === 0);
+      if (isTorch) this.torches.push({ x: px, y: py, node, seed: Math.random() * 10 });
+      this.groundProps.push(node.setDepth(1));
     }
+  }
+
+  /** Cada bioma tem os próprios enfeites de chão. */
+  setDecor(key) {
+    for (const node of this.groundProps) {
+      if (node.texture.key.startsWith('decor_')) node.setTexture(key, node.frame.name);
+    }
+  }
+
+  /** Telas maiores mostram a mesma área com personagens maiores, em vez de encolher tudo. */
+  fitCamera() {
+    const { width, height } = this.scale;
+    this.cameras.main.setZoom(1.18 * Math.max(1, Math.min(width / 1280, height / 720)));
   }
 
   initEmittersAndDecalPool() {
@@ -132,7 +156,7 @@ export class GameScene extends Phaser.Scene {
     this.decalPool = [];
     this.decalPoolIndex = 0;
     for (let i = 0; i < 32; i++) {
-      const d = this.add.ellipse(-9999, -9999, 28, 20, 0x450a0a, 0).setDepth(2);
+      const d = this.add.image(-9999, -9999, 'decal_splat').setAlpha(0).setDepth(0.8);
       this.decalPool.push(d);
     }
 
@@ -214,11 +238,10 @@ export class GameScene extends Phaser.Scene {
     this.decalPoolIndex = (this.decalPoolIndex + 1) % this.decalPool.length;
 
     this.tweens.killTweensOf(decal);
-    const radius = 14 + Math.random() * 12;
     decal.setPosition(x, y);
-    decal.setSize(radius * 1.4, radius);
-    decal.setFillStyle(tint, 0.32);
-    decal.setAlpha(0.32);
+    decal.setScale(0.45 + Math.random() * 0.45).setFlipX(Math.random() < 0.5);
+    decal.setTint(tint);
+    decal.setAlpha(0.42);
 
     this.tweens.add({
       targets: decal,
@@ -229,6 +252,10 @@ export class GameScene extends Phaser.Scene {
   }
 
   cleanupListeners() {
+    if (this.onResizeBound) {
+      this.scale.off('resize', this.onResizeBound);
+      this.onResizeBound = null;
+    }
     if (this.onRestartBound) {
       window.removeEventListener('habey:start-run', this.onRestartBound);
       this.onRestartBound = null;
@@ -262,6 +289,9 @@ export class GameScene extends Phaser.Scene {
 
   setupInputs() {
     this.cleanupListeners();
+    document.activeElement?.blur();
+    this.input.keyboard.enableGlobalCapture();
+    this.events.once('shutdown', () => this.input.keyboard?.disableGlobalCapture());
 
     this.cursors = this.input.keyboard.createCursorKeys();
     this.keys = this.input.keyboard.addKeys({
@@ -270,21 +300,16 @@ export class GameScene extends Phaser.Scene {
       S: Phaser.Input.Keyboard.KeyCodes.S,
       D: Phaser.Input.Keyboard.KeyCodes.D,
       SPACE: Phaser.Input.Keyboard.KeyCodes.SPACE,
-      P: Phaser.Input.Keyboard.KeyCodes.P,
-      ESC: Phaser.Input.Keyboard.KeyCodes.ESC
+      P: Phaser.Input.Keyboard.KeyCodes.P
     });
 
     this.keys.P.on('down', () => {
       this.debugPanel.toggle();
     });
 
-    this.keys.ESC.on('down', () => {
-      uiManager.togglePause();
-    });
-
     this.keys.SPACE.on('down', () => {
-      if (!this.isPausedByDebug && !this.isPausedByLevelUp && !this.isGameOver) {
-        this.player.tryDash(performance.now());
+      if (!this.isPaused) {
+        this.player.tryDash(this.gameTimeMs);
       }
     });
 
@@ -296,13 +321,13 @@ export class GameScene extends Phaser.Scene {
     if (dashBtn) {
       dashBtn.onpointerdown = (e) => {
         e.stopPropagation();
-        if (!this.isPausedByDebug && !this.isPausedByLevelUp && !this.isGameOver) {
-          this.player.tryDash(performance.now());
+        if (!this.isPaused) {
+          this.player.tryDash(this.gameTimeMs);
         }
       };
       dashBtn.onclick = () => {
-        if (!this.isPausedByDebug && !this.isPausedByLevelUp && !this.isGameOver) {
-          this.player.tryDash(performance.now());
+        if (!this.isPaused) {
+          this.player.tryDash(this.gameTimeMs);
         }
       };
     }
@@ -358,8 +383,8 @@ export class GameScene extends Phaser.Scene {
   }
 
   getMovementInputVector() {
-    let ix = this.joystickVec.x;
-    let iy = this.joystickVec.y;
+    let ix = this.joystickVec.x + inputNavigator.stick.x;
+    let iy = this.joystickVec.y + inputNavigator.stick.y;
 
     if (this.cursors.left.isDown || this.keys.A.isDown) ix -= 1;
     if (this.cursors.right.isDown || this.keys.D.isDown) ix += 1;
@@ -367,6 +392,40 @@ export class GameScene extends Phaser.Scene {
     if (this.cursors.down.isDown || this.keys.S.isDown) iy += 1;
 
     return { x: ix, y: iy };
+  }
+
+  get isPaused() {
+    return this.isPausedByDebug || this.isPausedByLevelUp || this.isPausedManually || this.isGameOver;
+  }
+
+  /** Único lugar que para ou retoma a partida. Chame após mudar qualquer flag de pausa. */
+  syncPause() {
+    if (this.isPaused) this.physics.pause();
+    else this.physics.resume();
+
+    // No game over os efeitos visuais terminam normalmente; nas pausas tudo congela
+    // Nas janelas o teclado é da interface: espaço aciona botão e dá para digitar
+    if (this.isPaused) this.input.keyboard.disableGlobalCapture();
+    else this.input.keyboard.enableGlobalCapture();
+
+    const freezeEffects = this.isPaused && !this.isGameOver;
+    this.tweens.paused = freezeEffects;
+    this.time.paused = freezeEffects;
+  }
+
+  handleResize(width, height) {
+    this.floorTile?.setSize(width * 2, height * 2);
+    this.lightingSystem?.resize(width, height);
+    this.fitCamera();
+  }
+
+  /** Marca a partida como "zoeira": nada do que acontecer daqui em diante é salvo. */
+  enableZoeira() {
+    if (this.isZoeira) return false;
+    this.isZoeira = true;
+    saveManager.beginSandbox();
+    uiManager.setZoeira(true);
+    return true;
   }
 
   setBossAtmosphere(active, isMainBoss = false) {
@@ -391,27 +450,35 @@ export class GameScene extends Phaser.Scene {
   openNextLevelUp() {
     if (this.pendingLevelUps <= 0 || this.isGameOver) return;
     this.isPausedByLevelUp = true;
-    this.physics.pause();
+    this.syncPause();
     soundManager.playLevelUp();
     uiManager.openLevelUpModal();
   }
 
   onLevelUpChoiceCompleted() {
+    this.levelUpsDone += 1;
     this.pendingLevelUps = Math.max(0, this.pendingLevelUps - 1);
     if (this.pendingLevelUps > 0 && !this.isGameOver) {
       uiManager.openLevelUpModal();
       return;
     }
     this.isPausedByLevelUp = false;
-    if (!this.isPausedByDebug && !this.isGameOver) {
-      this.physics.resume();
-    }
+    this.syncPause();
+  }
+
+  handleVictory() {
+    this.finishRun(true);
   }
 
   handleGameOver() {
+    this.finishRun(false);
+  }
+
+  finishRun(victory) {
     if (this.isGameOver) return;
+    this.isVictory = victory;
     this.isGameOver = true;
-    this.physics.pause();
+    this.syncPause();
 
     saveManager.recordRunEnd({
       timeSeconds: this.runSeconds,
@@ -420,14 +487,33 @@ export class GameScene extends Phaser.Scene {
       goldEarned: this.player.goldEarned
     });
 
+    this.result = this.buildResult();
+    const isRecord = saveManager.recordResult(this.result);
     uiManager.showGameOverAnalytics();
+    this.events.emit('run:ended', { result: this.result, isRecord, isZoeira: this.isZoeira });
+  }
+
+  buildResult() {
+    const result = {
+      mode: this.daily ? 'daily' : 'normal',
+      dateKey: this.runDateKey,
+      characterId: this.player.characterData.id,
+      victory: this.isVictory,
+      clockSec: Math.floor(this.runSeconds),
+      timeSec: Math.floor(this.gameTimeMs / 1000),
+      level: this.player.level,
+      kills: this.player.kills,
+      bosses: this.player.bossesDefeated
+    };
+    return { ...result, score: computeScore(result) };
   }
 
   update(_time, deltaMs) {
-    if (this.isPausedByDebug || this.isPausedByLevelUp || this.isGameOver || this.isPausedManually) return;
+    if (this.isPaused) return;
 
-    const now = performance.now();
     const clampedDelta = Math.min(deltaMs, 64);
+    this.gameTimeMs += clampedDelta;
+    const now = this.gameTimeMs;
 
     // Advance main run clock ONLY when not locked by a Main Boss!
     if (!this.isTimerLockedByBoss) {
@@ -444,6 +530,7 @@ export class GameScene extends Phaser.Scene {
     this.player.update(now, clampedDelta, inputVec);
     this.updateGroundPropsAndWeather(clampedDelta);
     this.spawnSystem.update(now, clampedDelta, this.player, this.runSeconds);
+    this.biomes.update(clampedDelta, this.player, this.runSeconds);
     this.combatSystem.update(now, clampedDelta, this.player);
     this.gemManager.update(now, clampedDelta, this.player);
     this.floatingTextSystem?.update(clampedDelta);

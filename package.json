@@ -7,12 +7,16 @@
     "dev": "vite --port 5173",
     "build": "vite build",
     "preview": "vite preview --port 4173",
-    "sprites": "node tools/process_sprites.mjs",
+    "sprites": "node tools/art/build.mjs",
     "flux:generate": "python tools/flux_client.py",
     "balance": "node tools/validate_balance.mjs",
     "lint": "eslint src/",
     "qa:install": "playwright install chromium",
-    "qa": "node tools/qa_runner.mjs"
+    "qa": "npm run qa:e2e && npm run qa:regression",
+    "qa:e2e": "node tools/qa_runner.mjs",
+    "qa:regression": "node tools/qa_regression.mjs",
+    "sim": "node tools/sim_bot.mjs",
+    "jogar": "node tools/build_standalone.mjs"
   },
   "dependencies": {
     "phaser": "^3.80.1"

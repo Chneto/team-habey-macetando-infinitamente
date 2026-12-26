@@ -3,6 +3,10 @@ import AnimationSystem from './AnimationSystem.js';
 import saveManager from './SaveManager.js';
 import soundManager from './SoundManager.js';
 import ElementalReactionMatrix from './combat/ElementalReactionMatrix.js';
+import SupremeEffects, { EFFECTS } from './combat/SupremeEffects.js';
+
+// Projéteis eram 71% de todo o dano recebido no simulador
+const ENEMY_BOLT_DAMAGE = 0.55;
 
 export class CombatSystem {
   constructor(scene) {
@@ -13,6 +17,7 @@ export class CombatSystem {
     this.orbitalAngles = new Map();
     this.orbitalSprites = new Map();
     this.reactionDamageTotal = 0;
+    this.supremes = new SupremeEffects(this);
   }
 
   getProjectileVisualConfig(skill) {
@@ -96,13 +101,19 @@ export class CombatSystem {
     const enemies = this.scene.spawnSystem?.enemies || [];
     let best = null;
     let bestHp = -1;
+    let bestSq = Infinity;
     const maxSq = maxDist * maxDist;
     for (const e of enemies) {
       if (e.isDead || !e.sprite?.active) continue;
       const dx = e.sprite.x - x;
       const dy = e.sprite.y - y;
-      if (dx * dx + dy * dy <= maxSq && e.hp > bestHp) {
-        bestHp = e.hp;
+      const d2 = dx * dx + dy * dy;
+      if (d2 > maxSq) continue;
+      // Vida base do tipo, não a atual: senão todo alvo ferido é abandonado e ninguém morre
+      const toughness = e.typeData.hp;
+      if (toughness > bestHp || (toughness === bestHp && d2 < bestSq)) {
+        bestHp = toughness;
+        bestSq = d2;
         best = e;
       }
     }
@@ -162,7 +173,7 @@ export class CombatSystem {
         slot.cooldownTimer = slot.data.cooldown;
         this.castSkillFromOrigin(player.sprite.x, player.sprite.y, player, slot, timeMs, true);
 
-        // Spectral Clones fire exact copies of all active skills!
+        // Spectral Clones copy all active skills!
         for (const clone of player.clones) {
           if (clone.sprite?.active) {
             AnimationSystem.playCastAnimation(clone.sprite);
@@ -179,6 +190,8 @@ export class CombatSystem {
         this.orbitalSprites.delete(orbKey);
       }
     }
+
+    this.supremes.update();
 
     // 2. Update Player Projectiles
     const dtSec = deltaMs / 1000;
@@ -207,8 +220,26 @@ export class CombatSystem {
         p.vy = (dy / dist) * p.speed * 1.15;
       }
 
-      p.x += p.vx * dtSec;
-      p.y += p.vy * dtSec;
+      if (p.isSpiral) {
+        // Ciclone de Lâminas: gira em volta do mago, abrindo e fechando o raio
+        const prevX = p.x;
+        const prevY = p.y;
+        const life = p.elapsed / p.maxDuration;
+        const angle = p.spiralAngle + p.elapsed * 0.006;
+        const reach = 70 + 250 * Math.sin(Math.PI * life);
+        p.x = player.sprite.x + Math.cos(angle) * reach;
+        p.y = player.sprite.y + Math.sin(angle) * reach;
+        p.vx = (p.x - prevX) / (dtSec || 1);
+        p.vy = (p.y - prevY) / (dtSec || 1);
+        // Cada volta pode cortar de novo
+        if (p.elapsed >= (p.nextLapAt ?? 520)) {
+          p.nextLapAt = p.elapsed + 520;
+          p.hitSet.clear();
+        }
+      } else {
+        p.x += p.vx * dtSec;
+        p.y += p.vy * dtSec;
+      }
       p.sprite.setPosition(p.x, p.y);
       if (p.alignToVelocity) {
         p.sprite.setRotation(Math.atan2(p.vy, p.vx));
@@ -219,6 +250,7 @@ export class CombatSystem {
       // Vortex suction during flight
       if (p.isVortex) {
         this.pullEnemiesToward(p.x, p.y, p.aoeRadius * 1.25, 110 * dtSec);
+        if (EFFECTS[p.slotRef?.id]?.pullsGems) this.scene.gemManager?.attractGemsNear(p.x, p.y, p.aoeRadius * 1.5);
       }
 
       // Check collision with enemies & chests/cages/crystals
@@ -248,8 +280,11 @@ export class CombatSystem {
         this.triggerAoEExplosion(z.x, z.y, z.radius, z.damagePerTick, z.element, {
           slotRef: z.slotRef,
           slowPct: z.slowPct || 0,
+          isEcho: z.isEcho,
+          asReaction: z.asReaction,
           silent: true
         });
+        this.supremes.onZoneTick(z);
       }
     }
 
@@ -289,7 +324,7 @@ export class CombatSystem {
         lvlDmgScale *
         player.damageMult *
         (isSeismic ? 1.5 : 1.0) *
-        (isMainPlayer ? 1.0 : 0.65)
+        (isMainPlayer ? 1.0 : 0.35)
     );
 
     const extraLvlProj = Math.floor(lvl / 2);
@@ -299,7 +334,7 @@ export class CombatSystem {
 
     let target = null;
     if (skill.targeting === 'highest_hp') {
-      target = this.findHighestHpEnemy(ox, oy, 750);
+      target = this.findHighestHpEnemy(ox, oy, 450);
     } else if (skill.targeting === 'dense_cluster' || skill.targeting === 'lob_pool' || skill.targeting === 'sky_strike') {
       target = this.findDenseClusterEnemy(ox, oy, 680);
     } else {
@@ -311,7 +346,11 @@ export class CombatSystem {
     const baseAngle = Math.atan2(ty - oy, tx - ox);
 
     if (isMainPlayer) {
-      AnimationSystem.playCastAnimation(player.sprite);
+      // com várias armas o braço não parava: um gesto a cada 0,6 s já mostra que ele ataca
+      if (timeMs >= (this.nextCastPoseAt || 0)) {
+        this.nextCastPoseAt = timeMs + 600;
+        AnimationSystem.playCastAnimation(player.sprite);
+      }
 
       // Petrus 4-Arm Articulation & Every 4th Attack Seismic Megalith!
       if (player.fourArms.length > 0) {
@@ -327,6 +366,8 @@ export class CombatSystem {
         }
       }
     }
+
+    if (isMainPlayer) this.supremes.onCast(slot, { x: ox, y: oy, damage: baseDmg });
 
     // Handle specialized targeting modes
     if (skill.targeting === 'orbital') {
@@ -465,7 +506,9 @@ export class CombatSystem {
         aoeRadius: skill.targeting === 'dense_cluster' || skill.targeting === 'vortex' ? 85 * areaScale : 26 * areaScale,
         explodeOnHit: skill.targeting === 'dense_cluster' || skill.targeting === 'vortex',
         explodeOnExpire: skill.targeting === 'vortex',
-        isBoomerang: skill.targeting === 'boomerang',
+        isBoomerang: skill.targeting === 'boomerang' && skill.id !== 'evo_blade_cyclone',
+        isSpiral: skill.id === 'evo_blade_cyclone',
+        spiralAngle: baseAngle + (i * Math.PI * 2) / totalProjectiles,
         isVortex: skill.targeting === 'vortex',
         maxDuration: (skill.targeting === 'boomerang' ? 1750 : 1400) * player.durationMult,
         elapsed: 0,
@@ -480,7 +523,8 @@ export class CombatSystem {
     const startY = my - 150;
     const meteor = this.scene.add.image(startX, startY, 'proj_meteor').setDepth(18);
     meteor.setAlpha(this.getVfxAlpha(0.95));
-    meteor.setRotation(Math.atan2(my - startY, mx - startX));
+    // O desenho já aponta para baixo e para a esquerda (135 graus)
+    meteor.setRotation(Math.atan2(my - startY, mx - startX) - Math.PI * 0.75);
 
     // Subtle target shadow ring before impact
     const shadow = this.scene.add.circle(mx, my, radius * 0.35, 0xf97316, this.getVfxAlpha(0.25)).setDepth(4);
@@ -509,6 +553,8 @@ export class CombatSystem {
     const isFury = timeMs < player.furyBuffUntil;
     const count = Math.min(8, skill.projectiles + Math.floor(slot.level / 2) + player.extraProjectiles);
     const orbitRadius = 88 * skill.area * player.areaMult;
+    // Anel duplo: martelos alternam entre o anel de dentro e o de fora
+    const ringOf = (i) => (EFFECTS[slot.id]?.doubleRing && i % 2 ? orbitRadius * 1.7 : orbitRadius);
     const hammerScale = Math.min(2.3, 0.95 * skill.area * player.areaMult * (isFury ? 1.4 : 1.0));
     const prevAngle = this.orbitalAngles.get(slot.id) || 0;
     const nextAngle = prevAngle + (deltaMs / 1000) * 3.6;
@@ -532,8 +578,8 @@ export class CombatSystem {
 
     for (let i = 0; i < count; i++) {
       const ang = nextAngle + (i * Math.PI * 2) / count;
-      const hx = player.sprite.x + Math.cos(ang) * orbitRadius;
-      const hy = player.sprite.y + Math.sin(ang) * orbitRadius;
+      const hx = player.sprite.x + Math.cos(ang) * ringOf(i);
+      const hy = player.sprite.y + Math.sin(ang) * ringOf(i);
       const s = sprites[i];
       if (s && s.active) {
         s.setPosition(hx, hy);
@@ -549,12 +595,12 @@ export class CombatSystem {
     slot.orbitalTick = 0;
 
     const dmg = Math.round(skill.baseDamage * (1 + (slot.level - 1) * 0.2) * player.damageMult * 0.55);
-    const hitRadius = Math.round(34 * Math.min(1.8, player.areaMult));
+    const hitRadius = Math.round(34 * Math.min(1.8, player.areaMult) * (skill.stars ? skill.area : 1));
 
     for (let i = 0; i < count; i++) {
       const ang = nextAngle + (i * Math.PI * 2) / count;
-      const hx = player.sprite.x + Math.cos(ang) * orbitRadius;
-      const hy = player.sprite.y + Math.sin(ang) * orbitRadius;
+      const hx = player.sprite.x + Math.cos(ang) * ringOf(i);
+      const hy = player.sprite.y + Math.sin(ang) * ringOf(i);
 
       this.damageEnemiesInRadius(hx, hy, hitRadius, dmg, {
         element: skill.element,
@@ -589,7 +635,7 @@ export class CombatSystem {
     });
   }
 
-  castChainLightning(ox, oy, chainsCount, damage, maxJumps, element, slotRef, secondaryElement = null, petRef = null) {
+  castChainLightning(ox, oy, chainsCount, damage, maxJumps, element, slotRef, secondaryElement = null, petRef = null, isEcho = false, asReaction = false) {
     const enemies = this.scene.spawnSystem?.enemies || [];
     const visited = new Set();
     const totalChains = Math.max(1, Math.min(chainsCount || 1, 6));
@@ -661,7 +707,9 @@ export class CombatSystem {
           fromX: currX,
           fromY: currY,
           slotRef,
-          petRef
+          petRef,
+          isEcho,
+          asReaction
         });
 
         currX = tx;
@@ -699,7 +747,10 @@ export class CombatSystem {
           e.slowUntil = Math.max(e.slowUntil, timeMs + 2200);
         }
 
-        if (p.explodeOnHit) {
+        // Supremas e vórtices atravessam dezenas de alvos: sem intervalo, cada um detonaria todos os outros
+        const blastReady = !(p.isVortex || SupremeEffects.isSupreme(p.slotRef)) || timeMs >= (p.nextBlastAt || 0);
+        if (p.explodeOnHit && blastReady) {
+          p.nextBlastAt = timeMs + 250;
           this.triggerAoEExplosion(p.x, p.y, p.aoeRadius, p.damage, p.element, {
             slotRef: p.slotRef,
             petRef: p.petRef,
@@ -736,7 +787,7 @@ export class CombatSystem {
     if (!enemy || enemy.isDead || !enemy.sprite?.active) return 0;
 
     const player = this.scene.player;
-    const timeMs = options.timeMs || performance.now();
+    const timeMs = options.timeMs ?? this.scene.gameTimeMs;
 
     // Boss Reflector Shield check
     if (enemy.reflectShieldUntil && timeMs < enemy.reflectShieldUntil) {
@@ -753,8 +804,8 @@ export class CombatSystem {
     const armorMult = 1 + (enemy.armorReduction || 0) + (enemy.vulnerabilityBonus || 0);
 
     // Critical Hit calculation
-    let isCrit = Boolean(options.guaranteedCrit);
-    if (!isCrit && !options.isDot && player) {
+    let isCrit = Boolean(options.guaranteedCrit) || (!options.isDot && !options.isExact && SupremeEffects.guaranteesCrit(options.slotRef));
+    if (!isCrit && !options.isDot && !options.isExact && player) {
       isCrit = Math.random() < player.critChance;
     }
 
@@ -767,7 +818,9 @@ export class CombatSystem {
       }
     }
 
-    const finalDamage = Math.max(1, Math.round(rawDamage * elemMult * armorMult * critMult));
+    // isExact repete um dano já calculado (eco), sem aplicar os multiplicadores de novo
+    const hitDamage = Math.max(1, Math.round(options.isExact ? rawDamage : rawDamage * elemMult * armorMult * critMult));
+    const finalDamage = enemy.limitDamage ? enemy.limitDamage(hitDamage) : hitDamage;
     enemy.hp -= finalDamage;
 
     // Record DPS stats
@@ -775,7 +828,7 @@ export class CombatSystem {
       options.slotRef.totalDamage = (options.slotRef.totalDamage || 0) + finalDamage;
     } else if (options.petRef) {
       options.petRef.totalDamage = (options.petRef.totalDamage || 0) + finalDamage;
-    } else if (options.isReaction) {
+    } else if (options.isReaction || options.asReaction) {
       this.reactionDamageTotal += finalDamage;
     }
 
@@ -785,6 +838,7 @@ export class CombatSystem {
       AnimationSystem.triggerHitFlash(this.scene, enemy);
       soundManager.playHit(isCrit);
       if (enemy.sprite?.active) {
+        this.scene.impactFx?.burst(enemy.sprite.x, enemy.sprite.y, ELEMENTS[options.element]?.color || 0xfff3d0, isCrit ? 9 : 3);
         this.spawnDamageNumber(enemy.sprite.x, enemy.sprite.y, finalDamage, isCrit, incomingElem);
       }
     }
@@ -798,7 +852,11 @@ export class CombatSystem {
     }
 
     // Elemental Application & Cross-Reaction Check!
-    if (incomingElem && !options.isReaction) {
+    // Supremas acertam dezenas de alvos por segundo: reagem no máximo uma vez a cada 0,8 s
+    const mayReact = !SupremeEffects.isSupreme(options.slotRef) || this.supremes.ready(options.slotRef, 'reaction', 800);
+    if (incomingElem && !options.isReaction && !mayReact) {
+      enemy.applyElementStatus(incomingElem, timeMs);
+    } else if (incomingElem && !options.isReaction) {
       if (enemy.activeElement && (enemy.activeElement !== incomingElem || incomingElem === 'arcane')) {
         this.triggerElementalReaction(enemy, enemy.activeElement, incomingElem, finalDamage, timeMs);
       } else {
@@ -815,8 +873,15 @@ export class CombatSystem {
       }
     }
 
+    const isSupremeHit = SupremeEffects.isSupreme(options.slotRef);
+    if (isSupremeHit && !options.isEcho && !enemy.isDead && enemy.sprite?.active) {
+      this.supremes.onHit(options.slotRef, enemy, finalDamage);
+    }
+
     if (enemy.hp <= 0 && !enemy.isDead) {
+      const { x, y } = enemy.sprite;
       this.handleEnemyDeath(enemy, timeMs);
+      if (isSupremeHit) this.supremes.onKill(options.slotRef, x, y);
     }
 
     return finalDamage;
@@ -854,13 +919,15 @@ export class CombatSystem {
 
   triggerAoEExplosion(x, y, radius, damage, element, options = {}) {
     const color = options.color || ELEMENTS[element]?.color || 0xf97316;
-    const circle = this.scene.add.circle(x, y, radius, color, this.getVfxAlpha(0.38)).setDepth(11);
-    circle.setStrokeStyle(2, 0xffffff, this.getVfxAlpha(0.75));
+    const circle = this.scene.add.circle(x, y, radius, color, this.getVfxAlpha(0.26)).setDepth(11);
+    circle.setStrokeStyle(3, color, this.getVfxAlpha(0.85)).setScale(0.55);
+    if (!options.silent) this.scene.impactFx?.burst(x, y, color, 7);
     this.scene.tweens.add({
       targets: circle,
-      scale: 1.18,
+      scale: 1.06,
       alpha: 0,
-      duration: 220,
+      duration: 260,
+      ease: 'Cubic.easeOut',
       onComplete: () => circle.destroy()
     });
 
@@ -871,7 +938,9 @@ export class CombatSystem {
       slowPct: options.slowPct || 0,
       slotRef: options.slotRef,
       petRef: options.petRef,
-      isReaction: options.isReaction
+      isEcho: options.isEcho,
+      isReaction: options.isReaction,
+      asReaction: options.asReaction
     });
 
     this.scene.spawnSystem?.damageInteractablesNear(x, y, radius, damage);
@@ -880,7 +949,7 @@ export class CombatSystem {
   damageEnemiesInRadius(x, y, radius, damage, options = {}) {
     const enemies = this.scene.spawnSystem?.enemies || [];
     const rSq = radius * radius;
-    const now = performance.now();
+    const now = this.scene.gameTimeMs;
 
     for (let i = enemies.length - 1; i >= 0; i--) {
       const e = enemies[i];
@@ -930,6 +999,8 @@ export class CombatSystem {
     color,
     slowPct = 0,
     slotRef = null,
+    isEcho = false,
+    asReaction = false,
     withTotemSprite = false
   }) {
     const graphic = this.scene.add.circle(x, y, radius, color, this.getVfxAlpha(0.28)).setDepth(3);
@@ -949,6 +1020,8 @@ export class CombatSystem {
       element,
       slowPct,
       slotRef,
+      isEcho,
+      asReaction,
       graphic,
       totemSprite,
       elapsed: 0,
@@ -986,7 +1059,28 @@ export class CombatSystem {
     });
   }
 
-  fireBeamStrike(ox, oy, tx, ty, damage, element, petRef = null) {
+  /** Raiz disparada por um totem da Fúria de Gaia. */
+  fireRootShot(slot, x, y, angle, damage) {
+    const speed = 420;
+    const sprite = this.scene.add.image(x, y, 'proj_thorn').setDepth(14).setRotation(angle).setScale(1.3);
+    sprite.setAlpha(this.getVfxAlpha(0.95));
+    this.playerProjectiles.push({
+      sprite, x, y, speed, damage,
+      vx: Math.cos(angle) * speed,
+      vy: Math.sin(angle) * speed,
+      alignToVelocity: true,
+      element: slot.data.element,
+      knockback: 60,
+      pierceRemaining: 4,
+      aoeRadius: 26,
+      maxDuration: 900,
+      elapsed: 0,
+      hitSet: new Set(),
+      slotRef: slot
+    });
+  }
+
+  fireBeamStrike(ox, oy, tx, ty, damage, element, petRef = null, visualOnly = false) {
     const color = ELEMENTS[element]?.color || 0x38bdf8;
     const line = this.scene.add
       .line(0, 0, ox, oy, tx, ty, color, this.getVfxAlpha(0.88))
@@ -999,7 +1093,7 @@ export class CombatSystem {
       duration: 160,
       onComplete: () => line.destroy()
     });
-    this.damageEnemiesInRadius(tx, ty, 38, damage, { element, petRef });
+    if (!visualOnly) this.damageEnemiesInRadius(tx, ty, 38, damage, { element, petRef });
   }
 
   spawnEnemyProjectile(ox, oy, tx, ty, speed, damage, color = 0xef4444) {
@@ -1014,7 +1108,7 @@ export class CombatSystem {
       y: oy,
       vx: Math.cos(angle) * speed,
       vy: Math.sin(angle) * speed,
-      damage,
+      damage: Math.max(1, Math.round(damage * ENEMY_BOLT_DAMAGE)),
       elapsed: 0
     });
   }
@@ -1037,7 +1131,7 @@ export class CombatSystem {
       color: 0xfacc15
     });
     const enemies = this.scene.spawnSystem?.enemies || [];
-    const now = performance.now();
+    const now = this.scene.gameTimeMs;
     for (const e of enemies) {
       if (!e.isDead && e.sprite?.active && Math.hypot(e.sprite.x - x, e.sprite.y - y) <= 135) {
         e.applyStun(1100, now);
@@ -1070,7 +1164,7 @@ export class CombatSystem {
     const scatterX = (Math.random() - 0.5) * 20;
     const scatterY = (Math.random() - 0.5) * 10;
     const color = isCrit ? '#fde047' : '#ffffff';
-    const textStr = isCrit ? `💥${amount}` : `${amount}`;
+    const textStr = isCrit ? `${amount}!` : `${amount}`;
     const fontSize = isCrit ? '15px' : '12px';
     const txt = this.scene.add
       .text(x + scatterX, y - 14 + scatterY, textStr, {
