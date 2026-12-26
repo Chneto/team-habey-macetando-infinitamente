@@ -1,4 +1,4 @@
-import { BIOME_ENTER_LINES, BIOME_FRAGMENTS, BOSS_LINES, MAGE_LINES } from '../config/storyData.js';
+import { BIOME_ENTER_LINES, BIOME_FRAGMENTS, BOSS_LINES, MAGE_LINES, MILESTONE_LINES } from '../config/storyData.js';
 import saveManager from './SaveManager.js';
 import soundManager from './SoundManager.js';
 
@@ -71,6 +71,13 @@ export class StorySystem {
   bossDefeated(boss) {
     const line = BOSS_LINES[boss.typeData?.id]?.defeat;
     if (line) this.talk([line, this.voiceOf(boss)]);
+  }
+
+  /** Comentário do mago, uma vez por partida, na fila. Durante um Arconte ele tem mais com que se preocupar. */
+  remark(moment) {
+    if (this.met.has(moment) || BOSS_LINES[this.scene.spawnSystem.getActiveBoss()?.typeData?.id]) return;
+    this.met.add(moment);
+    this.queue.push([MILESTONE_LINES[this.scene.player.characterData.id][moment]]);
   }
 
   dropPage(player) {

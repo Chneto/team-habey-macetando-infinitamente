@@ -300,6 +300,7 @@ export class Player {
   }
 
   applyEvolutionOrFusion(recipe) {
+    this.scene.story?.remark('evolution');
     if (recipe.type === 'fusion') {
       const dmgA = this.activeSkills.get(recipe.activeAId)?.totalDamage || 0;
       const dmgB = this.activeSkills.get(recipe.activeBId)?.totalDamage || 0;
@@ -372,7 +373,7 @@ export class Player {
     this.dashVx = (this.lastMoveDir.x / len) * dashSpeed;
     this.dashVy = (this.lastMoveDir.y / len) * dashSpeed;
 
-    soundManager.playDash();
+    soundManager.playDash(this.characterData.element);
     this.scene.combatSystem?.heroSkills.onDash();
     this.ghostTimer = 0;
     this.scene.impactFx?.puff(this.sprite.x, this.sprite.y + 24, 7);
