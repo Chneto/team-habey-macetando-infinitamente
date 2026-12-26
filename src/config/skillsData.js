@@ -214,7 +214,7 @@ export const ACTIVE_SKILLS = [
     targeting: 'vortex',
     icon: '🔮',
     baseDamage: 25,
-    cooldown: 1900,
+    cooldown: 1600,
     projectiles: 1,
     speed: 260,
     knockback: -120,

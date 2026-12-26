@@ -255,7 +255,7 @@ export const CHARACTERS_DATA = [
     stats: {
       hp: 95,
       speedMult: 1.05,
-      damageMult: 0.90,
+      damageMult: 1.00,
       armor: 0,
       knockbackMult: 1.00,
       critChance: 0.05,
@@ -332,10 +332,10 @@ export const CHARACTERS_DATA = [
     starterSkillId: 'acid_flask',
     starterSkillName: 'Frasco Ácido (Veneno)',
     stats: {
-      hp: 125,
+      hp: 140,
       speedMult: 1.00,
       damageMult: 1.00,
-      armor: 0.05,
+      armor: 0.10,
       knockbackMult: 1.00,
       critChance: 0.05,
       attackSpeedMult: 1.00,
