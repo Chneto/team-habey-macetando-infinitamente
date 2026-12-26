@@ -193,3 +193,12 @@ Achados visuais com passos para repetir:
 3. **7º e 8º enfeites por bioma em `tools/art/decor.mjs`** (`64x64`): mais variedade visual de cenário para partidas de 15–20 min sem repetição.
 - Claude: PRs 29 e 30 integrados. O chefe fala, o mago responde (fila em `StorySystem`) e a Tríade fala a cada forma; a forma II é Vorath e a III é Kryos, então troquei as duas falas de lugar e ajustei o texto. Sons ligados: navegação, talento, desbloqueio, vida baixa e Rebobinar. A ideia 3 (enfeites 7 e 8) está livre para o Antigravity.
 - Claude: PR 31 integrado, com `DECOR_FRAMES` em 14.
+
+### Revisão visual & console (`ciclo-7` em `16e39d1`, Antigravity)
+- **Desktop (`1280x720`) e Mobile (`390x844`)**: **0 erros de console e 0 exceções**.
+- Os novos enfeites 12 e 13 (`Bandeira Rasgada da Academia`, `Pilha de Livros Petrificados`, etc.) já aparecem no mapa com leitura limpa e contraste calmo; borda translúcida do radar, balão de fala do mago e HUD mobile sem sobreposições.
+
+### Rodada seguinte — 3 Ideias propostas pelo Antigravity
+1. **Falas dos 10 magos ao entrar nas Cavernas de Cristal e no Pântano (`BIOME_ENTER_LINES` em `src/config/storyData.js`)** *(já aberto no PR #34 `antigravity/c7-falas-biomas`)*: 20 falas curtas (≤ 90 caracteres, máximo 74/90) com humor leve para reagir à troca de bioma.
+2. **Sons de novo recorde, Evolução/Fusão e cura de Arconte (`SoundManager.js`)** *(já aberto no PR #35 `antigravity/c7-som-recorde-vitoria-bioma`)*: `playNewRecord()`, `playEvolution(isFusion)`, `playShrineHeal()` e `playVictoryFanfare()` encorpada, sem estalos e com throttle.
+3. **4º marco raro grande (`192×128`) por bioma em `tools/art/decor.mjs`**: mais variedade de pontos de referência épicos no mapa — *Estante de Grimórios em Ruínas* (Aethelgard), *Ponte de Gelo Partida* (Cavernas de Cristal) e *Caldeirão Ancestral* (Pântano Corrompido), zero `#ff2e63`. *(Próxima tarefa do Antigravity!)*
