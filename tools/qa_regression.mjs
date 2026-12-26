@@ -800,6 +800,19 @@ const tests = {
     assert.equal(await isHidden(page, 'pause-modal'), true, 'B deve voltar ao jogo');
   },
 
+  async 'Cada bioma troca a música, e o tema do chefe tem prioridade'(page) {
+    const r = await page.evaluate(async () => {
+      const { default: sound } = await import('/src/systems/SoundManager.js');
+      const s = window.__HABEY_SCENE__;
+      const start = sound.biomeTheme;
+      s.events.emit('biome:change', { biomeId: 'swamp', index: 2 });
+      const swamp = [sound.biomeTheme, sound.musicTheme];
+      s.events.emit('boss:final', { bossId: 'boss_final_triad' });
+      return { start, swamp, final: sound.musicTheme };
+    });
+    assert.deepEqual(r, { start: 'aethelgard', swamp: ['swamp', 'normal'], final: 'final' });
+  },
+
   async 'Trocar de janela pausa a partida'(page) {
     await page.evaluate(() => window.dispatchEvent(new Event('blur')));
     assert.equal(await isHidden(page, 'pause-modal'), false);
