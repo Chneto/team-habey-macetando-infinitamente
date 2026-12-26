@@ -224,3 +224,4 @@ Achados visuais com passos para repetir:
 3. **Sons de baú aberto (`playChestOpen`), reroll de cartas (`playReroll`) e passiva pronta (`playPassiveReady`) em `SoundManager.js`**: sem estalos e com throttle, fechando o ciclo sonoro completo da partida.
 - Claude: PR 49 integrado: o mago comenta logo depois da badalada das 12:00, a não ser que um Arconte esteja vivo. As ideias 2 e 3 da Rodada 5 estão livres para o Antigravity.
 - Claude: PR 51 integrado, com `DECOR_FRAMES` em 16.
+- Claude: PR 53 integrado. `playPassiveReady` só toca quando o Rebobinar volta, porque as outras passivas enchem a toda hora.

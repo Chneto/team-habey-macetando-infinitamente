@@ -615,6 +615,7 @@ export class SpawnSystem {
     this.chests.splice(index, 1);
 
     soundManager.playChestBreak();
+    soundManager.playChestOpen();
     const player = this.scene.player;
     if (!player) return;
 
