@@ -145,8 +145,25 @@ class SoundManager {
   }
 
   playReaction() {
-    this.playTone({ freq: 260, endFreq: 680, duration: 0.16, type: 'sawtooth', volume: 0.14 });
-    this.playTone({ freq: 520, endFreq: 880, duration: 0.22, type: 'triangle', volume: 0.12, delay: 0.05 });
+    const now = performance.now();
+    if (now - (this.lastReactionTime || 0) < 120) return;
+    if (now - (this.lastReactionTime || 0) < 900) {
+      this.reactionCombo = Math.min(5, (this.reactionCombo || 0) + 1);
+    } else {
+      this.reactionCombo = 0;
+    }
+    this.lastReactionTime = now;
+    const pitch = 1 + this.reactionCombo * 0.06;
+    this.playTone({ freq: 260 * pitch, endFreq: 680 * pitch, duration: 0.16, type: 'sawtooth', volume: 0.12 });
+    this.playTone({ freq: 520 * pitch, endFreq: 880 * pitch, duration: 0.22, type: 'triangle', volume: 0.1, delay: 0.05 });
+  }
+
+  playLoreFound() {
+    // Harpa arcana curta ao descobrir um fragmento de história no mapa
+    const notes = [440, 554.37, 659.25, 880];
+    notes.forEach((n, idx) => {
+      this.playTone({ freq: n, endFreq: n * 1.01, duration: 0.24, type: 'sine', volume: 0.095, delay: idx * 0.065, attack: 0.012 });
+    });
   }
 
   playDash() {
