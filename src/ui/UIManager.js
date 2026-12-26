@@ -288,14 +288,14 @@ export class UIManager {
       scene.syncPause();
       this.updatePauseModalStats();
       a11yModalManager.open(pauseModal, document.getElementById('btn-pause-game'));
-      soundManager.playButtonClick();
+      soundManager.playPauseToggle(true);
     } else {
       a11yModalManager.close(pauseModal);
       if (scene) {
         scene.isPausedManually = false;
         scene.syncPause();
       }
-      soundManager.playButtonClick();
+      soundManager.playPauseToggle(false);
     }
   }
 
@@ -359,6 +359,7 @@ export class UIManager {
       const text = buildShareText(this.scene.result);
       try {
         await navigator.clipboard.writeText(text);
+        soundManager.playCodeCopy();
         btn.innerHTML = `${icon('check')}Copiado`;
       } catch (_err) {
         window.prompt('Copie o resultado:', text);
@@ -376,7 +377,8 @@ export class UIManager {
 
   renderCharacterGrid() {
     const grid = $('char-grid');
-    this.previewId = saveManager.getSelectedCharacterId();
+    // O menu pode se desenhar duas vezes ao voltar da partida: a escolha já feita continua valendo
+    this.previewId ??= saveManager.getSelectedCharacterId();
     if (!grid.childElementCount) {
       for (const char of CHARACTERS_DATA) {
         const card = document.createElement('button');

@@ -619,6 +619,44 @@ const tests = {
     assert.deepEqual(out, { horde: true, early: 0, reading: true, lore: true, all: true });
   },
 
+  async 'História: comenta o primeiro Arconte derrotado e a matilha de seis; pausa tem dois sons'(page) {
+    assert(await greet(page), 'a fala de abertura não apareceu');
+    const out = await page.evaluate(async () => {
+      const { ARCHON_AND_PACK_LINES, BOSS_LINES, MAGE_LINES, MILESTONE_LINES } = await import('/src/config/storyData.js');
+      const { soundManager } = await import('/src/systems/SoundManager.js');
+      const s = window.__HABEY_SCENE__;
+      s.isPausedByDebug = true;
+      s.syncPause();
+      const { spawnSystem: q } = s;
+      q.killAllEnemiesOnScreen(false);
+      const id = s.player.characterData.id;
+      const mine = ARCHON_AND_PACK_LINES[id];
+      const heard = [];
+      const speak = s.uiManager.speak;
+      s.uiManager.speak = function (text, who) { heard.push(text); speak.call(this, text, who); };
+      for (let i = 0; i < 2; i++) {
+        q.spawnMainBossNow('boss_malakor_ash_titan');
+        q.onEnemyKilled(q.getActiveBoss());
+        for (let k = 0; k < 3; k++) s.story.update(5000, s.player);
+      }
+      for (let i = 0; i < 40; i++) {
+        const cage = q.spawnPetCageNearPlayer();
+        q.breakPetCage(q.cages.indexOf(cage));
+      }
+      for (let k = 0; k < 4; k++) s.story.update(5000, s.player);
+      delete s.uiManager.speak;
+      const paused = [];
+      soundManager.playPauseToggle = (on) => paused.push(on);
+      s.uiManager.togglePause(true);
+      s.uiManager.togglePause(false);
+      const { defeat } = BOSS_LINES.boss_malakor_ash_titan;
+      const all = Object.keys(MAGE_LINES).every((m) => ARCHON_AND_PACK_LINES[m]?.archonDown && ARCHON_AND_PACK_LINES[m].fullPack);
+      return { ok: JSON.stringify(heard) === JSON.stringify([defeat, mine.archonDown, defeat, MILESTONE_LINES[id].petRescue, mine.fullPack]), heard, paused, all };
+    });
+    assert(out.ok, out.heard.join(' | '));
+    assert.deepEqual([out.paused, out.all], [[true, false], true]);
+  },
+
   async 'História: fala, página perdida guardada e Grimório na frente da pausa'(page) {
     assert(await greet(page), 'a fala de abertura não apareceu');
     const read = await page.evaluate(() => {
@@ -1332,6 +1370,8 @@ const tests = {
     await page.focus('.char-card[data-char-id="petrus"]');
     await page.keyboard.press('ArrowRight');
     await page.keyboard.press('Enter');
+    // a cena do menu termina de abrir depois do clique e desenha o elenco outra vez
+    await page.evaluate(() => window.__HABEY_GAME__.scene.getScene('GameScene').uiManager.renderMainMenu());
     const look = () => page.evaluate(async () => {
       const { default: save } = await import('/src/systems/SaveManager.js');
       const visible = (id) => !document.getElementById(id).classList.contains('hidden');

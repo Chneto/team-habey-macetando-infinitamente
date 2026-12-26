@@ -325,6 +325,49 @@ export const HORDE_AND_LORE_LINES = {
   }
 };
 
+export const ARCHON_AND_PACK_LINES = {
+  petrus: {
+    archonDown: 'Um Arconte a menos! Essa cura caiu melhor que almoço de pedreiro.',
+    fullPack: 'Seis pets no time! Agora sim o Team Habey parece um exército!'
+  },
+  ignis: {
+    archonDown: 'Arconte derretido com sucesso! Quem é o próximo na fila?',
+    fullPack: 'Seis mascotes correndo comigo! Cuidado pra ninguém torrar o rabo!'
+  },
+  crya: {
+    archonDown: 'Um Arconte derrubado com classe. Fôlego renovado para o próximo.',
+    fullPack: 'Seis guardiões em formação. Equipe completa e impecável.'
+  },
+  volt: {
+    archonDown: 'Arconte no chão! Recarreguei as pilhas e já estou pronto pra outra!',
+    fullPack: 'Seis pets a mil por hora! A horda não vai saber pra onde olhar!'
+  },
+  sylas: {
+    archonDown: 'O Arconte caiu e a mata respirou aliviada. Seguimos fortes!',
+    fullPack: 'Matilha completa com seis! Agora ninguém encosta na gente!'
+  },
+  zephyr: {
+    archonDown: 'Menos um Arconte no caminho. Fôlego novo e vento a favor!',
+    fullPack: 'Seis aliados voando ao meu lado! O furacão ganhou reforço!'
+  },
+  nyx: {
+    archonDown: 'Arconte absorvido pelo silêncio. O selo ficou bem mais leve.',
+    fullPack: 'Seis criaturas seguindo o vazio. Até que faz boa companhia.'
+  },
+  solarius: {
+    archonDown: 'Um Arconte tombou perante a aurora! A vitória está mais perto!',
+    fullPack: 'Seis guardiões sob a luz do sol! Nenhum mal resiste a essa guarda!'
+  },
+  alchemius: {
+    archonDown: 'Arconte neutralizado! E essa cura espontânea deu um ótimo tônico!',
+    fullPack: 'Seis assistentes de laboratório! Prometo lembrar o nome de todos!'
+  },
+  chronos: {
+    archonDown: 'Arconte encerrado dentro do prazo. Ganhei fôlego extra no relógio.',
+    fullPack: 'Seis aliados sincronizados. Linha do tempo operando em capacidade máxima.'
+  }
+};
+
 export default {
   STORY_OVERVIEW,
   MAGE_LINES,
@@ -333,5 +376,6 @@ export default {
   BIOME_ENTER_LINES,
   MILESTONE_LINES,
   ECLIPSE_12M_LINES,
-  HORDE_AND_LORE_LINES
+  HORDE_AND_LORE_LINES,
+  ARCHON_AND_PACK_LINES
 };

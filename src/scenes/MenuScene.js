@@ -109,6 +109,7 @@ export class MenuScene extends Phaser.Scene {
     const menuScreen = document.getElementById('menu-screen');
     if (menuScreen) menuScreen.classList.add('hidden');
 
+    uiManager.previewId = null;
     const selectedCharId = saveManager.getSelectedCharacterId();
     this.scene.start('GameScene', { characterId: selectedCharId, daily });
   }

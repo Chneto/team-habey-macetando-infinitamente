@@ -1,4 +1,4 @@
-import { BIOME_ENTER_LINES, BIOME_FRAGMENTS, BOSS_LINES, ECLIPSE_12M_LINES, HORDE_AND_LORE_LINES, MAGE_LINES, MILESTONE_LINES } from '../config/storyData.js';
+import { ARCHON_AND_PACK_LINES, BIOME_ENTER_LINES, BIOME_FRAGMENTS, BOSS_LINES, ECLIPSE_12M_LINES, HORDE_AND_LORE_LINES, MAGE_LINES, MILESTONE_LINES } from '../config/storyData.js';
 import { ECLIPSE_SEC } from './RunResult.js';
 import saveManager from './SaveManager.js';
 import soundManager from './SoundManager.js';
@@ -79,7 +79,9 @@ export class StorySystem {
 
   bossDefeated(boss) {
     const line = BOSS_LINES[boss.typeData?.id]?.defeat;
-    if (line) this.talk([line, this.voiceOf(boss)]);
+    if (!line) return;
+    this.talk([line, this.voiceOf(boss)]);
+    this.remark('archonDown');
   }
 
   /** Comentário do mago, uma vez por partida (ou por `key`), na fila. Durante um Arconte ele tem mais com que se preocupar. */
@@ -87,7 +89,8 @@ export class StorySystem {
     if (this.met.has(key) || BOSS_LINES[this.scene.spawnSystem.getActiveBoss()?.typeData?.id]) return;
     this.met.add(key);
     const { id } = this.scene.player.characterData;
-    this.queue.push([MILESTONE_LINES[id][moment] || HORDE_AND_LORE_LINES[id][moment]]);
+    const lines = { ...MILESTONE_LINES[id], ...HORDE_AND_LORE_LINES[id], ...ARCHON_AND_PACK_LINES[id] };
+    this.queue.push([lines[moment]]);
   }
 
   dropPage(player) {
