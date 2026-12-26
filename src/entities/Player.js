@@ -544,7 +544,7 @@ export class Player {
 
     // Arranca e freia em poucos quadros: responde na hora, mas com peso
     if (!this.isDashing) {
-      const grip = Math.min(1, deltaMs / (vx || vy ? 45 : 70));
+      const grip = Math.min(1, deltaMs / (vx || vy ? 26 : 45));
       this.moveVel.x += (vx - this.moveVel.x) * grip;
       this.moveVel.y += (vy - this.moveVel.y) * grip;
       if (Math.hypot(this.moveVel.x, this.moveVel.y) < 4) this.moveVel = { x: 0, y: 0 };
