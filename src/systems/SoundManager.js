@@ -9,6 +9,7 @@ class SoundManager {
     this.musicStep = 0;
     this.musicIntensity = 0;
     this.musicTheme = 'normal';
+    this.biomeTheme = 'aethelgard';
     this.musicPaused = false;
   }
 
@@ -239,9 +240,35 @@ class SoundManager {
     this.musicTheme = theme || 'normal';
   }
 
+  setBiomeTheme(biomeId = 'aethelgard') {
+    this.biomeTheme = biomeId || 'aethelgard';
+  }
+
+  playBiomeTransition(biomeId = 'aethelgard') {
+    const chords = {
+      aethelgard: [293.66, 349.23, 440.0],
+      crystal: [369.99, 493.88, 739.99],
+      swamp: [196.0, 207.65, 293.66]
+    };
+    const notes = chords[biomeId] || chords.aethelgard;
+    notes.forEach((freq, idx) => {
+      this.playTone({
+        freq,
+        endFreq: freq * 1.02,
+        duration: 0.28,
+        type: biomeId === 'crystal' ? 'sine' : 'triangle',
+        volume: 0.11,
+        delay: idx * 0.08
+      });
+    });
+  }
+
   scheduleNextMusicBeat() {
     const isBoss = this.musicTheme !== 'normal';
-    const baseMs = this.musicTheme === 'final' ? 210 : (isBoss ? 240 : Math.round(370 - this.musicIntensity * 130));
+    const biomeTempoOffset = this.biomeTheme === 'crystal' ? -20 : (this.biomeTheme === 'swamp' ? 35 : 0);
+    const baseMs = this.musicTheme === 'final'
+      ? 210
+      : (isBoss ? 240 : Math.max(195, Math.round(370 + biomeTempoOffset - this.musicIntensity * 130)));
     this.musicTimer = setTimeout(() => {
       if (!this.musicTimer) return;
       this.playMusicStep();
@@ -254,10 +281,13 @@ class SoundManager {
     if (!this.ctx || this.ctx.state !== 'running') return;
 
     const step = this.musicStep++;
-    const theme = this.musicTheme;
+    const theme = this.musicTheme === 'normal' ? (this.biomeTheme || 'aethelgard') : this.musicTheme;
 
-    // Dark-fantasy scales (Hz): D minor / Phrygian / Boss diminished
+    // Dark-fantasy scales (Hz): 3 biomes + 4 boss themes
     const scales = {
+      aethelgard: [146.83, 174.61, 220.0, 233.08, 293.66, 329.63, 349.23, 440.0],
+      crystal: [185.0, 220.0, 246.94, 277.18, 369.99, 440.0, 493.88, 554.37],
+      swamp: [130.81, 138.59, 174.61, 196.0, 207.65, 261.63, 277.18, 311.13],
       normal: [146.83, 174.61, 220.0, 233.08, 293.66, 329.63, 349.23, 440.0],
       boss: [130.81, 138.59, 164.81, 196.0, 207.65, 246.94, 261.63, 311.13],
       malakor: [110.0, 116.54, 146.83, 164.81, 220.0, 233.08, 293.66, 329.63],
@@ -265,29 +295,29 @@ class SoundManager {
       kryos: [164.81, 196.0, 220.0, 246.94, 329.63, 392.0, 440.0, 493.88],
       final: [110.0, 130.81, 146.83, 164.81, 196.0, 220.0, 261.63, 329.63]
     };
-    const scale = scales[theme] || scales.normal;
-    const bassPattern = [0, 0, 2, 1, 0, 3, 2, 1];
-    const leadPattern = [4, 5, 7, 5, 6, 4, 3, 5];
+    const scale = scales[theme] || scales.aethelgard;
+    const bassPattern = theme === 'swamp' ? [0, 1, 0, 3, 0, 1, 2, 0] : [0, 0, 2, 1, 0, 3, 2, 1];
+    const leadPattern = theme === 'crystal' ? [4, 7, 5, 6, 7, 5, 4, 6] : [4, 5, 7, 5, 6, 4, 3, 5];
 
     // Layer 1: Bass pulse (always active)
     if (step % 2 === 0 || theme === 'final') {
       const bIdx = bassPattern[(step >> 1) % bassPattern.length];
       this.playTone({
         freq: scale[bIdx] * 0.5,
-        duration: 0.16,
-        type: theme === 'normal' ? 'triangle' : 'sawtooth',
-        volume: 0.045 + this.musicIntensity * 0.025
+        duration: theme === 'swamp' ? 0.22 : 0.16,
+        type: this.musicTheme === 'normal' ? (theme === 'swamp' ? 'sawtooth' : 'triangle') : 'sawtooth',
+        volume: 0.042 + this.musicIntensity * 0.025
       });
     }
 
-    // Layer 2: Arcane arpeggio (kicks in above 20% intensity or during bosses)
-    if (this.musicIntensity >= 0.2 || theme !== 'normal') {
+    // Layer 2: Biome/Boss arpeggio (kicks in above 15% intensity, in crystal/swamp, or during bosses)
+    if (this.musicIntensity >= 0.15 || theme === 'crystal' || theme === 'swamp' || this.musicTheme !== 'normal') {
       const lIdx = leadPattern[step % leadPattern.length];
       this.playTone({
-        freq: scale[lIdx],
-        duration: 0.13,
-        type: theme === 'kryos' ? 'sine' : 'triangle',
-        volume: 0.03 + this.musicIntensity * 0.028
+        freq: scale[lIdx] * (theme === 'crystal' ? 1.5 : 1.0),
+        duration: theme === 'crystal' ? 0.18 : 0.13,
+        type: theme === 'kryos' || theme === 'crystal' ? 'sine' : 'triangle',
+        volume: 0.028 + this.musicIntensity * 0.026
       });
     }
 
