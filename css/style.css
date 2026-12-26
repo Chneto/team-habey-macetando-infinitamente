@@ -793,6 +793,7 @@ kbd {
 }
 
 .gameover-quote {
+  white-space: pre-line;
   margin-bottom: 12px;
   font: 400 22px/1.25 var(--display);
   color: var(--gold);

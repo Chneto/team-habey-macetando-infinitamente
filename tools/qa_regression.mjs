@@ -502,11 +502,11 @@ const tests = {
     assert(out.marked, 'a exclusiva mostra o retrato do dono');
   },
 
-  async 'História: Desafio do Dia e Tríade têm fala própria'(page) {
+  async 'História: o chefe fala, o mago responde, e a Tríade muda o discurso a cada forma'(page) {
     await startDaily(page);
     await page.waitForFunction(() => window.__HABEY_SCENE__.story.greeted, null, { timeout: 15000 });
     const out = await page.evaluate(async () => {
-      const { MAGE_LINES } = await import('/src/config/storyData.js');
+      const { BOSS_LINES, MAGE_LINES } = await import('/src/config/storyData.js');
       const s = window.__HABEY_SCENE__;
       s.isPausedByDebug = true;
       s.syncPause();
@@ -514,12 +514,24 @@ const tests = {
       const lines = MAGE_LINES[s.player.characterData.id];
       const daily = said() === lines.dailyOpening;
       s.spawnSystem.killAllEnemiesOnScreen(false);
+      s.spawnSystem.spawnMainBossNow('boss_kryos_eternal_winter');
+      s.story.update(16, s.player);
+      const intro = said() === BOSS_LINES.boss_kryos_eternal_winter.intro;
+      s.story.update(5000, s.player);
+      const reply = said() === lines.bosses.boss_kryos_eternal_winter;
+      s.spawnSystem.onEnemyKilled(s.spawnSystem.getActiveBoss());
+      const defeat = said() === BOSS_LINES.boss_kryos_eternal_winter.defeat;
       s.spawnSystem.spawnFinalBossNow();
       s.story.update(16, s.player);
+      s.story.update(5000, s.player);
+      const triad = said() === lines.bosses.boss_final_triad;
+      s.spawnSystem.getActiveBoss().assumeForm(1);
+      s.story.update(16, s.player);
+      const phase2 = said() === BOSS_LINES.boss_final_triad.phase2;
       const all = Object.values(MAGE_LINES).every((l) => l.dailyOpening && Object.keys(l.bosses).length === 4);
-      return { daily, triad: said() === lines.bosses.boss_final_triad, all };
+      return { daily, intro, reply, defeat, triad, phase2, all };
     });
-    assert.deepEqual(out, { daily: true, triad: true, all: true });
+    assert.deepEqual(out, { daily: true, intro: true, reply: true, defeat: true, triad: true, phase2: true, all: true });
   },
 
   async 'História: fala, página perdida guardada e Grimório na frente da pausa'(page) {

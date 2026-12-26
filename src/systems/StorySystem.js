@@ -1,4 +1,4 @@
-import { BIOME_FRAGMENTS, MAGE_LINES } from '../config/storyData.js';
+import { BIOME_FRAGMENTS, BOSS_LINES, MAGE_LINES } from '../config/storyData.js';
 import saveManager from './SaveManager.js';
 import soundManager from './SoundManager.js';
 
@@ -16,6 +16,7 @@ export class StorySystem {
     this.lines = MAGE_LINES[scene.player.characterData.id];
     this.greeted = false;
     this.met = new Set();
+    this.queue = [];
     this.page = null;
     this.timer = FIRST_PAGE_MS;
   }
@@ -24,22 +25,45 @@ export class StorySystem {
     this.scene.uiManager?.tickSpeech(deltaMs);
     if (!this.greeted && this.scene.gameTimeMs > 1500) {
       this.greeted = true;
-      this.say(this.scene.daily ? this.lines.dailyOpening : this.lines.opening);
+      this.talk([this.scene.daily ? this.lines.dailyOpening : this.lines.opening]);
     }
 
     const boss = this.scene.spawnSystem.getActiveBoss();
-    const line = boss && this.lines.bosses[boss.typeData?.id];
-    if (line && !this.met.has(line)) {
-      this.met.add(line);
-      this.say(line);
+    const id = boss?.typeData?.id;
+    if (BOSS_LINES[id]) {
+      // O chefe provoca, o mago responde; a Tríade fala de novo a cada forma
+      const moment = boss.isFinalBoss && boss.formIndex ? `phase${boss.formIndex + 1}` : 'intro';
+      if (!this.met.has(id + moment)) {
+        this.met.add(id + moment);
+        const taunt = [BOSS_LINES[id][moment], this.voiceOf(boss)];
+        if (moment === 'intro') this.talk(taunt, [this.lines.bosses[id]]);
+        else this.talk(taunt);
+      }
     }
+    if (this.queue.length && !this.scene.uiManager?.isSpeaking) this.next();
 
     if (this.page) this.updatePage(player);
     else if (!boss && (this.timer -= deltaMs) <= 0) this.dropPage(player);
   }
 
-  say(text) {
-    this.scene.uiManager?.speak(text, this.scene.player.characterData);
+  voiceOf(boss) {
+    return { spriteKey: boss.template.spriteKey, hexColor: `#${boss.baseTint.toString(16).padStart(6, '0')}` };
+  }
+
+  /** Conversa: cada fala é [texto, quem]; sem "quem", fala o mago. Corta o que estava sendo dito. */
+  talk(...lines) {
+    this.queue = lines;
+    this.next();
+  }
+
+  next() {
+    const [text, who = this.scene.player.characterData] = this.queue.shift();
+    this.scene.uiManager?.speak(text, who);
+  }
+
+  bossDefeated(boss) {
+    const line = BOSS_LINES[boss.typeData?.id]?.defeat;
+    if (line) this.talk([line, this.voiceOf(boss)]);
   }
 
   dropPage(player) {

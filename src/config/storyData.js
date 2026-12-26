@@ -156,4 +156,25 @@ export const BIOME_FRAGMENTS = {
   ]
 };
 
-export default { STORY_OVERVIEW, MAGE_LINES, BIOME_FRAGMENTS };
+export const BOSS_LINES = {
+  boss_malakor_ash_titan: {
+    intro: 'Malakor: Forjei impérios em brasa. Vocês não passam de faísca solta.',
+    defeat: 'Malakor: Minha forja... esfriou? A Academia vai pagar o conserto...'
+  },
+  boss_vorath_void_sovereign: {
+    intro: 'Vorath: O eclipse apaga nomes, relógios e magos intrometidos.',
+    defeat: 'Vorath: Como vocês enxergaram no meu vazio?! Quem deixou a luz acesa?'
+  },
+  boss_kryos_eternal_winter: {
+    intro: 'Kryos: Silêncio, invasores. O inverno eterno não aceita reclamações.',
+    defeat: 'Kryos: Derretido... justo no meu melhor dia de geada...'
+  },
+  boss_final_triad: {
+    intro: 'Tríade do Eclipse: Três selos quebrados, uma só conta. Fim do turno.',
+    phase2: 'Tríade (Forma II): O vazio engole o relógio! Ninguém sai das 14:00!',
+    phase3: 'Tríade (Forma III): Chega de aquecimento. Agora quem cobra é o gelo!',
+    defeat: 'Tríade do Eclipse: O selo... voltou? O sol nasceu mesmo sem autorização...'
+  }
+};
+
+export default { STORY_OVERVIEW, MAGE_LINES, BIOME_FRAGMENTS, BOSS_LINES };

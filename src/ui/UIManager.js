@@ -16,7 +16,7 @@ import soundManager from '../systems/SoundManager.js';
 import a11yModalManager from './A11yModalManager.js';
 import { buildShareText, getDailyChallenge } from '../systems/RunResult.js';
 import { icon, portrait } from './icons.js';
-import { BIOME_FRAGMENTS, MAGE_LINES, STORY_OVERVIEW } from '../config/storyData.js';
+import { BIOME_FRAGMENTS, BOSS_LINES, MAGE_LINES, STORY_OVERVIEW } from '../config/storyData.js';
 import { BIOMES } from '../config/biomesData.js';
 import { isPageFound, pageId } from '../systems/StorySystem.js';
 import Minimap from './Minimap.js';
@@ -404,7 +404,7 @@ export class UIManager {
 
   unlockPreviewed() {
     if (!saveManager.unlockCharacter(this.previewId)) return;
-    soundManager.playEvolution();
+    soundManager.playMageUnlock();
     saveManager.selectCharacter(this.previewId);
     this.updateMenuGoldDisplay();
     this.refreshCharacterSelection();
@@ -483,7 +483,7 @@ export class UIManager {
     for (const btn of container.querySelectorAll('[data-talent]')) {
       btn.onclick = () => {
         if (!saveManager.buyTalent(btn.dataset.talent)) return;
-        soundManager.playEvolution();
+        soundManager.playTalentBuy();
         this.updateMenuGoldDisplay();
         this.renderTalentShop();
         if (this.previewId) this.refreshCharacterSelection();
@@ -585,6 +585,7 @@ export class UIManager {
     $('hud-hp-fill').style.width = $('hud-hp-ghost').style.width = `${hpPct}%`;
     $('hud-hp-fill').classList.toggle('critical', hpPct <= 25);
     $('hurt-vignette').classList.toggle('is-low', hpPct <= 25);
+    if (hpPct > 0 && hpPct <= 25 && !scene.isGameOver) soundManager.playLowHpPulse();
     const shield = player.fairyShieldHp + player.oathShield + player.barrierCharges * 25;
     $('hud-hp-text').textContent = `${Math.ceil(player.hp)} / ${Math.round(player.maxHp)}${shield > 0 ? ` + ${Math.round(shield)}` : ''}`;
 
@@ -753,9 +754,15 @@ export class UIManager {
     }, this.bannerQueue.length ? 1600 : 2600);
   }
 
-  /** Fala com retrato no canto. Sem mago, é uma página da história. */
+  get isSpeaking() {
+    return this.speechLeft > 0;
+  }
+
+  /** Fala com retrato no canto, de mago ou chefe. Sem ninguém, é uma página da história. */
   speak(text, mage = null) {
     const el = $('speech');
+    if (mage) el.style.setProperty('--mage', mage.hexColor);
+    else el.style.removeProperty('--mage');
     const face = el.firstElementChild;
     face.className = `speech-face ${mage ? 'strip' : ''}`;
     face.innerHTML = mage ? '' : icon('book', 60);
@@ -1019,7 +1026,8 @@ export class UIManager {
     const titleEl = document.getElementById('gameover-modal-title');
     if (titleEl) titleEl.textContent = this.scene.isVictory ? 'Vitória! A Tríade caiu' : 'Você caiu, mas levou um monte junto';
     this.renderShareButton();
-    $('gameover-quote').textContent = `“${MAGE_LINES[player.characterData.id][this.scene.isVictory ? 'victory' : 'defeat']}”`;
+    const last = MAGE_LINES[player.characterData.id][this.scene.isVictory ? 'victory' : 'defeat'];
+    $('gameover-quote').textContent = this.scene.isVictory ? `${BOSS_LINES.boss_final_triad.defeat}\n“${last}”` : `“${last}”`;
 
     const summaryEl = document.getElementById('gameover-summary');
     if (summaryEl) {

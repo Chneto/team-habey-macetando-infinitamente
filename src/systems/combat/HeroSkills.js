@@ -784,6 +784,7 @@ export class HeroSkills {
       e.applyKnockback(then.x, then.y, 320);
     }
     this.scene.areaFx.ring(then.x, then.y, 260, 0xfcd34d, 700);
+    soundManager.playRewind();
     this.scene.uiManager?.showBanner('O tempo voltou: você escapou da morte', '#fcd34d', { important: true });
     return true;
   }
