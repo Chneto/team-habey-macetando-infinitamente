@@ -138,21 +138,27 @@ export const BIOME_FRAGMENTS = {
     'Diário de guarda: "O relógio parou às 14h e ninguém quis avisar o chefe."',
     'Cinza quente no altar: Malakor forjou correntes com os ponteiros do sol.',
     'Rabisco na coluna: "Se o céu cair, chama o Team Habey. Eles aceitam ouro."',
-    'Selo partido de Aethelgard: ainda cheira a brasa velha e café requentado.'
+    'Selo partido de Aethelgard: ainda cheira a brasa velha e café requentado.',
+    'Ata da Academia: "Rejeitados por excesso de entusiasmo e falta de extintor."',
+    'Página chamuscada: "Solarius jurou trazer o sol de volta antes do almoço."'
   ],
   crystal: [
     'Nota congelada: "Kryos trancou o verão aqui embaixo e perdeu a chave."',
     'Cristal cantante: ecoa uma discussão antiga entre Crya e o dragão.',
     'Pegadas escorregadias terminando num monte de neve com uma bota só.',
     'Mapa de mineiro: "Onde o gelo brilha azul, não tenta frear de uma vez."',
-    'Lasca do selo glacial: fria demais até pra segurar com luva de titã.'
+    'Lasca do selo glacial: fria demais até pra segurar com luva de titã.',
+    'Recibo congelado: "Volt tentou carregar a lanterna aqui e apagou o andar."',
+    'Ponte partida: "Se o cristal cantar fino, corra — Kryos está por perto."'
   ],
   swamp: [
     'Bilhete úmido: "A lama segura monstros também. Use isso a seu favor."',
     'Frasco vazio de Alchemius com o rótulo: "NÃO BEBER (sério, Sylas)."',
     'Poste de vaga-lumes: último ponto claro antes do domínio de Vorath.',
     'Raiz gravada: "Vorath apagou o sol porque tinha vergonha da bagunça."',
-    'Selo do pântano: pulsa no mesmo ritmo da Tríade esperando lá na frente.'
+    'Selo do pântano: pulsa no mesmo ritmo da Tríade esperando lá na frente.',
+    'Caderno do barqueiro: "Nyx passou aqui e o pântano ficou mais educado."',
+    'Receita no caldeirão: "Duas pitadas de musgo e zero paciência com hordas."'
   ]
 };
 
