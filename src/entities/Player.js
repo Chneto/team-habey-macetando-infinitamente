@@ -12,6 +12,8 @@ import soundManager from '../systems/SoundManager.js';
 
 const DASH_MEMORY_MS = 140;
 
+const BARRIER_MS = 9000;
+
 export class Player {
   constructor(scene, x, y, characterId = 'petrus') {
     this.scene = scene;
@@ -384,7 +386,7 @@ export class Player {
 
     // Volt's Innate Passive: Passo Relâmpago
     if (this.characterData.id === 'volt' && this.scene.combatSystem) {
-      this.scene.combatSystem.triggerVoltDashDischarge(this.sprite.x, this.sprite.y);
+      this.scene.combatSystem.triggerVoltDashDischarge(this.sprite.x, this.sprite.y, this.voltWalkCharge / 100);
       this.voltWalkCharge = 0;
     }
 
@@ -504,12 +506,28 @@ export class Player {
     }
   }
 
+  /** Quanto falta para a passiva do mago disparar, para quem tem uma que enche. */
+  get traitMeter() {
+    switch (this.characterData.id) {
+      case 'volt':
+        return { label: 'Descarga', fill: this.voltWalkCharge / 100 };
+      case 'nyx': {
+        const wait = Math.max(0, this.nextBarrierAt - this.scene.gameTimeMs) / BARRIER_MS;
+        return { label: `Barreiras: ${this.barrierCharges}`, fill: Math.min(1, this.gemsCollectedCount / 25, 1 - wait) };
+      }
+      case 'solarius':
+        return { label: 'Égide', fill: Math.min(1, this.cumulativeHpLost / (this.maxHp * 0.2)) };
+      default:
+        return null;
+    }
+  }
+
   onGemCollected() {
     this.gemsCollectedCount += 1;
-    // Nyx: 25 gemas dão uma barreira, no máximo uma a cada 6 s (sem isso, o fim da partida vira imunidade)
+    // Nyx: 25 gemas dão uma barreira, no máximo uma a cada 9 s (sem isso, o fim da partida vira imunidade)
     if (this.characterData.id === 'nyx' && this.gemsCollectedCount >= 25 && this.scene.gameTimeMs >= this.nextBarrierAt) {
       this.gemsCollectedCount = 0;
-      this.nextBarrierAt = this.scene.gameTimeMs + 6000;
+      this.nextBarrierAt = this.scene.gameTimeMs + BARRIER_MS;
       this.barrierCharges = Math.min(3, this.barrierCharges + 1);
       this.scene.combatSystem?.spawnFloatingText(this.sprite.x, this.sprite.y - 28, '+ESCUDOS DO VAZIO', '#a855f7');
     }
@@ -595,7 +613,10 @@ export class Player {
     this.stepTimer -= deltaMs * (Math.hypot(vx, vy) / 195);
     if (this.stepTimer <= 0) {
       this.stepTimer = 270; // uma pisada por passo do ciclo de caminhada
-      if (Math.hypot(vx, vy) > 40) this.scene.impactFx?.puff(this.sprite.x, this.sprite.y + 25, 1);
+      if (Math.hypot(vx, vy) > 40) {
+        this.scene.impactFx?.puff(this.sprite.x, this.sprite.y + 25, 1);
+        soundManager.playFootstep(this.scene.biomes?.current.id);
+      }
     }
     AnimationSystem.updateCharacterTraitLayer(
       this.traitLayer,

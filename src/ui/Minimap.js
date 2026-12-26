@@ -33,6 +33,9 @@ export class Minimap {
     ctx.beginPath();
     ctx.arc(MID, MID, MID - 1, 0, TAU);
     ctx.fill();
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.24)';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
     // O retângulo é o que já aparece na tela
     const view = scene.cameras.main.worldView;
     ctx.strokeStyle = 'rgba(255, 255, 255, 0.16)';

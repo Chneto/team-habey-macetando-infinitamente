@@ -150,6 +150,7 @@ export class GameScene extends Phaser.Scene {
       if (isTorch) this.torches.push({ x: px, y: py, node, seed: Math.random() * 10 });
       this.groundProps.push(node.setDepth(1));
     }
+    this.landmarks = [[620, -470], [-900, 760]].map(([x, y], i) => this.add.image(x, y, 'landmark_aethelgard', i).setOrigin(0.5, 0.88).setDepth(2));
   }
 
   /** Cada bioma tem os próprios enfeites de chão, plantas que balançam e clima. */
@@ -160,6 +161,7 @@ export class GameScene extends Phaser.Scene {
       node.setTexture(decorKey, node.frame.name).setRotation(0);
       if (sway.includes(Number(node.frame.name))) this.plants.push(node);
     }
+    for (const node of this.landmarks) node.setTexture(`landmark_${id}`, node.frame.name);
     for (const [biome, emitter] of Object.entries(this.weather)) {
       emitter.startFollow(this.player.sprite).emitting = biome === id;
     }
@@ -242,6 +244,18 @@ export class GameScene extends Phaser.Scene {
           t.y = t.node.y;
         }
       }
+    }
+
+    // Marcos: quem passa por trás aparece através deles; o Eclipse os tinge quando a Tríade se aproxima
+    const omen = Phaser.Math.Clamp((this.runSeconds - 720) / 120, 0, 1);
+    const pulse = omen * (0.7 + 0.3 * Math.sin(this.gameTimeMs * 0.003));
+    const tint = Phaser.Display.Color.GetColor(255 - 75 * pulse, 255 - 120 * pulse, 255);
+    for (const node of this.landmarks) {
+      if (Math.abs(node.x - px) > 1500) node.x += Math.sign(px - node.x) * 3000;
+      if (Math.abs(node.y - py) > 1300) node.y += Math.sign(py - node.y) * 2600;
+      const behind = py < node.y && py > node.y - 170 && Math.abs(node.x - px) < 110;
+      node.setDepth(behind ? 17 : 2).setTint(tint);
+      node.alpha += ((behind ? 0.5 : 1) - node.alpha) * 0.15;
     }
 
     // Plantas balançam com o vento e tremem quando o mago passa por elas

@@ -5,7 +5,7 @@ import { Pixel, sheet, savePng } from './pixel.mjs';
 import { MAGES, pose } from './mages.mjs';
 import { ENEMIES, BOSSES, PETS, FALLS } from './monsters.mjs';
 import { PROPS, DECOR, patch, torch } from './props.mjs';
-import { BIOME_DECOR } from './decor.mjs';
+import { BIOME_DECOR, BIOME_LANDMARKS } from './decor.mjs';
 import { FLOORS, renderFloor } from './floors.mjs';
 import { ICONS } from './icons.mjs';
 import { HERO_PROPS, NO_OUTLINE } from './hero.mjs';
@@ -54,6 +54,13 @@ for (const kind of ['ice', 'mud']) {
 for (const [biome, list] of Object.entries(DECOR)) {
   save(`decor_${biome}`, sheet([...list, ...BIOME_DECOR[biome]].map((fn) => {
     const g = new Pixel(64, 64);
+    fn(g);
+    return g.finish();
+  })));
+}
+for (const [biome, list] of Object.entries(BIOME_LANDMARKS)) {
+  save(`landmark_${biome}`, sheet(list.map((fn) => {
+    const g = new Pixel(192, 128);
     fn(g);
     return g.finish();
   })));

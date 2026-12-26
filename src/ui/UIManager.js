@@ -610,6 +610,15 @@ export class UIManager {
       return `<span><b style="width:${Math.round(fill * 100)}%"></b></span>`;
     }).join('');
 
+    const meter = player.traitMeter;
+    const trait = $('hud-trait');
+    trait.hidden = !meter;
+    if (meter) {
+      trait.querySelector('b').style.width = `${Math.round(meter.fill * 100)}%`;
+      trait.querySelector('em').textContent = meter.label;
+      trait.classList.toggle('is-full', meter.fill >= 1);
+    }
+
     this.renderSkillSlotsHud(player);
     this.updateBossHud();
     this.updateEdgeArrows();

@@ -610,6 +610,46 @@ kbd {
   background: #d9ecff;
 }
 
+.hud-trait {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 7px 3px 0;
+}
+
+.hud-trait[hidden] {
+  display: none;
+}
+
+.hud-trait span {
+  width: 73px;
+  height: 7px;
+  background: rgba(8, 9, 15, 0.8);
+}
+
+.hud-trait b {
+  display: block;
+  height: 100%;
+  background: #c9a24a;
+}
+
+.hud-trait em {
+  font-style: normal;
+  font-size: 14px;
+  line-height: 1;
+  text-shadow: 0 1px 2px #000;
+  opacity: 0.8;
+}
+
+.hud-trait.is-full b {
+  background: #ffe680;
+}
+
+.hud-trait.is-full em {
+  color: #ffe680;
+  opacity: 1;
+}
+
 .hud-center-clock {
   text-align: center;
 }
@@ -1710,7 +1750,7 @@ kbd {
 
   .speech {
     z-index: 1;
-    top: 268px;
+    top: 286px;
     right: 8px;
     bottom: auto;
     left: 8px;
@@ -1741,7 +1781,11 @@ kbd {
   }
 
   .event-banner {
-    max-width: calc(100vw - 236px);
+    position: fixed;
+    top: 230px;
+    right: 8px;
+    left: 8px;
+    max-width: none;
     padding: 3px 8px 5px;
     font-size: 17px;
   }

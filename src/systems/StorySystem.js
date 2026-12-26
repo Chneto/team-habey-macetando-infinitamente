@@ -47,8 +47,11 @@ export class StorySystem {
     const n = BIOME_FRAGMENTS[biomeId].findIndex((_, i) => !isPageFound(pageId(biomeId, i)));
     if (n === -1) return;
     const angle = this.scene.rng.next('historia') * Math.PI * 2;
-    const x = player.sprite.x + Math.cos(angle) * 460;
-    const y = player.sprite.y + Math.sin(angle) * 460;
+    // De preferência ao pé de um marco do bioma: dá motivo para explorar
+    const { x: px, y: py } = player.sprite;
+    const place = this.scene.landmarks.find((m) => Math.abs(Math.hypot(m.x - px, m.y - py) - 650) < 350);
+    const x = place ? place.x : px + Math.cos(angle) * 460;
+    const y = place ? place.y + 34 : py + Math.sin(angle) * 460;
     const sprite = this.scene.add.image(x, y, 'lore_page').setDepth(8);
     this.page = { x, y, sprite, id: pageId(biomeId, n), text: BIOME_FRAGMENTS[biomeId][n] };
   }
@@ -62,7 +65,7 @@ export class StorySystem {
     if (away > 48) return;
     this.removePage();
     saveManager.discoverItem(id);
-    soundManager.playEvolution();
+    soundManager.playLoreFound();
     this.scene.areaFx.ring(x, y, 80, 0xfcd34d, 500);
     this.scene.uiManager?.speak(text);
     player.gainXp(Math.round(player.xpToNext * 0.2));

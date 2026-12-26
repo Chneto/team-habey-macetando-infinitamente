@@ -224,6 +224,7 @@ export class CombatSystem {
         const dist = Math.hypot(dx, dy) || 1;
         p.vx = (dx / dist) * p.speed * 1.15;
         p.vy = (dy / dist) * p.speed * 1.15;
+        p.sprite.setAlpha(this.getVfxAlpha(0.5)); // na volta passa por cima do mago
       }
 
       if (p.isSpiral) {
@@ -1089,8 +1090,9 @@ export class CombatSystem {
     }
   }
 
-  triggerVoltDashDischarge(x, y) {
-    this.triggerAoEExplosion(x, y, 125, Math.round(38 * this.scene.player.damageMult), 'lightning', {
+  /** charge de 0 a 1: quanto o Volt caminhou desde a última esquiva. */
+  triggerVoltDashDischarge(x, y, charge = 1) {
+    this.triggerAoEExplosion(x, y, 125, Math.round((24 + 32 * charge) * this.scene.player.damageMult), 'lightning', {
       color: 0xfacc15
     });
     const enemies = this.scene.spawnSystem?.enemies || [];
