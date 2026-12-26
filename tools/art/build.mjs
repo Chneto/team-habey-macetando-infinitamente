@@ -8,7 +8,6 @@ import { PROPS, DECOR, patch, torch } from './props.mjs';
 import { FLOORS, renderFloor } from './floors.mjs';
 import { ICONS } from './icons.mjs';
 import { HERO_PROPS, NO_OUTLINE } from './hero.mjs';
-import { ANIMS, SHEETS, frameSize } from '../../src/config/spriteSheets.js';
 import { COLUMNS, SHEETS, frameSize } from '../../src/config/spriteSheets.js';
 
 const OUT = process.argv[2] || path.join(path.dirname(fileURLToPath(import.meta.url)), '../../public/assets/sprites');
