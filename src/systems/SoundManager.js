@@ -529,6 +529,23 @@ class SoundManager {
     this.playTone({ freq: 1046.5, endFreq: 1174.66, duration: 0.14, type: 'sine', volume: 0.045, delay: 0.055, attack: 0.012 });
   }
 
+  playPauseToggle(paused = true) {
+    const now = performance.now();
+    if (now - (this.lastPauseSoundTime || 0) < 150) return;
+    this.lastPauseSoundTime = now;
+    const [a, b] = paused ? [523.25, 392.0] : [392.0, 523.25];
+    this.playTone({ freq: a, endFreq: a, duration: 0.07, type: 'sine', volume: 0.065, attack: 0.01 });
+    this.playTone({ freq: b, endFreq: b, duration: 0.09, type: 'sine', volume: 0.055, delay: 0.04, attack: 0.01 });
+  }
+
+  playCodeCopy() {
+    const now = performance.now();
+    if (now - (this.lastCopySoundTime || 0) < 200) return;
+    this.lastCopySoundTime = now;
+    this.playTone({ freq: 783.99, endFreq: 880.0, duration: 0.07, type: 'sine', volume: 0.07, attack: 0.008 });
+    this.playTone({ freq: 1046.5, endFreq: 1174.66, duration: 0.09, type: 'triangle', volume: 0.055, delay: 0.045, attack: 0.008 });
+  }
+
   playBossPhaseShift() {
     this.playTone({ freq: 110, endFreq: 220, duration: 0.35, type: 'sawtooth', volume: 0.14, attack: 0.015 });
     this.playTone({ freq: 220, endFreq: 82.41, duration: 0.5, type: 'triangle', volume: 0.12, delay: 0.18, attack: 0.015 });
