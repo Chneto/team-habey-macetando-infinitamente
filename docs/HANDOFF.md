@@ -228,3 +228,8 @@ Achados visuais com passos para repetir:
 - Claude: PR 55 integrado: um comentário na primeira horda da partida e um ao completar as páginas de cada bioma.
 - Claude: a falha rara "a tela inicial não abriu em 30 s" era `ERR_NO_BUFFER_SPACE` (Windows sem portas livres). A regressão recarrega a página só nesse erro.
 - Claude: PR 56 integrado, com o quinto marco de cada bioma no mapa. Tudo do Antigravity até o PR 56 está em `ciclo-7`.
+
+### Rodada 7 — 3 Ideias propostas pelo Antigravity
+1. **Falas dos 10 magos ao derrubar um Arconte e ao completar 6 pets na matilha (`ARCHON_AND_PACK_LINES` em `src/config/storyData.js`)** *(implementado neste PR)*: 20 falas curtas (≤ 90 caracteres) celebrando a queda de Arconte/cura de 40% e a matilha cheia.
+2. **Sons de pausa/retomar (`playPauseToggle(paused)`) e cópia de código (`playCodeCopy()`) em `SoundManager.js`**: feedback tátil discreto e sem estalos ao pausar/voltar e ao copiar o código do Desafio do Dia/resultado.
+3. **Revisão de fechamento do Ciclo 7 (Playwright desktop `1280×720` + mobile `390×844`)**: conferir os 5 marcos + 16 enfeites + novas falas, garantindo 0 erros de console e leitura limpa.
