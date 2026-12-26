@@ -23,4 +23,4 @@ Derrotar os Arcontes nos três biomas enfraquece a barreira até o minuto **14:0
 
 ## Dados estruturados
 
-Todas as falas dos 10 magos (abertura, Desafio do Dia, entrada nos biomas em `BIOME_ENTER_LINES`, evolução suprema e resgate de pet em `MILESTONE_LINES`, um comentário por Arconte e pela Tríade, vitória e derrota — todas com até 90 caracteres), os 21 fragmentos espalhados pelos três biomas (7 por bioma) e as falas próprias dos 3 Arcontes e da Tríade (`BOSS_LINES`: entrada, troca de formas e derrota) estão em [`src/config/storyData.js`](../src/config/storyData.js).
+Todas as falas dos 10 magos (abertura, Desafio do Dia, entrada nos biomas em `BIOME_ENTER_LINES`, evolução suprema e resgate de pet em `MILESTONE_LINES`, reação ao aviso do Eclipse aos 12:00 em `ECLIPSE_12M_LINES`, um comentário por Arconte e pela Tríade, vitória e derrota — todas com até 90 caracteres), os 21 fragmentos espalhados pelos três biomas (7 por bioma) e as falas próprias dos 3 Arcontes e da Tríade (`BOSS_LINES`: entrada, troca de formas e derrota) estão em [`src/config/storyData.js`](../src/config/storyData.js).

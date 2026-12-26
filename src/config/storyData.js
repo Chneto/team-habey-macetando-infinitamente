@@ -269,4 +269,17 @@ export const MILESTONE_LINES = {
   }
 };
 
-export default { STORY_OVERVIEW, MAGE_LINES, BIOME_FRAGMENTS, BOSS_LINES, BIOME_ENTER_LINES, MILESTONE_LINES };
+export const ECLIPSE_12M_LINES = {
+  petrus: 'Os marcos ficaram roxos! Dois minutos pra Tríade e meus punhos estão prontos.',
+  ignis: '12:00! O céu escureceu de vez — ótimo, vou iluminar tudo na base da brasa!',
+  crya: 'Dois minutos para a Tríade. Hora de deixar a arena gelada na temperatura ideal.',
+  volt: 'O relógio badalou! Dois minutos pra Tríade, bora carregar a bateria no máximo!',
+  sylas: 'A matilha arrepiou o pelo... a Tríade chega em dois minutos. Fiquem firmes!',
+  zephyr: 'O vento ficou pesado aos 12:00. Sinal de que a Tríade já está descendo!',
+  nyx: 'Os marcos acenderam no tom do vazio. Em dois minutos a Tríade paga a conta.',
+  solarius: 'Dois minutos para o confronto final! A aurora vai vencer este Eclipse!',
+  alchemius: '12:00! Os marcos ficaram roxos — bora agitar os frascos antes da Tríade chegar!',
+  chronos: 'Faltam exatamente dois minutos para as 14:00. A Tríade odeia atrasos.'
+};
+
+export default { STORY_OVERVIEW, MAGE_LINES, BIOME_FRAGMENTS, BOSS_LINES, BIOME_ENTER_LINES, MILESTONE_LINES, ECLIPSE_12M_LINES };
