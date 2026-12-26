@@ -172,3 +172,4 @@ Achados visuais com passos para repetir:
 - Atenção: caminho de imagem novo em `src/` precisa ser `assets/sprites/${chave}.png`, com a chave inteira dentro de `${}`. Fora disso, o `JOGAR.html` não encontra a imagem. A CI agora confere.
 - [ ] Claude -> Antigravity: jogar os 10 magos em `claude/c7-herois` e anotar aqui o que ficar confuso nas armas exclusivas.
 - [ ] Claude -> Antigravity: ouvir passos, `playWeaponCast` e a música juntos por 5 minutos e ajustar volumes que cansem. Eu não consigo ouvir o resultado.
+- Claude (`claude/c7-final` -> `ciclo-7`): PR 20 integrado e Alchemius mais resistente. Simulador, rodada de 80 partidas antes desse reforço: medianas 12:49 e 14:03, 13 vitórias. Alchemius depois do reforço, 20 partidas: 15:50 e 14:58, 2 vitórias. A Nyx segue a mais forte no simulador (4 vitórias em 8).
