@@ -1,6 +1,5 @@
 import { getCharacterById } from '../config/charactersData.js';
 import {
-  PASSIVE_SKILLS,
   SYNERGY_EVOLUTIONS,
   DUAL_FUSIONS,
   getXpRequiredForLevel,
@@ -49,6 +48,9 @@ export class Player {
     this.invincibleUntil = 0;
     this.barrierCharges = 0;
     this.fairyShieldHp = 0;
+    this.oathShield = 0;
+    this.heroDamage = 0; // bônus das passivas exclusivas, medido em HeroSkills
+    this.heroArmor = 0;
     this.gemsCollectedCount = 0;
     this.nextBarrierAt = 0;
     this.cumulativeHpLost = 0;
@@ -140,7 +142,8 @@ export class Player {
     const effPassiveLvl = (id) => Math.max(getPassiveLvl(id), hasEvolvedPassive(id));
 
     const prevMaxHp = this.maxHp;
-    this.maxHp = Math.round(base.hp + effPassiveLvl('dragon_heart') * 22);
+    this.maxHp = Math.round((base.hp + effPassiveLvl('dragon_heart') * 22) * (1 - getPassiveLvl('dark_pact') * 0.05));
+    if (getPassiveLvl('dark_pact')) this.hp = Math.min(this.hp, this.maxHp);
     if (this.maxHp > prevMaxHp) {
       this.hp += this.maxHp - prevMaxHp;
     }
@@ -150,7 +153,7 @@ export class Player {
 
     this.damageMult =
       base.damageMult *
-      (1 + tb.damageMult + lb.damageMult + effPassiveLvl('titan_glove') * 0.12 + dupEvenBonus);
+      (1 + tb.damageMult + lb.damageMult + effPassiveLvl('titan_glove') * 0.12 + dupEvenBonus + this.heroDamage);
 
     this.areaMult =
       base.areaMult *
@@ -211,7 +214,7 @@ export class Player {
     this.thornArmorLevel = effPassiveLvl('thorn_armor');
     this.armor = Math.min(
       0.75,
-      (base.armor || 0) + this.thornArmorLevel * 0.06
+      (base.armor || 0) + this.thornArmorLevel * 0.06 + this.heroArmor
     );
   }
 
@@ -250,7 +253,7 @@ export class Player {
     }
 
     if (this.passiveSkills.size >= 5) return null;
-    const data = PASSIVE_SKILLS.find((p) => p.id === passiveId);
+    const data = getSkillById(passiveId);
     if (!data) return null;
 
     const entry = {
@@ -356,6 +359,7 @@ export class Player {
     this.dashVy = (this.lastMoveDir.y / len) * dashSpeed;
 
     soundManager.playDash();
+    this.scene.combatSystem?.heroSkills.onDash();
     this.ghostTimer = 0;
     this.scene.impactFx?.puff(this.sprite.x, this.sprite.y + 24, 7);
     if (this.sprite.pose) {
@@ -374,6 +378,11 @@ export class Player {
 
   takeDamage(rawDamage, timeMs = this.scene.gameTimeMs) {
     if (this.isDead || this.isGodMode || this.isDashing || timeMs < this.invincibleUntil) {
+      return 0;
+    }
+
+    if (this.scene.combatSystem?.heroSkills.dodges()) {
+      this.invincibleUntil = timeMs + 300;
       return 0;
     }
 
@@ -397,6 +406,16 @@ export class Player {
           this.fairyShieldPetRef || null
         );
       }
+      if (rawDamage <= 0) {
+        this.invincibleUntil = timeMs + 500;
+        return 0;
+      }
+    }
+
+    if (this.oathShield > 0) {
+      const absorbed = Math.min(this.oathShield, rawDamage);
+      this.oathShield -= absorbed;
+      rawDamage -= absorbed;
       if (rawDamage <= 0) {
         this.invincibleUntil = timeMs + 500;
         return 0;
@@ -432,7 +451,7 @@ export class Player {
       }
     }
 
-    if (this.hp <= 0) {
+    if (this.hp <= 0 && !this.scene.combatSystem?.heroSkills.tryRewind(timeMs)) {
       this.isDead = true;
       this.scene.handleGameOver();
     }
@@ -442,7 +461,10 @@ export class Player {
 
   heal(amount) {
     if (this.isDead || amount <= 0) return;
+    const spare = this.hp + amount - this.maxHp;
     this.hp = Math.min(this.maxHp, this.hp + amount);
+    const oath = this.passiveSkills.get('oath')?.level || 0;
+    if (oath && spare > 0) this.oathShield = Math.min(this.maxHp * 0.1 * oath, this.oathShield + spare);
   }
 
   gainXp(rawXp) {
@@ -581,6 +603,10 @@ export class Player {
       if (this.fairyShieldHp > 0) {
         this.traitLayer.gfx.lineStyle(2, 0xfde047, 0.85);
         this.traitLayer.gfx.strokeCircle(0, 0, 32);
+      }
+      if (this.oathShield > 0) {
+        this.traitLayer.gfx.lineStyle(2, 0xffb52e, 0.85);
+        this.traitLayer.gfx.strokeCircle(0, 0, 35);
       }
     }
 

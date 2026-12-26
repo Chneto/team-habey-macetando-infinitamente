@@ -1,3 +1,5 @@
+import { HERO_ACTIVES, HERO_PASSIVES } from './heroSkills.js';
+
 export const RARITY_TIERS = [
   {
     id: 'common',
@@ -879,6 +881,8 @@ export function getSkillById(id) {
     PASSIVE_SKILLS.find((s) => s.id === id) ||
     SYNERGY_EVOLUTIONS.find((s) => s.id === id) ||
     DUAL_FUSIONS.find((s) => s.id === id) ||
+    HERO_ACTIVES.find((s) => s.id === id) ||
+    HERO_PASSIVES.find((s) => s.id === id) ||
     null
   );
 }

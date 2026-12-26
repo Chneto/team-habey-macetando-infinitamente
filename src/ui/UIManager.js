@@ -8,6 +8,7 @@ import {
   rollCardRarity,
   getSkillById
 } from '../config/skillsData.js';
+import { getHeroSkills } from '../config/heroSkills.js';
 import { ELEMENTAL_REACTIONS, ELEMENTS } from '../config/elementsData.js';
 import { ENEMY_TYPES, MINI_BOSS_TEMPLATES, MAIN_BOSS_TEMPLATES } from '../config/enemiesData.js';
 import saveManager, { TALENT_SHOP_ITEMS, ACHIEVEMENTS_DATA } from '../systems/SaveManager.js';
@@ -19,6 +20,7 @@ import Minimap from './Minimap.js';
 import './InputNavigator.js';
 
 const ACTIVE_CARD_WEIGHT = 2.5;
+const HERO_CARD_WEIGHT = 3.2;
 const RARITY_NAMES = { common: 'Comum', rare: 'Rara', epic: 'Épica', legendary: 'Lendária' };
 const LEVELUP_KEY_GUARD_MS = 450;
 
@@ -500,6 +502,14 @@ export class UIManager {
     const sections = [
       ['Armas', 'Armas', found(ACTIVE_SKILLS), skills(ACTIVE_SKILLS)],
       ['Passivas', 'Passivas', found(PASSIVE_SKILLS), skills(PASSIVE_SKILLS)],
+      ['Exclusivas', 'Exclusivas', 'Duas armas e uma passiva que só o dono pode usar.',
+        CHARACTERS_DATA.map((c) => {
+          const { actives, passives } = getHeroSkills(c.id);
+          return [...actives, ...passives].map((s) => item(s.id, s.name, s.description, {
+            known: grimoireDiscovered.includes(s.id),
+            extra: `<div class="grimoire-recipe"><i class="owner strip" data-sprite="${c.spriteKey}"></i>${firstName(c)}</div>`
+          })).join('');
+        }).join('')],
       ['Evoluções', 'Evoluções', 'Leve a arma e a passiva ao nível 5. A passiva sai e libera o espaço dela.',
         SYNERGY_EVOLUTIONS.map((e) => item(e.id, plainName(e.name), e.description, { extra: recipe(e.activeId, e.passiveId) })).join('')],
       ['Fusões', 'Fusões', 'Leve as duas armas ao nível 5. Elas viram uma só e sobra um espaço de arma.',
@@ -567,7 +577,7 @@ export class UIManager {
     $('hud-hp-fill').style.width = $('hud-hp-ghost').style.width = `${hpPct}%`;
     $('hud-hp-fill').classList.toggle('critical', hpPct <= 25);
     $('hurt-vignette').classList.toggle('is-low', hpPct <= 25);
-    const shield = player.fairyShieldHp + player.barrierCharges * 25;
+    const shield = player.fairyShieldHp + player.oathShield + player.barrierCharges * 25;
     $('hud-hp-text').textContent = `${Math.ceil(player.hp)} / ${Math.round(player.maxHp)}${shield > 0 ? ` + ${Math.round(shield)}` : ''}`;
 
     $('hud-xp-fill').style.width = `${Math.max(0, Math.min(100, (player.xp / player.xpToNext) * 100))}%`;
@@ -787,8 +797,10 @@ export class UIManager {
     }
 
     // 2. Build regular candidate pool respecting 5 Active and 5 Passive slot caps
+    const mage = player.characterData;
+    const own = getHeroSkills(mage.id);
     const pool = [];
-    for (const act of ACTIVE_SKILLS) {
+    for (const act of [...ACTIVE_SKILLS, ...own.actives]) {
       if (player.consumedSkills.has(act.id) || player.banishedSkills.has(act.id)) continue;
       const existing = player.activeSkills.get(act.id);
       if (existing) {
@@ -798,7 +810,7 @@ export class UIManager {
       }
     }
 
-    for (const pas of PASSIVE_SKILLS) {
+    for (const pas of [...PASSIVE_SKILLS, ...own.passives]) {
       if (player.consumedSkills.has(pas.id) || player.banishedSkills.has(pas.id)) continue;
       const existing = player.passiveSkills.get(pas.id);
       if (existing) {
@@ -813,10 +825,15 @@ export class UIManager {
     const draw = `${levelUpsDone}:${this.cardRerolls || 0}`;
     // Armas saem mais que passivas; sem isso o começo da partida fica fraco demais
     for (const item of pool) {
-      const weight = item.choiceType === 'active' ? ACTIVE_CARD_WEIGHT : 1;
+      const weight = item.data.heroId ? HERO_CARD_WEIGHT : item.choiceType === 'active' ? ACTIVE_CARD_WEIGHT : 1;
       item.order = -Math.log(1 - rng.at('carta', draw, item.id)) / weight;
     }
     pool.sort((a, b) => a.order - b.order);
+
+    // Toda escolha traz pelo menos uma carta do mago: exclusiva dele ou do elemento dele
+    const last = cardCount - choices.length - 1;
+    const mine = pool.findIndex((c) => c.data.heroId || c.data.element === mage.element);
+    if (last >= 0 && mine > last) pool.splice(last, 0, ...pool.splice(mine, 1));
 
     for (const item of pool) {
       if (choices.length >= cardCount) break;
@@ -827,7 +844,7 @@ export class UIManager {
         ...item,
         rarity,
         targetLevel: nextLvl,
-        pairs: item.choiceType === 'active' ? [item.data.synergyPassiveId, item.data.fusionPartnerId] : [item.data.synergyActiveId]
+        pairs: item.data.heroId ? null : item.choiceType === 'active' ? [item.data.synergyPassiveId, item.data.fusionPartnerId] : [item.data.synergyActiveId]
       });
     }
 
@@ -865,6 +882,7 @@ export class UIManager {
       return `<span class="${owns(id) ? 'has' : ''}">${icon(id)}${verb} com ${pair.name}${owns(id) ? ' (você tem)' : ''}</span>`;
     };
 
+    const mage = player.characterData;
     container.innerHTML = '';
     container.style.setProperty('--cards', this.currentChoices.length);
     this.currentChoices.forEach((choice, n) => {
@@ -875,7 +893,7 @@ export class UIManager {
         : `${choice.currentLevel ? kind : `${kind} nova`} ${pips(choice.currentLevel, 5, choice.targetLevel)}`;
       const card = document.createElement('button');
       card.type = 'button';
-      card.className = `lvl-card rarity-${rarity.id} ${this.banishMode && leveled ? 'banish-target' : ''}`;
+      card.className = `lvl-card rarity-${rarity.id} ${this.banishMode && leveled ? 'banish-target' : ''} ${data.heroId ? 'is-hero' : ''}`;
       card.style.setProperty('--n', n);
       card.innerHTML = `
         <span class="lvl-card-rarity">${RARITY_NAMES[rarity.id] && leveled ? RARITY_NAMES[rarity.id] : rarity.name}</span>
@@ -884,7 +902,10 @@ export class UIManager {
         <span class="lvl-card-step">${step}</span>
         <span class="lvl-card-desc">${data.description}</span>
         ${choice.pairs ? `<span class="lvl-card-synergy">${choice.pairs.map((id) => pairLine(choice, id)).join('')}</span>` : ''}
+        ${data.heroId ? `<span class="lvl-card-synergy"><span class="has"><i class="owner strip"></i>Só ${firstName(mage)} tem</span></span>` : ''}
         <kbd>${n + 1}</kbd>`;
+      const owner = card.querySelector('.owner');
+      if (owner) owner.style.backgroundImage = portrait(mage.spriteKey);
       card.onclick = () => this.selectLevelUpCard(choice);
       container.append(card);
     });

@@ -281,6 +281,7 @@ export class GameScene extends Phaser.Scene {
 
   destroySystems() {
     this.cleanupListeners();
+    this.combatSystem?.heroSkills.destroy();
     if (this.lightingSystem) {
       this.lightingSystem.destroy();
       this.lightingSystem = null;

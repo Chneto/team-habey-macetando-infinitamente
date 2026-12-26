@@ -106,6 +106,41 @@ const withBoss = (page, templateId, scenario) =>
     [templateId, scenario.toString()]
   );
 
+// Cena congelada com uma arma exclusiva; alvos resistentes em volta. Avança só o combate.
+const withHeroSkill = (page, id, level, targets, scenario) =>
+  page.evaluate(
+    async ([id, level, targets, source]) => {
+      const { getSkillById } = await import('/src/config/skillsData.js');
+      const s = window.__HABEY_SCENE__;
+      s.isPausedByDebug = true;
+      s.syncPause();
+      const data = getSkillById(id);
+      const { getCharacterById } = await import('/src/config/charactersData.js');
+      const p = s.player;
+      p.characterData = getCharacterById(data.heroId);
+      s.spawnSystem.killAllEnemiesOnScreen(false);
+      s.combatSystem.enemyProjectiles.length = 0;
+      p.activeSkills.clear();
+      p.passiveSkills.clear();
+      p.isGodMode = false;
+      const foes = targets.map(({ d, a = 0 }) => {
+        const e = s.spawnSystem.spawnRandomMobAroundPlayer(p, 3, 0);
+        e.sprite.setPosition(p.sprite.x + Math.cos(a) * d, p.sprite.y + Math.sin(a) * d);
+        e.hp = e.maxHp = 1e6;
+        return e;
+      });
+      const slot = data.category === 'hero' ? p.addOrUpgradePassiveSkill(id, level) : p.addOrUpgradeActiveSkill(id, level);
+      const tick = (ms) => {
+        for (let t = 0; t < ms; t += 16) {
+          s.gameTimeMs += 16;
+          s.combatSystem.update(s.gameTimeMs, 16, p);
+        }
+      };
+      return new Function('ctx', `return (${source})(ctx)`)({ s, p, slot, foes, tick, hero: s.combatSystem.heroSkills });
+    },
+    [id, level, targets, scenario.toString()]
+  );
+
 // Cena congelada, só com a suprema testada; cada alvo é { d: distância, a: ângulo }
 const withSupreme = (page, id, targets, scenario) =>
   page.evaluate(
@@ -307,6 +342,102 @@ const tests = {
       };
     });
     assert.deepEqual(out, { born: 0, amount: 500, labels: 1, dims: true, order: [true, true, true, true] });
+  },
+
+  async 'Exclusivas: as 20 armas ferem, limpam o que criam e pertencem a um mago só'(page) {
+    const list = await page.evaluate(async () => {
+      const { HERO_ACTIVES, HERO_PASSIVES } = await import('/src/config/heroSkills.js');
+      const { CHARACTERS_DATA } = await import('/src/config/charactersData.js');
+      const count = (l, id) => l.filter((s) => s.heroId === id).length;
+      return { ids: HERO_ACTIVES.map((s) => s.id), per: CHARACTERS_DATA.map((c) => [count(HERO_ACTIVES, c.id), count(HERO_PASSIVES, c.id)].join()) };
+    });
+    assert.deepEqual(list.per, Array(10).fill('2,1'));
+    const ring = Array.from({ length: 24 }, (_, i) => ({ d: 50 + (i % 6) * 32, a: i * 2.4 }));
+    for (const id of list.ids) {
+      for (const level of [1, 5]) {
+        const out = await withHeroSkill(page, id, level, ring, ({ s, p, slot, hero, tick }) => {
+          if (slot.id === 'temporal_echo') p.addOrUpgradeActiveSkill('temporal_needle', 1);
+          tick(3500);
+          const dealt = slot.totalDamage;
+          p.activeSkills.clear();
+          tick(12000);
+          return { dealt, left: hero.actors.length, zone: s.children.list.filter((o) => o.texture?.key.startsWith('hero_')).length };
+        });
+        assert(out.dealt > 0, `${id} nível ${level} não feriu ninguém`);
+        assert.deepEqual([out.left, out.zone], [0, 0], `${id} nível ${level} deixou restos na tela`);
+      }
+    }
+  },
+
+  async 'Exclusivas: passivas defendem, fortalecem e desfazem a morte'(page) {
+    const near = [{ d: 60 }];
+    const armor = await withHeroSkill(page, 'basalt_skin', 5, [], ({ p, tick }) => {
+      const before = p.armor;
+      tick(2600);
+      return p.armor - before;
+    });
+    assert(armor > 0.3, `parado, a pele de basalto dá armadura (${armor})`);
+    const pact = await withHeroSkill(page, 'dark_pact', 5, [], ({ p, tick }) => {
+      const base = p.damageMult;
+      tick(400);
+      return [p.damageMult / base, p.maxHp / p.characterData.stats.hp, p.hp <= p.maxHp];
+    });
+    assert(pact[0] > 1.3 && pact[1] < 0.8 && pact[2], `pacto troca vida por dano (${pact})`);
+    const oath = await withHeroSkill(page, 'oath', 5, [], ({ s, p }) => {
+      p.hp = p.maxHp;
+      p.heal(30);
+      const shield = p.oathShield;
+      p.invincibleUntil = 0;
+      p.takeDamage(20, s.gameTimeMs);
+      return [shield, p.oathShield, p.hp === p.maxHp];
+    });
+    assert.deepEqual(oath, [30, 10, true]);
+    const surge = await withHeroSkill(page, 'overcharge', 5, [], ({ p, hero, tick }) => {
+      p.moveVel = { x: 190, y: 0 };
+      tick(4700);
+      return hero.attackSpeed;
+    });
+    assert.equal(surge, 2);
+    const rewind = await withHeroSkill(page, 'rewind', 1, near, ({ s, p, tick }) => {
+      p.hp = p.maxHp;
+      tick(1000);
+      const die = () => {
+        p.invincibleUntil = 0;
+        p.takeDamage(99999, s.gameTimeMs);
+        return p.isDead;
+      };
+      s.handleGameOver = () => {};
+      return [die(), p.hp > 0, die()];
+    });
+    assert.deepEqual(rewind, [false, true, true], 'volta no tempo uma vez; a segunda morte vale');
+  },
+
+  async 'Cartas: toda escolha traz algo do mago e nunca a exclusiva de outro'(page) {
+    const out = await page.evaluate(async () => {
+      const { getCharacterById, CHARACTERS_DATA } = await import('/src/config/charactersData.js');
+      const s = window.__HABEY_SCENE__;
+      s.isPausedByDebug = true;
+      const p = s.player;
+      const bad = [];
+      let own = 0;
+      for (const { id } of CHARACTERS_DATA) {
+        p.characterData = getCharacterById(id);
+        p.activeSkills.clear();
+        p.addOrUpgradeActiveSkill(p.characterData.starterSkillId, 1);
+        for (let n = 0; n < 30; n++) {
+          s.levelUpsDone = n;
+          s.uiManager.generateAndRenderLevelUpCards();
+          const cards = s.uiManager.currentChoices;
+          if (!cards.some((c) => c.data.heroId === id || c.data.element === p.characterData.element)) bad.push(`${id}:${n} sem carta dele`);
+          if (cards.some((c) => c.data.heroId && c.data.heroId !== id)) bad.push(`${id}:${n} com carta alheia`);
+          own += cards.some((c) => c.data.heroId === id);
+        }
+      }
+      return { bad, own, marked: document.querySelectorAll('.lvl-card.is-hero .owner').length === document.querySelectorAll('.lvl-card.is-hero').length };
+    });
+    assert.deepEqual(out.bad, []);
+    assert(out.own > 90, `exclusivas aparecem pouco: ${out.own} de 300`);
+    assert(out.marked, 'a exclusiva mostra o retrato do dono');
   },
 
   async 'Pets: seis vagas, repetido sobe de nível e jaula cheia nunca trava'(page) {

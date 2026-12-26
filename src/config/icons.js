@@ -12,7 +12,11 @@ export const ICON_ORDER = [
   'earth', 'fire', 'ice', 'lightning', 'poison', 'wind', 'arcane',
   'heart', 'skull', 'coin', 'clock', 'star', 'trophy', 'crown', 'lock', 'check', 'close', 'pause', 'gear',
   'sound', 'mute', 'chest', 'paw', 'book', 'bag', 'sword', 'shield', 'calendar', 'dice', 'ban', 'skip',
-  'clover', 'arrow', 'dash', 'clones', 'eye', 'share', 'mage', 'play', 'retry'
+  'clover', 'arrow', 'dash', 'clones', 'eye', 'share', 'mage', 'play', 'retry',
+  'living_wall', 'seismic_fist', 'ember_trail', 'lesser_phoenix', 'ice_garden', 'blizzard_breath', 'lightning_rod',
+  'thunder_fist', 'hungry_roots', 'pack_call', 'wandering_tornado', 'thousand_cuts', 'void_eye', 'twin_portal',
+  'dawn_lance', 'solar_shield', 'unstable_grenade', 'plague_mist', 'temporal_echo', 'still_zone',
+  'basalt_skin', 'combustion', 'shatter', 'overcharge', 'wild_bond', 'tailwind', 'dark_pact', 'oath', 'transmutation', 'rewind'
 ];
 
 /** Nomes do jogo que usam um desenho já existente. */

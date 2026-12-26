@@ -1085,6 +1085,19 @@ kbd {
   color: var(--moss);
 }
 
+.owner {
+  display: inline-block;
+  flex: none;
+  width: 40px;
+  height: 40px;
+  background-color: var(--night);
+}
+
+.lvl-card.is-hero {
+  outline: 4px solid var(--mage, var(--gold));
+  outline-offset: 6px;
+}
+
 .levelup-actions-row,
 .gameover-actions {
   display: flex;

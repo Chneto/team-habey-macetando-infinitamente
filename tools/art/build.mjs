@@ -7,6 +7,7 @@ import { ENEMIES, BOSSES, PETS } from './monsters.mjs';
 import { PROPS, DECOR, patch, torch } from './props.mjs';
 import { FLOORS, renderFloor } from './floors.mjs';
 import { ICONS } from './icons.mjs';
+import { HERO_PROPS, NO_OUTLINE } from './hero.mjs';
 import { ANIMS, SHEETS, frameSize } from '../../src/config/spriteSheets.js';
 
 const OUT = process.argv[2] || path.join(path.dirname(fileURLToPath(import.meta.url)), '../../public/assets/sprites');
@@ -30,11 +31,11 @@ for (const [set, spec] of [[MAGES, SHEETS.mage], [ENEMIES, SHEETS.enemy], [BOSSE
   }
 }
 
-for (const [key, [w, h, fn]] of Object.entries(PROPS)) {
+for (const [key, [w, h, fn]] of Object.entries({ ...PROPS, ...HERO_PROPS })) {
   if (!fn) continue;
   const g = new Pixel(w, w, h);
   fn(g);
-  save(key, g.finish({ outline: !/^(particle|decal)/.test(key) }));
+  save(key, g.finish({ outline: !/^(particle|decal)/.test(key) && !NO_OUTLINE.test(key) }));
 }
 save('biome_torch', sheet([0, 1, 2, 3].map((i) => {
   const g = new Pixel(28, 28, 52);
