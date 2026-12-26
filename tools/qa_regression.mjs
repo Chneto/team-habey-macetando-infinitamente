@@ -29,6 +29,15 @@ async function assertRuns(page, message) {
     .catch(() => assert.fail(message));
 }
 
+// Adianta o relógio da partida até a fala de abertura: em máquina lenta, esperar por ela estoura o prazo
+const greet = (page) =>
+  page.evaluate(() => {
+    const s = window.__HABEY_SCENE__;
+    s.gameTimeMs = Math.max(s.gameTimeMs, 1600);
+    s.story.update(16, s.player);
+    return s.story.greeted && !document.getElementById('speech').hidden;
+  });
+
 const waitForTitan = (page, level) =>
   page
     .waitForFunction(
@@ -504,7 +513,7 @@ const tests = {
 
   async 'História: o chefe fala, o mago responde, e a Tríade muda o discurso a cada forma'(page) {
     await startDaily(page);
-    await page.waitForFunction(() => window.__HABEY_SCENE__.story.greeted, null, { timeout: 15000 });
+    assert(await greet(page), 'a fala de abertura não apareceu');
     const out = await page.evaluate(async () => {
       const { BOSS_LINES, MAGE_LINES } = await import('/src/config/storyData.js');
       const s = window.__HABEY_SCENE__;
@@ -535,7 +544,7 @@ const tests = {
   },
 
   async 'História: fala, página perdida guardada e Grimório na frente da pausa'(page) {
-    await page.waitForFunction(() => !document.getElementById('speech').hidden, null, { timeout: 15000 });
+    assert(await greet(page), 'a fala de abertura não apareceu');
     const read = await page.evaluate(() => {
       const s = window.__HABEY_SCENE__;
       s.isPausedByDebug = true;
