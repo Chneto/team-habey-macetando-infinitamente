@@ -685,6 +685,10 @@ export class HeroSkills {
     }
 
     if (this.level('rewind')) {
+      if (this.rewindSpent && this.scene.gameTimeMs >= this.nextRewindAt) {
+        this.rewindSpent = false;
+        soundManager.playPassiveReady();
+      }
       this.pastTimer -= deltaMs;
       if (this.pastTimer <= 0) {
         this.pastTimer = 250;
@@ -775,6 +779,7 @@ export class HeroSkills {
     const { player } = this;
     const then = this.past[0] || { x: player.sprite.x, y: player.sprite.y, hp: 0 };
     this.nextRewindAt = timeMs + rewindCooldown(level);
+    this.rewindSpent = true;
     player.hp = Math.max(Math.round(player.maxHp * 0.45), Math.min(player.maxHp, then.hp));
     player.sprite.setPosition(then.x, then.y);
     player.invincibleUntil = timeMs + 2200;

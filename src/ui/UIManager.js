@@ -992,6 +992,7 @@ export class UIManager {
     const player = this.scene?.player;
     if (!player || player.rerollsRemaining <= 0) return;
     player.rerollsRemaining -= 1;
+    soundManager.playReroll();
     this.cardRerolls += 1;
     this.generateAndRenderLevelUpCards();
   }

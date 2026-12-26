@@ -1166,6 +1166,34 @@ const tests = {
     assert.deepEqual(out, { early: 0, spoke: true, all: true, played: ['playEclipseWarning', 'playCardSelect', 'playGrimoireOpen'] });
   },
 
+  async 'Som: baú, troca de cartas e Rebobinar pronto de novo'(page) {
+    const out = await page.evaluate(async () => {
+      const { soundManager } = await import('/src/systems/SoundManager.js');
+      const s = window.__HABEY_SCENE__;
+      s.isPausedByDebug = true;
+      s.syncPause();
+      const { player: p } = s;
+      const h = s.combatSystem.heroSkills;
+      const played = [];
+      for (const name of ['playChestOpen', 'playReroll', 'playPassiveReady']) soundManager[name] = () => played.push(name);
+      s.spawnSystem.createTreasureChest(p.sprite.x + 200, p.sprite.y);
+      s.spawnSystem.breakTreasureChest(s.spawnSystem.chests.length - 1);
+      p.rerollsRemaining = 1;
+      s.queueLevelUp();
+      s.uiManager.handleReroll();
+      s.uiManager.handleReroll();
+      p.addOrUpgradePassiveSkill('rewind', 1);
+      h.tryRewind(s.gameTimeMs);
+      h.updatePassives(s.gameTimeMs, 16);
+      const waiting = played.length;
+      s.gameTimeMs = h.nextRewindAt;
+      h.updatePassives(s.gameTimeMs, 16);
+      h.updatePassives(s.gameTimeMs, 16);
+      return { waiting, played };
+    });
+    assert.deepEqual(out, { waiting: 2, played: ['playChestOpen', 'playReroll', 'playPassiveReady'] });
+  },
+
   async 'Som: Arconte derrotado e troca de forma da Tríade têm som próprio'(page) {
     const out = await page.evaluate(async () => {
       const { soundManager } = await import('/src/systems/SoundManager.js');
