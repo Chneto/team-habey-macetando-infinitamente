@@ -123,14 +123,11 @@ class SoundManager {
   }
 
   playGemPickup(isSuper = false) {
+    if (isSuper) return this.playSuperGem();
     const now = performance.now();
     if (now - this.lastGemSoundTime < 35) return;
     this.lastGemSoundTime = now;
-    if (isSuper) {
-      this.playTone({ freq: 587.33, endFreq: 1174.66, duration: 0.18, type: 'triangle', volume: 0.14 });
-    } else {
-      this.playTone({ freq: 660 + Math.random() * 140, endFreq: 990, duration: 0.08, type: 'sine', volume: 0.08 });
-    }
+    this.playTone({ freq: 660 + Math.random() * 140, endFreq: 990, duration: 0.08, type: 'sine', volume: 0.08 });
   }
 
   playHit(isCrit = false) {
@@ -544,6 +541,32 @@ class SoundManager {
     this.lastCopySoundTime = now;
     this.playTone({ freq: 783.99, endFreq: 880.0, duration: 0.07, type: 'sine', volume: 0.07, attack: 0.008 });
     this.playTone({ freq: 1046.5, endFreq: 1174.66, duration: 0.09, type: 'triangle', volume: 0.055, delay: 0.045, attack: 0.008 });
+  }
+
+  playSuperGem() {
+    const now = performance.now();
+    if (now - (this.lastSuperGemTime || 0) < 220) return;
+    this.lastSuperGemTime = now;
+    [659.25, 880.0, 1174.66, 1567.98].forEach((freq, idx) => {
+      this.playTone({ freq, endFreq: freq * 1.03, duration: 0.13, type: 'sine', volume: 0.085, delay: idx * 0.036, attack: 0.01 });
+    });
+  }
+
+  playGoldBurst() {
+    const now = performance.now();
+    if (now - (this.lastGoldBurstTime || 0) < 250) return;
+    this.lastGoldBurstTime = now;
+    [987.77, 1318.5, 1567.98].forEach((freq, idx) => {
+      this.playTone({
+        freq,
+        endFreq: freq * 1.02,
+        duration: 0.11,
+        type: idx === 1 ? 'triangle' : 'sine',
+        volume: 0.08,
+        delay: idx * 0.04,
+        attack: 0.008
+      });
+    });
   }
 
   playBossPhaseShift() {

@@ -757,6 +757,7 @@ export class SpawnSystem {
       }
       if (enemy.isMilestoneBoss) {
         saveManager.unlockAchievement('boss_slayer');
+        soundManager.playGoldBurst();
         this.scene.uiManager?.showBanner(`Titã derrotado: ${goldReward} de ouro`, '#fbbf24');
       } else if (wasMainBoss && player) {
         // A luta é dura; vencê-la devolve fôlego para a onda seguinte

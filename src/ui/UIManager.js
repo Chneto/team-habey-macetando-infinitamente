@@ -16,7 +16,7 @@ import soundManager from '../systems/SoundManager.js';
 import a11yModalManager from './A11yModalManager.js';
 import { buildShareText, getDailyChallenge } from '../systems/RunResult.js';
 import { icon, portrait } from './icons.js';
-import { BIOME_FRAGMENTS, BOSS_LINES, MAGE_LINES, STORY_OVERVIEW } from '../config/storyData.js';
+import { BIOME_FRAGMENTS, BOSS_LINES, EPILOGUE_LINES, MAGE_LINES, STORY_OVERVIEW } from '../config/storyData.js';
 import { BIOMES } from '../config/biomesData.js';
 import { isPageFound, pageId } from '../systems/StorySystem.js';
 import Minimap from './Minimap.js';
@@ -529,7 +529,11 @@ export class UIManager {
         BIOMES.flatMap(({ id, name }) => BIOME_FRAGMENTS[id].map((text, n) => {
           const known = isPageFound(pageId(id, n));
           return item('book', `${name}, página ${n + 1}`, known ? text : 'Perdida. Procure o papel que brilha no mapa e no radar.', { known });
-        })).join('')],
+        })).join('') + ['dawn', ...BIOMES.map((b) => b.id)].map((id) => {
+          const known = grimoireDiscovered.includes('epilogue');
+          const place = BIOMES.find((b) => b.id === id)?.name || 'o relógio';
+          return item('trophy', `Epílogo: ${place}`, known ? EPILOGUE_LINES[id] : 'Derrote a Tríade para ler.', { known });
+        }).join('')],
       ['Bestiário', null, 'Quem você vai encontrar pela frente.',
         [...ENEMY_TYPES, ...MINI_BOSS_TEMPLATES, ...MAIN_BOSS_TEMPLATES].map((m) => `
           <div class="grimoire-item bestiary-item">
@@ -1033,6 +1037,8 @@ export class UIManager {
     this.renderShareButton();
     const last = MAGE_LINES[player.characterData.id][this.scene.isVictory ? 'victory' : 'defeat'];
     $('gameover-quote').textContent = this.scene.isVictory ? `${BOSS_LINES.boss_final_triad.defeat}\n“${last}”` : `“${last}”`;
+    $('gameover-epilogue').classList.toggle('hidden', !this.scene.isVictory);
+    $('gameover-epilogue').textContent = `${EPILOGUE_LINES.dawn} O resto do epílogo está no Grimório.`;
 
     const summaryEl = document.getElementById('gameover-summary');
     if (summaryEl) {

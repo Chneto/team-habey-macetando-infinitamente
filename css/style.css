@@ -799,6 +799,10 @@ kbd {
   color: var(--gold);
 }
 
+.gameover-quote + .hint {
+  margin-bottom: 14px;
+}
+
 .edge-indicators-layer {
   position: absolute;
   inset: 0;
