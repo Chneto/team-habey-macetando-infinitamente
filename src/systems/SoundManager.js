@@ -393,8 +393,50 @@ class SoundManager {
 
   playVictoryFanfare() {
     const notes = [523.25, 659.25, 783.99, 1046.5, 1318.5, 1567.98];
+    this.playTone({ freq: 261.63, endFreq: 261.63, duration: 0.72, type: 'sine', volume: 0.11, attack: 0.025 });
     notes.forEach((n, idx) => {
-      this.playTone({ freq: n, endFreq: n * 1.01, duration: 0.28, type: 'triangle', volume: 0.16, delay: idx * 0.09 });
+      this.playTone({ freq: n, endFreq: n * 1.01, duration: 0.3, type: 'triangle', volume: 0.15, delay: idx * 0.09, attack: 0.014 });
+    });
+  }
+
+  playNewRecord() {
+    const now = performance.now();
+    if (now - (this.lastNewRecordTime || 0) < 600) return;
+    this.lastNewRecordTime = now;
+    const notes = [587.33, 739.99, 880.0, 1174.66, 1479.98];
+    this.playTone({ freq: 293.66, endFreq: 293.66, duration: 0.55, type: 'sine', volume: 0.09, attack: 0.02 });
+    notes.forEach((freq, idx) => {
+      this.playTone({ freq, endFreq: freq * 1.01, duration: 0.22, type: 'sine', volume: 0.11, delay: idx * 0.065, attack: 0.012 });
+    });
+  }
+
+  playEvolution(isFusion = false) {
+    const now = performance.now();
+    if (now - (this.lastEvolutionTime || 0) < 350) return;
+    this.lastEvolutionTime = now;
+    const notes = isFusion
+      ? [392.0, 493.88, 587.33, 783.99, 1046.5, 1318.5]
+      : [392.0, 523.25, 659.25, 783.99];
+    this.playTone({ freq: 196.0, endFreq: isFusion ? 392.0 : 261.63, duration: 0.36, type: 'sine', volume: 0.1, attack: 0.018 });
+    notes.forEach((freq, idx) => {
+      this.playTone({
+        freq,
+        endFreq: freq * 1.02,
+        duration: isFusion ? 0.24 : 0.18,
+        type: idx % 2 === 0 ? 'triangle' : 'sine',
+        volume: isFusion ? 0.12 : 0.105,
+        delay: idx * 0.055,
+        attack: 0.012
+      });
+    });
+  }
+
+  playShrineHeal() {
+    const now = performance.now();
+    if (now - (this.lastHealSoundTime || 0) < 400) return;
+    this.lastHealSoundTime = now;
+    [440.0, 554.37, 659.25, 880.0].forEach((freq, idx) => {
+      this.playTone({ freq, endFreq: freq * 1.01, duration: 0.24, type: 'sine', volume: 0.085, delay: idx * 0.055, attack: 0.018 });
     });
   }
 
