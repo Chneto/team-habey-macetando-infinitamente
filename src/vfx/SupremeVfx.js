@@ -40,7 +40,6 @@ export class SupremeVfx {
 
     this.frameCount += 1;
     const projectiles = this.scene.combatSystem.playerProjectiles || [];
-    const vfxAlpha = this.scene.combatSystem.getVfxAlpha?.(0.75) ?? 0.75;
 
     for (let i = 0; i < projectiles.length; i++) {
       const p = projectiles[i];
@@ -60,19 +59,9 @@ export class SupremeVfx {
       }
 
       // Subtle supreme trail sparks (throttled for 60 FPS stability)
-      if ((this.frameCount + i) % 5 === 0 && this.scene.add && this.scene.tweens) {
+      if ((this.frameCount + i) % 5 === 0) {
         const col = SUPREME_TRAIL_COLORS[supId] || 0xfde047;
-        const isFusion = slot.data.stars >= 2;
-        const mote = this.scene.add
-          .circle(p.sprite.x, p.sprite.y, isFusion ? 5 : 3.5, col, vfxAlpha * 0.7)
-          .setDepth(13);
-        this.scene.tweens.add({
-          targets: mote,
-          scale: isFusion ? 1.8 : 1.4,
-          alpha: 0,
-          duration: 180,
-          onComplete: () => mote.destroy()
-        });
+        this.scene.impactFx?.burst(p.sprite.x, p.sprite.y, col, 1);
       }
     }
   }

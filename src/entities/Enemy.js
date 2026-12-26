@@ -1,7 +1,29 @@
 import { ELEMENTS } from '../config/elementsData.js';
 import { getScaledEnemyHp, getScaledXpDrop } from '../config/enemiesData.js';
 import { SHEETS, setBody } from '../config/spriteSheets.js';
+import { DANGER } from '../config/layers.js';
 import AnimationSystem from '../systems/AnimationSystem.js';
+
+const FOOT = { w: 64, h: 24 };
+
+function ensureFootTextures(scene) {
+  if (scene.textures.exists('fx_shadow')) return;
+  for (const key of ['fx_shadow', 'fx_foot_ring']) {
+    const canvas = scene.textures.createCanvas(key, FOOT.w, FOOT.h);
+    const ctx = canvas.getContext();
+    ctx.beginPath();
+    ctx.ellipse(FOOT.w / 2, FOOT.h / 2, FOOT.w / 2 - 2, FOOT.h / 2 - 2, 0, 0, Math.PI * 2);
+    if (key === 'fx_shadow') {
+      ctx.fillStyle = 'rgba(5,5,10,0.46)';
+      ctx.fill();
+    } else {
+      ctx.strokeStyle = '#fff';
+      ctx.lineWidth = 3;
+      ctx.stroke();
+    }
+    canvas.refresh();
+  }
+}
 
 export class Enemy {
   constructor(scene, x, y, typeData, minuteT = 0, killsK = 0, extraConfig = {}) {
@@ -56,6 +78,10 @@ export class Enemy {
     this.boneShieldActive = false;
     this.shadowCloaked = false;
 
+    // Sombra e anel são imagens: só a barra de vida e os sinais especiais são desenhados na hora
+    ensureFootTextures(scene);
+    this.shadow = scene.add.image(x, y, 'fx_shadow').setDepth(9);
+    this.footRing = scene.add.image(x, y, 'fx_foot_ring').setDepth(9).setVisible(false);
     this.decorGfx = scene.add.graphics();
     this.decorGfx.setDepth(9);
   }
@@ -330,6 +356,7 @@ export class Enemy {
     const g = this.decorGfx;
     g.setPosition(this.sprite.x, this.sprite.y);
     g.clear();
+    this.footRing.setVisible(false);
 
     // Cull per-frame Graphics drawing when enemy is off-screen
     const cam = this.scene.cameras?.main?.worldView;
@@ -343,6 +370,7 @@ export class Enemy {
         this.sprite.y < cam.y - 80 ||
         this.sprite.y > cam.bottom + 80)
     ) {
+      this.shadow.setVisible(false);
       return;
     }
 
@@ -351,9 +379,10 @@ export class Enemy {
     const shadowW = (this.isBoss ? 58 : this.isMiniBoss ? 46 : 28) * sc;
     const shadowH = (this.isBoss ? 20 : this.isMiniBoss ? 16 : 10) * sc;
 
-    // Ground shadow
-    g.fillStyle(0x05050a, 0.46);
-    g.fillEllipse(0, footY, shadowW, shadowH);
+    this.shadow
+      .setVisible(true)
+      .setPosition(this.sprite.x, this.sprite.y + footY)
+      .setDisplaySize(shadowW, shadowH);
 
     // Boss / Mini-Boss ominous ground aura
     if (this.isBoss || this.isMiniBoss) {
@@ -392,24 +421,21 @@ export class Enemy {
       }
     }
 
-    // Active elemental status ring & orbiting motes
+    // O elemento aparece no anel do chão; o corpo mantém as cores próprias
     if (this.activeElement && ELEMENTS[this.activeElement]) {
-      const elColor = ELEMENTS[this.activeElement].color;
-      g.lineStyle(1.6, elColor, 0.78);
-      g.strokeEllipse(0, footY, shadowW + 4, shadowH + 2);
-      const a = timeMs * 0.005 + this.phaseOffset;
-      g.fillStyle(elColor, 0.9);
-      g.fillCircle(Math.cos(a) * (16 * sc), Math.sin(a) * (10 * sc), 2.6);
-      g.fillCircle(Math.cos(a + Math.PI) * (16 * sc), Math.sin(a + Math.PI) * (10 * sc), 2.6);
+      this.footRing
+        .setVisible(true)
+        .setPosition(this.sprite.x, this.sprite.y + footY)
+        .setDisplaySize(shadowW + 6, shadowH + 4)
+        .setTint(ELEMENTS[this.activeElement].color);
     }
 
     // Ranged pre-cast occult hexagram telegraph glow when about to fire
     if (this.typeData.ranged && !this.isBoss && this.fireTimer > 0 && this.fireTimer < 550) {
       const chargePct = 1 - this.fireTimer / 550;
       const r = 18 * (1 - chargePct * 0.35);
-      g.lineStyle(1.8, this.typeData.color || 0xa855f7, 0.4 + chargePct * 0.55);
+      g.lineStyle(2, DANGER, 0.4 + chargePct * 0.6);
       g.strokeCircle(0, -4, r);
-      g.strokeEllipse(0, footY, shadowW + 6 * chargePct, shadowH + 3 * chargePct);
     }
 
     // World-space HP bar for damaged regular mobs and Mini-Bosses
@@ -436,6 +462,8 @@ export class Enemy {
     if (this.hitFlashTimer) {
       this.hitFlashTimer.remove(false);
     }
+    this.shadow.destroy();
+    this.footRing.destroy();
     if (this.decorGfx) {
       this.decorGfx.destroy();
       this.decorGfx = null;

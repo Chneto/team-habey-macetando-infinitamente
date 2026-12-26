@@ -412,6 +412,18 @@ export const PETS_DATA = [
     description: 'Corre pelo mapa coletando gemas e itens para o jogador enquanto dispara dardos venenosos nos inimigos próximos.'
   },
   {
+    id: 'storm_jelly',
+    name: 'Água-viva da Tempestade',
+    role: 'Raios em cadeia',
+    spriteKey: 'pet_jelly',
+    icon: '🪼',
+    color: 0xfacc15,
+    cooldown: 1500,
+    baseDamage: 22,
+    element: 'lightning',
+    description: 'Flutua ao seu lado e solta um raio que salta entre inimigos. Cada nível acerta mais um.'
+  },
+  {
     id: 'spirit_wolf',
     name: 'Lobo Espiritual',
     role: 'Matilha de Sylas',

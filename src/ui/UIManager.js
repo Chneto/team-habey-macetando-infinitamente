@@ -15,6 +15,7 @@ import soundManager from '../systems/SoundManager.js';
 import a11yModalManager from './A11yModalManager.js';
 import { buildShareText, getDailyChallenge } from '../systems/RunResult.js';
 import { icon, portrait } from './icons.js';
+import Minimap from './Minimap.js';
 import './InputNavigator.js';
 
 const ACTIVE_CARD_WEIGHT = 2.5;
@@ -315,6 +316,12 @@ export class UIManager {
       $('pause-build').innerHTML = [...p.activeSkills.values(), ...p.passiveSkills.values()]
         .map((slot) => `<div>${icon(slot.data.id)}${plainName(slot.data.name)}<b>${slot.data.stars ? '★'.repeat(slot.data.stars) : slot.level}</b></div>`)
         .join('');
+      const { pets } = this.scene.spawnSystem;
+      if (pets.length) {
+        $('pause-build').insertAdjacentHTML('beforeend', pets
+          .map((pet) => `<div><i class="pet-face strip" style="background-image:${portrait(pet.petData.spriteKey).replace(/"/g, "'")}"></i>${pet.petData.name}<b>${pet.level}</b></div>`)
+          .join(''));
+      }
     }
   }
 
@@ -588,6 +595,12 @@ export class UIManager {
     this.renderSkillSlotsHud(player);
     this.updateBossHud();
     this.updateEdgeArrows();
+    this.minimap ||= new Minimap($('minimap'));
+    this.minimap.draw(scene);
+  }
+
+  onHordeWarning(payload) {
+    this.minimap?.warn(payload);
   }
 
   onPlayerHurt() {
@@ -657,64 +670,71 @@ export class UIManager {
     }
   }
 
+  /** Só o baú e a jaula mais próximos ganham seta; o resto está no radar. */
   updateEdgeArrows() {
-    const container = document.getElementById('edge-indicators');
-    if (!container || !this.scene?.player || !this.scene?.spawnSystem) return;
+    const { player, spawnSystem, cameras } = this.scene;
+    const view = cameras.main.worldView;
+    const { x: px, y: py } = player.sprite;
+    const { innerWidth: w, innerHeight: h } = window;
+    const radar = $('minimap').getBoundingClientRect();
+    const onScreen = (o) => o.x >= view.x + 20 && o.x <= view.right - 20 && o.y >= view.y + 20 && o.y <= view.bottom - 20;
+    const distance = (o) => Math.hypot(o.x - px, o.y - py);
 
-    const cam = this.scene.cameras.main;
-    const view = cam.worldView;
-    const px = this.scene.player.sprite.x;
-    const py = this.scene.player.sprite.y;
-
-    const targets = [
-      ...this.scene.spawnSystem.chests.map((c) => ({ ...c, indicatorType: 'chest' })),
-      ...this.scene.spawnSystem.cages.map((c) => ({ ...c, indicatorType: 'cage' }))
-    ];
-
-    container.innerHTML = '';
-
-    for (const item of targets) {
-      if (!item.active) continue;
-      // Check if off-screen
-      const isInside =
-        item.x >= view.x + 20 &&
-        item.x <= view.right - 20 &&
-        item.y >= view.y + 20 &&
-        item.y <= view.bottom - 20;
-      if (isInside) continue;
-
-      const dx = item.x - px;
-      const dy = item.y - py;
-      const distMeters = Math.max(1, Math.round(Math.hypot(dx, dy) / 32));
-      const angle = Math.atan2(dy, dx);
-
-      const halfW = window.innerWidth * 0.44;
-      const halfH = window.innerHeight * 0.42;
-      const indX = window.innerWidth / 2 + Math.cos(angle) * halfW;
-      const indY = window.innerHeight / 2 + Math.sin(angle) * halfH;
-
-      const badge = document.createElement('div');
-      badge.className = `edge-arrow ${item.indicatorType === 'chest' ? 'edge-chest' : 'edge-cage'}`;
-      badge.style.left = `${Math.max(44, Math.min(window.innerWidth - 44, indX))}px`;
-      badge.style.top = `${Math.max(this.scene.spawnSystem.getActiveBoss() ? 230 : 118, Math.min(window.innerHeight - 110, indY))}px`;
-      badge.style.setProperty('--turn', `${angle}rad`);
-      badge.innerHTML = `${icon(item.indicatorType === 'chest' ? 'chest' : 'paw', 28)}${distMeters} m`;
-      container.appendChild(badge);
+    this.edgeArrows ||= ['chest', 'cage'].map((type) => {
+      const node = document.createElement('div');
+      node.className = `edge-arrow edge-${type}`;
+      node.innerHTML = `${icon(type === 'chest' ? 'chest' : 'paw', 28)}<span></span>`;
+      $('edge-indicators').append(node);
+      return node;
+    });
+    for (const [i, list] of [spawnSystem.chests, spawnSystem.cages].entries()) {
+      const node = this.edgeArrows[i];
+      const target = list.filter((o) => o.active).sort((a, b) => distance(a) - distance(b))[0];
+      node.hidden = !target || onScreen(target);
+      if (node.hidden) continue;
+      const angle = Math.atan2(target.y - py, target.x - px);
+      const x = Math.max(44, Math.min(w - 44, w / 2 + Math.cos(angle) * w * 0.44));
+      let y = Math.max(spawnSystem.getActiveBoss() ? 200 : 118, Math.min(h - 110, h / 2 + Math.sin(angle) * h * 0.42));
+      if (x > radar.left - 40 && y > radar.top - 40 && y < radar.bottom + 40) y = radar.top > h / 2 ? radar.top - 40 : radar.bottom + 40;
+      node.style.left = `${x}px`;
+      node.style.top = `${y}px`;
+      node.style.setProperty('--turn', `${angle}rad`);
+      node.lastChild.textContent = `${Math.max(1, Math.round(distance(target) / 32))} m`;
     }
   }
 
-  showBanner(text, colorHex = '#fbbf24') {
-    const el = document.getElementById('event-banner');
-    if (!el) return;
+  /** Um aviso por vez. Os importantes (chefe, horda) passam na frente; os demais esperam, no máximo dois. */
+  showBanner(text, color = '#fbbf24', { important = false } = {}) {
+    const next = { text, color };
+    this.bannerQueue ||= [];
+    if (!this.bannerTimeout || important) return this.presentBanner(next);
+    if (this.bannerText === text || this.bannerQueue.some((b) => b.text === text)) return;
+    this.bannerQueue.push(next);
+    if (this.bannerQueue.length > 2) this.bannerQueue.shift();
+  }
+
+  presentBanner({ text, color }) {
+    const el = $('event-banner');
+    this.bannerText = text;
     el.textContent = text;
-    el.style.color = colorHex;
+    el.style.color = color;
     el.classList.remove('hidden');
     replay(el, 'show');
-
-    if (this.bannerTimeout) clearTimeout(this.bannerTimeout);
+    clearTimeout(this.bannerTimeout);
     this.bannerTimeout = setTimeout(() => {
-      el.classList.add('hidden');
-    }, 3200);
+      this.bannerTimeout = null;
+      this.bannerText = '';
+      const next = this.bannerQueue.shift();
+      if (next) this.presentBanner(next);
+      else el.classList.add('hidden');
+    }, this.bannerQueue.length ? 1600 : 2600);
+  }
+
+  clearBanners() {
+    clearTimeout(this.bannerTimeout);
+    this.bannerTimeout = null;
+    this.bannerQueue = [];
+    $('event-banner').classList.add('hidden');
   }
 
   // ===========================================================================

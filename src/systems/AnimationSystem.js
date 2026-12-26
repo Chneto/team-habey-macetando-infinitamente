@@ -5,7 +5,7 @@ import { ANIMS } from '../config/spriteSheets.js';
 
 /** Meia tinta: mostra o elemento sem apagar o desenho. */
 const wash = (color) => {
-  const half = (v) => (v + 255) >> 1;
+  const half = (v) => (v + 255 * 4) / 5; // só um toque: o anel no chão já diz o elemento
   return (half((color >> 16) & 255) << 16) | (half((color >> 8) & 255) << 8) | half(color & 255);
 };
 
@@ -360,8 +360,11 @@ export class AnimationSystem {
     const sprite = entity?.sprite || entity;
     if (!sprite || !sprite.active) return;
 
-    sprite.setTintFill(0xffffff);
     if (sprite.pose) sprite.pose.squash = 0.16;
+    // Sob chuva de golpes o branco piscaria sem parar e apagaria o desenho
+    if (scene.gameTimeMs < sprite.nextFlashAt) return;
+    sprite.nextFlashAt = scene.gameTimeMs + 220;
+    sprite.setTintFill(0xffffff);
     // a careta de dor não se repete a cada golpe, senão quem apanha muito parece congelado
     if (!(scene.gameTimeMs < sprite.nextHurtAt) && !entity.isBoss) {
       sprite.nextHurtAt = scene.gameTimeMs + 450;
