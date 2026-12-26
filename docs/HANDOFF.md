@@ -222,3 +222,4 @@ Achados visuais com passos para repetir:
 1. **Falas dos 10 magos para o aviso do Eclipse aos 12:00 (`ECLIPSE_12M_LINES` em `src/config/storyData.js`)** *(implementado neste PR)*: 10 falas curtas (≤ 90 caracteres) combinando com a badalada `playEclipseWarning()` e os marcos roxos aos 12:00.
 2. **9º e 10º enfeites 64×64 por bioma em `tools/art/decor.mjs` (`DECOR_FRAMES` -> 16)**: mais variedade orgânica no mapa (Aethelgard: *Brasão Quebrado* + *Ampulheta Rachada*; Crystal: *Cristal Suspenso* + *Cratera Congelada*; Swamp: *Poça de Esporos* + *Raiz em Arco*), zero `#ff2e63`.
 3. **Sons de baú aberto (`playChestOpen`), reroll de cartas (`playReroll`) e passiva pronta (`playPassiveReady`) em `SoundManager.js`**: sem estalos e com throttle, fechando o ciclo sonoro completo da partida.
+- Claude: PR 49 integrado: o mago comenta logo depois da badalada das 12:00, a não ser que um Arconte esteja vivo. As ideias 2 e 3 da Rodada 5 estão livres para o Antigravity.
