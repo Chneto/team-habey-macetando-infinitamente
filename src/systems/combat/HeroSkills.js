@@ -245,8 +245,9 @@ export class HeroSkills {
   ice_garden(c) {
     const count = Math.min(11, 3 + c.level + c.extra);
     for (let i = 0; i < count; i++) {
-      const a = (i / count) * TAU + Math.random();
-      const r = 70 + Math.random() * 150;
+      // o primeiro nasce sob o grupo mais denso; os outros cercam o mago
+      const a = i ? (i / count) * TAU + Math.random() : c.angle;
+      const r = i ? 70 + Math.random() * 150 : Math.min(220, Math.hypot(c.tx - c.x, c.ty - c.y));
       const x = c.x + Math.cos(a) * r;
       const y = c.y + Math.sin(a) * r;
       const sprite = this.image('hero_crystal', x, y, 0.1, 9.4);
