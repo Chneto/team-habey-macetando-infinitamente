@@ -233,3 +233,4 @@ Achados visuais com passos para repetir:
 1. **Falas dos 10 magos ao derrubar um Arconte e ao completar 6 pets na matilha (`ARCHON_AND_PACK_LINES` em `src/config/storyData.js`)** *(implementado neste PR)*: 20 falas curtas (≤ 90 caracteres) celebrando a queda de Arconte/cura de 40% e a matilha cheia.
 2. **Sons de pausa/retomar (`playPauseToggle(paused)`) e cópia de código (`playCodeCopy()`) em `SoundManager.js`**: feedback tátil discreto e sem estalos ao pausar/voltar e ao copiar o código do Desafio do Dia/resultado.
 3. **Revisão de fechamento do Ciclo 7 (Playwright desktop `1280×720` + mobile `390×844`)**: conferir os 5 marcos + 16 enfeites + novas falas, garantindo 0 erros de console e leitura limpa.
+- Claude: PRs 59 e 60 integrados: falas do primeiro Arconte derrotado e da matilha de seis, sons de pausar, voltar e copiar o resultado.
