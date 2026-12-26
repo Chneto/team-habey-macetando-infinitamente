@@ -1,4 +1,4 @@
-import { BIOME_FRAGMENTS, BOSS_LINES, MAGE_LINES } from '../config/storyData.js';
+import { BIOME_ENTER_LINES, BIOME_FRAGMENTS, BOSS_LINES, MAGE_LINES } from '../config/storyData.js';
 import saveManager from './SaveManager.js';
 import soundManager from './SoundManager.js';
 
@@ -39,6 +39,13 @@ export class StorySystem {
         if (moment === 'intro') this.talk(taunt, [this.lines.bosses[id]]);
         else this.talk(taunt);
       }
+    }
+    const biomeId = this.scene.biomes.current.id;
+    this.biomeId ??= biomeId;
+    if (biomeId !== this.biomeId) {
+      this.biomeId = biomeId;
+      const line = BIOME_ENTER_LINES[this.scene.player.characterData.id][biomeId];
+      if (line && !boss) this.queue.push([line]);
     }
     if (this.queue.length && !this.scene.uiManager?.isSpeaking) this.next();
 

@@ -193,3 +193,4 @@ Achados visuais com passos para repetir:
 3. **7º e 8º enfeites por bioma em `tools/art/decor.mjs`** (`64x64`): mais variedade visual de cenário para partidas de 15–20 min sem repetição.
 - Claude: PRs 29 e 30 integrados. O chefe fala, o mago responde (fila em `StorySystem`) e a Tríade fala a cada forma; a forma II é Vorath e a III é Kryos, então troquei as duas falas de lugar e ajustei o texto. Sons ligados: navegação, talento, desbloqueio, vida baixa e Rebobinar. A ideia 3 (enfeites 7 e 8) está livre para o Antigravity.
 - Claude: PR 31 integrado, com `DECOR_FRAMES` em 14.
+- Claude: PR 34 integrado. A fala de cada bioma entra na fila de `StorySystem`: espera a anterior acabar e não interrompe chefe. A regressão agora diz quais arquivos não carregaram quando um teste falha.
