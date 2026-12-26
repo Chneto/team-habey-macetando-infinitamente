@@ -60,8 +60,9 @@ function slabs({ base, dark, light, grout, moss, mossAt, cells = 9, seed }) {
     col = mix(col, dark, step(fbm(x, y, 16, seed + 7), 4) * 0.45);
     if (c.edge < 6.2) col = c.dx + c.dy > 0 ? mix(col, light, 0.3) : mix(col, grout, 0.5); // chanfro
     if (grain > 0.975) col = mix(col, grout, 0.5);
-    // rachaduras em algumas lajes
+    // rachaduras em algumas lajes + entalhe rúnico discreto nas lajes maiores
     if (c.id > 0.62 && Math.abs(noise(x, y, 24, seed + 21) - 0.5) < 0.022) col = mix(col, grout, 0.8);
+    if (c.edge > 12 && c.edge < 14.2 && c.id > 0.35 && c.id < 0.7) col = mix(col, grout, 0.32);
     if (fbm(x, y, 8, seed + 11) > mossAt + 0.07 && grain > 0.35) col = mix(col, moss, 0.5);
     return col;
   };
@@ -85,9 +86,11 @@ export const FLOORS = {
       col = mix(col, p.deep, step(n, 5) * 0.5);
       if (k.edge < 2.2) col = p.deep;
       const vein = Math.abs(fbm(x, y, 5, 130) - 0.5);
-      if (vein < 0.006 && n > 0.42) col = mix(p.vein, p.light, 0.3);
-      else if (vein < 0.017 && n > 0.42) col = mix(col, p.vein, 0.32);
-      if (grain > 0.9965) col = mix(col, [220, 245, 255], 0.75);
+      const subVein = Math.abs(fbm(x + 90, y - 40, 8, 151) - 0.5);
+      if (vein < 0.006 && n > 0.42) col = mix(p.vein, p.light, 0.35);
+      else if (vein < 0.018 && n > 0.42) col = mix(col, p.vein, 0.34);
+      else if (subVein < 0.008 && n > 0.48) col = mix(col, p.light, 0.18);
+      if (grain > 0.996) col = mix(col, [210, 240, 255], 0.65);
       return col;
     };
   })(),
@@ -99,9 +102,16 @@ export const FLOORS = {
       const grain = hash(x, y, 240);
       if (n > 0.665) {
         const wave = Math.sin(y * 0.55 + noise(x, y, 16, 250) * 9);
-        return wave > 0.93 && n > 0.69 ? p.shine : mix(p.water, p.dark, n > 0.685 ? 0 : 0.6);
+        const ripple = Math.sin(x * 0.14 + y * 0.12 + n * 18);
+        if (wave > 0.92 && n > 0.69) return p.shine;
+        return mix(p.water, p.dark, n > 0.685 ? (ripple > 0.5 ? 0.1 : 0.25) : 0.6);
       }
       if (n > 0.645) return p.dark;
+      // pedras planas afundadas ocasionais no barro
+      const k = cell(x, y, 7, 290, 0.75);
+      if (k.id > 0.84 && k.edge > 4.5 && n < 0.52) {
+        return mix(p.dark, [76, 82, 66], 0.42 + (k.dx + k.dy > 0 ? 0.14 : -0.1));
+      }
       let col = mix(p.dark, p.mud, 0.35 + step(m, 5) * 0.9);
       if (m > 0.5) {
         col = mix(p.moss, p.mud, step(1 - m, 4) * 0.8);
