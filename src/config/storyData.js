@@ -220,4 +220,47 @@ export const BIOME_ENTER_LINES = {
   }
 };
 
-export default { STORY_OVERVIEW, MAGE_LINES, BIOME_FRAGMENTS, BOSS_LINES, BIOME_ENTER_LINES };
+export const MILESTONE_LINES = {
+  petrus: {
+    evolution: 'Arma suprema pronta! Agora até montanha pede licença.',
+    petRescue: 'Mais um parceiro fora da jaula! Fica perto dos meus punhos.'
+  },
+  ignis: {
+    evolution: 'Evolução máxima! Se a temperatura subir mais, derrete o relógio.',
+    petRescue: 'Sai dessa jaula, amigão! Só não encosta no meu manto quente.'
+  },
+  crya: {
+    evolution: 'Fusão perfeita. Elegância absoluta em grau negativo.',
+    petRescue: 'Livre enfim. Prometo não congelar suas patinhas sem querer.'
+  },
+  volt: {
+    evolution: 'Potência suprema ligada! A conta de luz da horda vai explodir!',
+    petRescue: 'Resgate relâmpago! Cola em mim se conseguir acompanhar!'
+  },
+  sylas: {
+    evolution: 'A natureza respondeu em dobro! Nenhuma horda passa dessa mata.',
+    petRescue: 'Bem-vindo à matilha! Aqui todo bicho tem vaga e petisco.'
+  },
+  zephyr: {
+    evolution: 'Lâminas no auge! O vento acabou de virar furacão particular.',
+    petRescue: 'Jaula aberta! Vamos ver quem corre mais rápido agora.'
+  },
+  nyx: {
+    evolution: 'Forma suprema desperta. O vazio agradece a colaboração.',
+    petRescue: 'Não tenha medo da sombra, pequenino. Ela morde só os outros.'
+  },
+  solarius: {
+    evolution: 'Glória suprema! Até os Arcontes vão precisar de óculos escuros!',
+    petRescue: 'Nenhum aliado fica para trás sob a guarda do sol!'
+  },
+  alchemius: {
+    evolution: 'Eureca! Essa reação suprema merece capa na revista da Academia!',
+    petRescue: 'Livre! Fica longe dos frascos roxos e a gente se dá super bem.'
+  },
+  chronos: {
+    evolution: 'Evolução no segundo exato. Adoro quando a linha do tempo colabora.',
+    petRescue: 'Cheguei na hora certa pra abrir a jaula. Pontualidade é tudo.'
+  }
+};
+
+export default { STORY_OVERVIEW, MAGE_LINES, BIOME_FRAGMENTS, BOSS_LINES, BIOME_ENTER_LINES, MILESTONE_LINES };
