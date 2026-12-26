@@ -283,6 +283,112 @@ const tests = {
     assert.deepEqual(out, { fast: true, slides: true, slow: 110, tolerated: true, burned: true, enemy: 0.45, free: 200 });
   },
 
+  async 'Tela cheia: magia embaixo da horda, tiro inimigo por cima e nada se acumula'(page) {
+    const out = await page.evaluate(async () => {
+      const { LAYER } = await import('/src/config/layers.js');
+      const s = window.__HABEY_SCENE__;
+      const { combatSystem: cs, areaFx: fx, floatingTextSystem: ft, player: p } = s;
+      const full = cs.getVfxAlpha(1);
+      const objects = s.children.list.length;
+      for (let i = 0; i < 200; i++) cs.triggerAoEExplosion(p.sprite.x + i * 40, p.sprite.y, 90, 1, 'fire', { silent: true });
+      for (let i = 0; i < 50; i++) cs.spawnDamageNumber(500, 500, 10);
+      for (let i = 0; i < 20; i++) cs.spawnFloatingText(i * 90, 0, 'Erupção de Magma!', '#f00');
+      const born = s.children.list.length - objects;
+      const amount = ft.active.find((r) => r.x === 500).amount;
+      for (let i = 0; i < 60; i++) fx.update(16);
+      for (let i = 0; i < 60; i++) fx.ring(i * 200, 0, 90, 0xffffff, 9000);
+      for (let i = 0; i < 200; i++) fx.update(16);
+      const crowded = cs.getVfxAlpha(1);
+      cs.spawnEnemyProjectile(0, 0, 100, 0, 1, 1, 0x00ff00);
+      const shot = cs.enemyProjectiles.at(-1).sprite;
+      return {
+        born, amount, labels: ft.labels.length, dims: crowded < full * 0.7,
+        order: [LAYER.blast < 10, LAYER.playerShot < 10, shot.depth > 25, !shot.isTinted]
+      };
+    });
+    assert.deepEqual(out, { born: 0, amount: 500, labels: 1, dims: true, order: [true, true, true, true] });
+  },
+
+  async 'Pets: seis vagas, repetido sobe de nível e jaula cheia nunca trava'(page) {
+    const out = await page.evaluate(() => {
+      const s = window.__HABEY_SCENE__;
+      const { spawnSystem: q, player: p } = s;
+      const rescue = () => {
+        const cage = q.spawnPetCageNearPlayer();
+        q.breakPetCage(q.cages.indexOf(cage));
+      };
+      const room = q.getMaxPetsAllowed(p) - (p.characterData.stats.petLimitBonus || 0) - (p.talentBonuses?.petLimitBonus || 0);
+      const weak = (rescue(), q.pets[0].getPowerMultiplier());
+      for (let i = 0; i < 60; i++) rescue();
+      const ids = q.pets.map((x) => x.petData.id);
+      return { room, unique: new Set(ids).size === ids.length, pets: ids.length, levels: [...new Set(q.pets.map((x) => x.level))], gain: +(q.pets[0].getPowerMultiplier() / weak).toFixed(2) };
+    });
+    assert.deepEqual(out, { room: 6, unique: true, pets: 6, levels: [5], gain: 2.4 });
+  },
+
+  async 'Baús e jaulas: aparecem sempre e os abandonados são recolhidos'(page) {
+    const out = await page.evaluate(() => {
+      const s = window.__HABEY_SCENE__;
+      const { spawnSystem: q, player: p } = s;
+      const run = (sec) => { for (let i = 0; i < sec * 10; i++) q.update(s.gameTimeMs, 100, p, 1); };
+      s.isPausedByDebug = true;
+      p.isGodMode = true;
+      for (const e of [...q.enemies]) e.destroy();
+      q.spawnTimer = 1e9;
+      run(100);
+      const full = [q.chests.length, q.cages.length];
+      const first = q.chests[0];
+      p.sprite.x += 5000;
+      run(16);
+      return { full, still: q.chests.length, recycled: !q.chests.includes(first) && !first.sprite.active };
+    });
+    assert.deepEqual(out, { full: [5, 3], still: 5, recycled: true });
+  },
+
+  async 'Horda avisa três segundos antes e o radar mostra o que há por perto'(page) {
+    const out = await page.evaluate(() => {
+      const s = window.__HABEY_SCENE__;
+      const { spawnSystem: q, player: p, uiManager: ui } = s;
+      s.isPausedByDebug = true;
+      p.isGodMode = true;
+      const warnings = [];
+      s.events.on('horde:warning', (w) => warnings.push(w));
+      const at = (sec) => {
+        const before = q.enemies.length;
+        q.spawnTimer = 1e9;
+        q.update(s.gameTimeMs, 1, p, sec);
+        return q.enemies.length - before > 10;
+      };
+      const banner = document.getElementById('event-banner');
+      const early = [at(41), warnings.length];
+      const warned = [at(42.1), warnings.length, banner.textContent.startsWith('Horda chegando')];
+      at(43);
+      const arrived = [at(45), warnings.length];
+      at(87.1);
+      q.spawnTreasureChestAtRandom(p);
+      q.spawnPetCageAtRandom(p);
+      ui.updateHud();
+      const map = document.getElementById('minimap');
+      const ink = map.getContext('2d').getImageData(0, 0, map.width, map.height).data.some((v) => v > 0);
+      return { early, warned, arrived, angles: warnings.map((w) => w.angle), blips: ui.minimap.blips === q.chests.length + q.cages.length, ink };
+    });
+    assert.deepEqual(out, { early: [false, 0], warned: [false, 1, true], arrived: [true, 1], angles: [null, Math.PI], blips: true, ink: true });
+  },
+
+  async 'Avisos: um por vez, chefe passa na frente e fila curta'(page) {
+    const out = await page.evaluate(() => {
+      const ui = window.__HABEY_SCENE__.uiManager;
+      const el = document.getElementById('event-banner');
+      ui.clearBanners();
+      for (const t of ['um', 'dois', 'dois', 'três', 'quatro']) ui.showBanner(t);
+      const first = el.textContent;
+      const queue = ui.bannerQueue.map((b) => b.text);
+      ui.showBanner('chefe', '#fff', { important: true });
+      return { first, queue, boss: el.textContent, height: el.getBoundingClientRect().height < 50, low: el.getBoundingClientRect().bottom < innerHeight * 0.35 };
+    });
+    assert.deepEqual(out, { first: 'um', queue: ['três', 'quatro'], boss: 'chefe', height: true, low: true });
+  },
+
   async 'Efeitos de chefe: música, nome e avisos batem com o golpe real'(page) {
     const out = await page.evaluate(async () => {
       const { default: sound } = await import('/src/systems/SoundManager.js');
@@ -294,7 +400,7 @@ const tests = {
         const boss = s.spawnSystem.spawnMainBossNow();
         s.lightingSystem.bossVfx.update();
         s.events.emit('boss:phase', { bossId: boss.typeData.id, phase: 2 });
-        seen[id] = [sound.musicTheme, document.querySelector('.boss-intro-title').textContent.toLowerCase().includes(id)];
+        seen[id] = [sound.musicTheme, document.getElementById('event-banner').textContent.toLowerCase().includes(id)];
       }
       const added = (emit) => {
         const before = new Set(s.children.list);

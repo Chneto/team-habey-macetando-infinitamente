@@ -649,7 +649,8 @@ kbd {
 }
 
 .boss-hud-panel {
-  width: min(620px, 92vw);
+  width: min(480px, 92vw);
+  opacity: 0.72;
 }
 
 .boss-line {
@@ -661,17 +662,17 @@ kbd {
 }
 
 .boss-name {
-  font: 400 25px/1.2 var(--display);
+  font: 400 21px/1.2 var(--display);
 }
 
 .boss-notes {
-  margin-top: 6px;
-  font-size: 14px;
+  margin-top: 4px;
+  font-size: 13px;
   color: #ffd9b0;
 }
 
 .boss-hp-track {
-  height: 14px;
+  height: 10px;
   margin: 5px 3px;
   background: #22141b;
   box-shadow: 0 -3px var(--night), 0 3px var(--night), 3px 0 var(--night), -3px 0 var(--night);
@@ -694,14 +695,15 @@ kbd {
   animation: pulse 0.4s infinite alternate;
 }
 
-.event-banner,
-.boss-intro-banner {
+/* avisos ficam no alto, finos e translúcidos: nunca cobrem a luta */
+.event-banner {
   max-width: 92vw;
-  padding: 8px 40px;
+  padding: 3px 34px 5px;
   text-align: center;
-  font: 400 24px/1.25 var(--display);
-  text-shadow: 0 2px rgba(0, 0, 0, 0.7);
-  background: linear-gradient(90deg, transparent, rgba(12, 13, 21, 0.88) 16% 84%, transparent);
+  font: 400 20px/1.25 var(--display);
+  text-shadow: 0 1px 3px #000, 0 0 4px #000;
+  background: linear-gradient(90deg, transparent, rgba(12, 13, 21, 0.42) 18% 82%, transparent);
+  opacity: 0.88;
   animation: unroll 0.22s ease-out;
 }
 
@@ -709,22 +711,13 @@ kbd {
   from { transform: scaleX(0.4); opacity: 0; }
 }
 
-.boss-intro-banner {
+.minimap {
   position: absolute;
-  top: 24%;
-  width: 100vw;
-  max-width: none;
-  padding: 20px;
-}
-
-.boss-intro-title {
-  font-size: clamp(30px, 5vw, 64px);
-  line-height: 1.05;
-  color: var(--gold);
-}
-
-.boss-intro-sub {
-  color: var(--bone);
+  right: 18px;
+  bottom: 18px;
+  width: 168px;
+  height: 168px;
+  opacity: 0.85;
 }
 
 .edge-indicators-layer {
@@ -1344,6 +1337,12 @@ kbd {
   line-height: 1.15;
 }
 
+.pet-face {
+  flex: none;
+  width: 32px;
+  height: 32px;
+}
+
 .pause-build b {
   margin-left: auto;
   font-family: var(--display);
@@ -1505,6 +1504,8 @@ kbd {
 @media (min-height: 1000px) and (min-width: 1500px) {
   .hud-top-bar,
   .boss-hud-panel,
+  .event-banner,
+  .minimap,
   .hud-bottom-slots,
   .modal-window {
     --zoom: 1.25;
@@ -1523,6 +1524,8 @@ kbd {
 @media (min-height: 1700px) and (min-width: 2600px) {
   .hud-top-bar,
   .boss-hud-panel,
+  .event-banner,
+  .minimap,
   .hud-bottom-slots,
   .modal-window {
     --zoom: 2;
@@ -1631,6 +1634,35 @@ kbd {
 
   .hud-bottom-slots {
     gap: 8px 12px;
+  }
+
+  .boss-hud-panel {
+    align-self: flex-start;
+    width: calc(100vw - 134px);
+  }
+
+  .boss-name,
+  .boss-subtimer {
+    font-size: 17px;
+  }
+
+  .boss-notes {
+    display: none;
+  }
+
+  /* embaixo ficam o direcional e a esquiva */
+  .minimap {
+    top: 118px;
+    right: 8px;
+    bottom: auto;
+    width: 104px;
+    height: 104px;
+  }
+
+  .event-banner {
+    max-width: calc(100vw - 236px);
+    padding: 3px 8px 5px;
+    font-size: 17px;
   }
 
   .slots-row {

@@ -7,6 +7,7 @@
  *
  * Tudo aqui avança por update(), então para na pausa e some quando o chefe cai.
  */
+import { DANGER } from '../config/layers.js';
 const TAU = Math.PI * 2;
 
 const KITS = {
@@ -59,7 +60,6 @@ export class BossKit {
       this.enraged = true;
       this.attackIndex = 0;
       this.scene.events.emit('boss:phase', { bossId: this.boss.typeData.id, phase: 2 });
-      this.scene.uiManager?.showBanner(`${this.boss.template.name.split(',')[0]} entrou em fúria!`, '#f97316');
     }
 
     this.updateEffects(deltaMs);
@@ -145,8 +145,8 @@ export class BossKit {
   }
 
   circle(attackId, x, y, radius, ms, mult, onLand) {
-    const area = this.scene.add.circle(x, y, radius, this.color, 0.18).setStrokeStyle(3, 0xfef08a, 0.9).setDepth(4);
-    const fill = this.scene.add.circle(x, y, radius, this.color, 0.34).setDepth(4).setScale(0);
+    const area = this.scene.add.circle(x, y, radius, DANGER, 0.14).setStrokeStyle(3, DANGER, 0.95).setDepth(4);
+    const fill = this.scene.add.circle(x, y, radius, DANGER, 0.26).setDepth(4).setScale(0);
     this.addTelegraph({ attackId, shape: 'circle', x, y, radius }, area, fill, ms, () => {
       const hit = Math.hypot(this.player.sprite.x - x, this.player.sprite.y - y) <= radius && this.hurt(mult);
       onLand?.(hit);
@@ -156,9 +156,9 @@ export class BossKit {
   line(attackId, angle, length, width, ms, onLand) {
     const { x, y } = this.boss.sprite;
     const bar = (alpha) =>
-      this.scene.add.rectangle(x, y, length, width, this.color, alpha).setOrigin(0, 0.5).setRotation(angle).setDepth(4);
-    const area = bar(0.18).setStrokeStyle(3, 0xfef08a, 0.9);
-    const fill = bar(0.34).setScale(0, 1);
+      this.scene.add.rectangle(x, y, length, width, DANGER, alpha).setOrigin(0, 0.5).setRotation(angle).setDepth(4);
+    const area = bar(0.14).setStrokeStyle(3, DANGER, 0.95);
+    const fill = bar(0.26).setScale(0, 1);
     this.addTelegraph({ attackId, shape: 'line', x, y, angle, length, width }, area, fill, ms, () => {
       const dx = this.player.sprite.x - x;
       const dy = this.player.sprite.y - y;
@@ -174,7 +174,7 @@ export class BossKit {
   }
 
   addZone(x, y, radius, ms) {
-    const node = this.scene.add.circle(x, y, radius, this.color, 0.3).setStrokeStyle(2, this.color, 0.8).setDepth(3);
+    const node = this.scene.add.circle(x, y, radius, this.color, 0.22).setStrokeStyle(3, DANGER, 0.85).setDepth(3);
     this.zones.push({ x, y, radius, left: ms, node });
     this.scene.events.emit('boss:zone', { bossId: this.boss.typeData.id, x, y, radius, durationMs: ms });
   }
