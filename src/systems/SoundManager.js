@@ -495,6 +495,40 @@ class SoundManager {
     this.playTone({ freq: 880.0, endFreq: 1046.5, duration: 0.11, type: 'triangle', volume: 0.065, delay: 0.035, attack: 0.008 });
   }
 
+  playChestOpen() {
+    const now = performance.now();
+    if (now - (this.lastChestOpenTime || 0) < 350) return;
+    this.lastChestOpenTime = now;
+    [523.25, 659.25, 783.99, 1046.5].forEach((freq, idx) => {
+      this.playTone({
+        freq,
+        endFreq: freq * 1.02,
+        duration: 0.16,
+        type: idx % 2 === 0 ? 'triangle' : 'sine',
+        volume: 0.1,
+        delay: idx * 0.05,
+        attack: 0.01
+      });
+    });
+  }
+
+  playReroll() {
+    const now = performance.now();
+    if (now - (this.lastRerollTime || 0) < 160) return;
+    this.lastRerollTime = now;
+    [659.25, 523.25, 587.33, 783.99].forEach((freq, idx) => {
+      this.playTone({ freq, endFreq: freq * 1.03, duration: 0.075, type: 'sine', volume: 0.075, delay: idx * 0.032, attack: 0.008 });
+    });
+  }
+
+  playPassiveReady() {
+    const now = performance.now();
+    if (now - (this.lastPassiveReadyTime || 0) < 1200) return;
+    this.lastPassiveReadyTime = now;
+    this.playTone({ freq: 698.46, endFreq: 783.99, duration: 0.12, type: 'sine', volume: 0.055, attack: 0.012 });
+    this.playTone({ freq: 1046.5, endFreq: 1174.66, duration: 0.14, type: 'sine', volume: 0.045, delay: 0.055, attack: 0.012 });
+  }
+
   playBossPhaseShift() {
     this.playTone({ freq: 110, endFreq: 220, duration: 0.35, type: 'sawtooth', volume: 0.14, attack: 0.015 });
     this.playTone({ freq: 220, endFreq: 82.41, duration: 0.5, type: 'triangle', volume: 0.12, delay: 0.18, attack: 0.015 });
