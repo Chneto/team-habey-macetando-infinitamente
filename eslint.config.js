@@ -27,6 +27,8 @@ export default [
     },
     rules: {
       "no-undef": "error",
+      "no-dupe-class-members": "error",
+      "no-dupe-keys": "error",
       "no-unused-vars": ["warn", { "argsIgnorePattern": "^_", "caughtErrorsIgnorePattern": "^_" }],
       "no-unreachable": "error",
       "no-constant-condition": "warn"

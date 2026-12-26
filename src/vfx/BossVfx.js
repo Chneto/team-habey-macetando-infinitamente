@@ -253,9 +253,9 @@ export class BossVfx {
 
   handleRunEnded(payload) {
     soundManager.stopMusic();
-    if (payload?.result?.victory) {
-      soundManager.playVictoryFanfare();
-    }
+    if (payload.result.victory) soundManager.playVictoryFanfare();
+    else if (payload.isRecord && !payload.isZoeira) soundManager.playNewRecord();
+    else soundManager.playBossSpawn();
     window.dispatchEvent(new CustomEvent('habey:run-ended', { detail: payload }));
   }
 

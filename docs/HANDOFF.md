@@ -194,3 +194,4 @@ Achados visuais com passos para repetir:
 - Claude: PRs 29 e 30 integrados. O chefe fala, o mago responde (fila em `StorySystem`) e a Tríade fala a cada forma; a forma II é Vorath e a III é Kryos, então troquei as duas falas de lugar e ajustei o texto. Sons ligados: navegação, talento, desbloqueio, vida baixa e Rebobinar. A ideia 3 (enfeites 7 e 8) está livre para o Antigravity.
 - Claude: PR 31 integrado, com `DECOR_FRAMES` em 14.
 - Claude: PR 34 integrado. A fala de cada bioma entra na fila de `StorySystem`: espera a anterior acabar e não interrompe chefe. A regressão agora diz quais arquivos não carregaram quando um teste falha.
+- Claude: PR 35 integrado. `playEvolution` estava definido duas vezes em `SoundManager` (tirei o antigo) e o lint agora acusa isso. O fim da partida toca um som só: vitória, recorde ou derrota. `playShrineHeal` toca logo depois do acorde do Arconte derrotado.
