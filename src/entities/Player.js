@@ -12,7 +12,7 @@ import soundManager from '../systems/SoundManager.js';
 
 const DASH_MEMORY_MS = 140;
 
-const BARRIER_MS = 12000;
+const BARRIER_MS = 18000;
 
 export class Player {
   constructor(scene, x, y, characterId = 'petrus') {
@@ -529,7 +529,7 @@ export class Player {
 
   onGemCollected() {
     this.gemsCollectedCount += 1;
-    // Nyx: 25 gemas dão uma barreira, no máximo uma a cada 12 s (sem isso, o fim da partida vira imunidade)
+    // Nyx: 25 gemas dão uma barreira, no máximo uma a cada 18 s (sem isso, o fim da partida vira imunidade)
     if (this.characterData.id === 'nyx' && this.gemsCollectedCount >= 25 && this.scene.gameTimeMs >= this.nextBarrierAt) {
       this.gemsCollectedCount = 0;
       this.nextBarrierAt = this.scene.gameTimeMs + BARRIER_MS;
