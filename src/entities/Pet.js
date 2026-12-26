@@ -1,5 +1,6 @@
 import AnimationSystem from '../systems/AnimationSystem.js';
-import saveManager from '../systems/SaveManager.js';
+
+export const MAX_PET_LEVEL = 5;
 
 export class Pet {
   constructor(scene, player, petData, index = 0) {
@@ -8,8 +9,9 @@ export class Pet {
     this.petData = petData;
     this.index = index;
     this.totalDamage = 0;
+    this.level = 1;
 
-    const angle = (index * Math.PI * 2) / 5;
+    const angle = (index * Math.PI * 2) / 6;
     const x = player.sprite.x + Math.cos(angle) * 52;
     const y = player.sprite.y + Math.sin(angle) * 52;
 
@@ -23,12 +25,24 @@ export class Pet {
     this.focusDurationSec = 0;
   }
 
+  get canLevelUp() {
+    return this.level < MAX_PET_LEVEL;
+  }
+
+  /** Resgatar um pet que você já tem: +35% de força por nível, e ele cresce um pouco. */
+  levelUp() {
+    if (!this.canLevelUp) return false;
+    this.level += 1;
+    this.scene.impactFx?.burst(this.sprite.x, this.sprite.y, this.petData.color, 14);
+    return true;
+  }
+
   getPowerMultiplier() {
     let mult = 1.0 + (this.player.talentBonuses?.petPowerMult || 0);
     if (this.player.characterData.id === 'sylas') {
       mult *= 1.35; // Sylas Senhor da Matilha +35%
     }
-    return mult;
+    return mult * (1 + 0.35 * (this.level - 1));
   }
 
   getAttackSpeedMultiplier() {
@@ -39,9 +53,15 @@ export class Pet {
     if (!this.sprite || !this.sprite.active || this.player.isDead) return;
 
     const dtSec = deltaMs / 1000;
-    this.orbitAngle += dtSec * (this.petData.id === 'stone_golem_pet' ? 2.6 : 1.4);
+    const isGolem = this.petData.id === 'stone_golem_pet';
+    if (isGolem) {
+      this.orbitAngle += dtSec * 2.6;
+    } else {
+      // A matilha se espalha por igual em volta do mago, sem amontoar
+      this.orbitAngle = timeMs * 0.0011 + (this.index * Math.PI * 2) / Math.max(3, this.scene.spawnSystem.pets.length);
+    }
 
-    const radius = this.petData.id === 'stone_golem_pet' ? 62 : 48 + (this.index % 3) * 14;
+    const radius = isGolem ? 66 : 56 + (this.index % 2) * 16;
     let targetX = this.player.sprite.x + Math.cos(this.orbitAngle) * radius;
     let targetY = this.player.sprite.y + Math.sin(this.orbitAngle) * radius;
 
@@ -60,10 +80,11 @@ export class Pet {
 
     const vx = (targetX - this.sprite.x) * 6;
     const vy = (targetY - this.sprite.y) * 6;
-    this.sprite.x += (targetX - this.sprite.x) * 0.14;
-    this.sprite.y += (targetY - this.sprite.y) * 0.14;
+    const follow = 1 - Math.exp(-9 * dtSec); // mesmo ritmo em qualquer taxa de quadros
+    this.sprite.x += (targetX - this.sprite.x) * follow;
+    this.sprite.y += (targetY - this.sprite.y) * follow;
 
-    AnimationSystem.updateLocomotion(this.sprite, vx, vy, timeMs, 1.0, this.index);
+    AnimationSystem.updateLocomotion(this.sprite, vx, vy, timeMs, 0.92 + 0.08 * this.level, this.index);
 
     // Stone Golem Pet blocks enemy projectiles near its body
     if (this.petData.id === 'stone_golem_pet' && this.scene.combatSystem) {
@@ -84,6 +105,10 @@ export class Pet {
     }
   }
 
+  get at() {
+    return { x: this.sprite.x, y: this.sprite.y };
+  }
+
   performAction(timeMs) {
     const cs = this.scene.combatSystem;
     if (!cs) return;
@@ -93,13 +118,13 @@ export class Pet {
 
     switch (this.petData.id) {
       case 'light_fairy': {
-        this.player.heal(Math.round(this.player.maxHp * 0.08 + 6));
+        this.player.heal(Math.round(this.player.maxHp * (0.07 + 0.01 * this.level) + 6));
         if (this.player.fairyShieldHp > 0) {
           cs.triggerFairyShieldExplosion(this.player.sprite.x, this.player.sprite.y, this);
         }
         this.player.fairyShieldHp = Math.round(35 * powerMult);
         this.player.fairyShieldPetRef = this;
-        cs.spawnFloatingText(this.player.sprite.x, this.player.sprite.y - 32, '+CURA & ESCUDO', '#fef08a');
+        cs.spawnFloatingText(this.player.sprite.x, this.player.sprite.y - 32, 'Cura e escudo', '#fef08a');
         break;
       }
 
@@ -145,9 +170,15 @@ export class Pet {
               slowPct: 0.40,
               petRef: this
             });
-            cs.spawnFloatingText(this.player.sprite.x, this.player.sprite.y - 36, '+50% DANO SÍSMICO!', '#f59e0b');
+            cs.spawnFloatingText(this.player.sprite.x, this.player.sprite.y - 36, 'Dano sísmico +50%', '#f59e0b');
           }
         }
+        break;
+      }
+
+      case 'storm_jelly': {
+        AnimationSystem.playCastAnimation(this.sprite);
+        cs.castChainLightning(this.sprite.x, this.sprite.y, 1, baseDmg, 3 + this.level, 'lightning', null, null, this);
         break;
       }
 
@@ -162,22 +193,7 @@ export class Pet {
       case 'spirit_wolf': {
         const target = cs.findNearestEnemy(this.sprite.x, this.sprite.y, 400);
         if (target) {
-          const line = this.scene.add.line(
-            0,
-            0,
-            this.sprite.x,
-            this.sprite.y,
-            target.sprite.x,
-            target.sprite.y,
-            0x10b981,
-            0.7 * saveManager.getVfxOpacity()
-          ).setOrigin(0, 0).setDepth(14);
-          this.scene.tweens.add({
-            targets: line,
-            alpha: 0,
-            duration: 160,
-            onComplete: () => line.destroy()
-          });
+          this.scene.areaFx.bolt([{ ...this.at }, { x: target.sprite.x, y: target.sprite.y }], 0x10b981, 2);
           cs.dealDamageToEnemy(target, baseDmg, {
             element: 'wind',
             knockback: 85,

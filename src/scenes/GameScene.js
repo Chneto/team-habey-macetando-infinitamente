@@ -11,6 +11,7 @@ import soundManager from '../systems/SoundManager.js';
 import LightingSystem from '../systems/LightingSystem.js';
 import FloatingTextSystem from '../systems/FloatingTextSystem.js';
 import ImpactFx from '../vfx/ImpactFx.js';
+import AreaFx from '../vfx/AreaFx.js';
 import RunRandom from '../systems/RunRandom.js';
 import BiomeSystem from '../systems/BiomeSystem.js';
 import { computeScore, getDailyChallenge, getTodayKey } from '../systems/RunResult.js';
@@ -72,6 +73,8 @@ export class GameScene extends Phaser.Scene {
 
     // Core Gameplay Systems & Entities
     this.impactFx = new ImpactFx(this);
+    this.areaFx = new AreaFx(this);
+    this.events.on('horde:warning', (payload) => this.uiManager?.onHordeWarning(payload));
     this.player = new Player(this, 0, 0, this.selectedCharacterId);
     this.gemManager = new GemManager(this);
     this.combatSystem = new CombatSystem(this);
@@ -88,6 +91,7 @@ export class GameScene extends Phaser.Scene {
     // UI & Debug Panel
     this.uiManager = uiManager;
     uiManager.setGameScene(this);
+    uiManager.clearBanners();
     this.debugPanel = new DebugPanel(this);
     this.biomes = new BiomeSystem(this);
 
@@ -509,6 +513,11 @@ export class GameScene extends Phaser.Scene {
   }
 
   update(_time, deltaMs) {
+    if (this.isGameOver) {
+      // as últimas explosões terminam de sumir atrás da tela de fim
+      this.areaFx.update(deltaMs);
+      this.floatingTextSystem?.update(deltaMs);
+    }
     if (this.isPaused) return;
 
     const clampedDelta = Math.min(deltaMs, 64);
@@ -532,6 +541,7 @@ export class GameScene extends Phaser.Scene {
     this.spawnSystem.update(now, clampedDelta, this.player, this.runSeconds);
     this.biomes.update(clampedDelta, this.player, this.runSeconds);
     this.combatSystem.update(now, clampedDelta, this.player);
+    this.areaFx.update(clampedDelta);
     this.gemManager.update(now, clampedDelta, this.player);
     this.floatingTextSystem?.update(clampedDelta);
     this.lightingSystem?.update(now, this.player, this.combatSystem.playerProjectiles, this.torches);

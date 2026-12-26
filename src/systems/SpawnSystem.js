@@ -16,7 +16,17 @@ import AnimationSystem from './AnimationSystem.js';
 import saveManager from './SaveManager.js';
 import soundManager from './SoundManager.js';
 import { FINAL_BOSS_SEC } from './RunResult.js';
+import { DANGER } from '../config/layers.js';
 import { BIOMES, getBiomeIndex, pickMob } from '../config/biomesData.js';
+
+const HORDE_EVERY_SEC = 45;
+const HORDE_LEAD_SEC = 3;
+const CHEST_EVERY_MS = 15000;
+const MAX_CHESTS = 5;
+const CAGE_EVERY_MS = 20000;
+const MAX_CAGES = 3;
+const ABANDONED_AT = 1500; // baú ou jaula que ficou para trás volta a aparecer perto do jogador
+const NEW_PET_WEIGHT = 3;
 
 export class SpawnSystem {
   constructor(scene) {
@@ -28,8 +38,8 @@ export class SpawnSystem {
     this.pets = [];
 
     this.spawnTimer = 400;
-    this.chestTimer = 18000;
-    this.cageTimer = 26000;
+    this.chestTimer = 12000;
+    this.cageTimer = 18000;
     this.hazardTimer = 14000;
 
     this.triggeredHordeKeys = new Set();
@@ -56,7 +66,7 @@ export class SpawnSystem {
 
   getMaxPetsAllowed(player) {
     return (
-      2 +
+      6 +
       (player.characterData.stats.petLimitBonus || 0) +
       (player.talentBonuses?.petLimitBonus || 0)
     );
@@ -94,7 +104,8 @@ export class SpawnSystem {
     }
 
     // 3. Dynamic Horde Events (triggering every 45s so combat stays intense and varied)
-    const hordeStep = Math.floor(runSeconds / 45);
+    this.warnNextHorde(runSeconds);
+    const hordeStep = Math.floor(runSeconds / HORDE_EVERY_SEC);
     if (hordeStep > 0) {
       const key = `horde_step_${hordeStep}`;
       if (!this.triggeredHordeKeys.has(key)) {
@@ -126,14 +137,14 @@ export class SpawnSystem {
 
     // 5. Periodic Chests, Pet Cages & Environmental Hazards
     this.chestTimer -= deltaMs;
-    if (this.chestTimer <= 0 && this.chests.length < 3) {
-      this.chestTimer = 24000;
+    if (this.chestTimer <= 0 && this.makeRoom(this.chests, MAX_CHESTS, player)) {
+      this.chestTimer = CHEST_EVERY_MS;
       this.spawnTreasureChestAtRandom(player);
     }
 
     this.cageTimer -= deltaMs;
-    if (this.cageTimer <= 0 && this.cages.length < 2 && this.pets.length < this.getMaxPetsAllowed(player)) {
-      this.cageTimer = 32000;
+    if (this.cageTimer <= 0 && this.makeRoom(this.cages, MAX_CAGES, player)) {
+      this.cageTimer = CAGE_EVERY_MS;
       this.spawnPetCageAtRandom(player);
     }
 
@@ -194,6 +205,27 @@ export class SpawnSystem {
     }
   }
 
+  /** Avisa a próxima horda três segundos antes, com o lado de onde ela vem. */
+  warnNextHorde(runSeconds) {
+    const step = Math.floor((runSeconds + HORDE_LEAD_SEC) / HORDE_EVERY_SEC);
+    if (step < 1 || step === this.warnedHordeStep || this.triggeredHordeKeys.has(`horde_step_${step}`)) return;
+    this.warnedHordeStep = step;
+    const horde = HORDE_EVENTS[(step - 1) % HORDE_EVENTS.length];
+    this.scene.uiManager?.showBanner(`Horda chegando: ${horde.name}`, horde.bannerColor, { important: true });
+    this.scene.events.emit('horde:warning', { angle: horde.id === 'lightning_stampede' ? Math.PI : null, leadMs: HORDE_LEAD_SEC * 1000 });
+  }
+
+  /** Cabe mais um? Se não, recolhe o que ficou longe demais para alguém voltar. */
+  makeRoom(list, max, player) {
+    if (list.length < max) return true;
+    const i = list.findIndex((o) => Math.hypot(o.x - player.sprite.x, o.y - player.sprite.y) > ABANDONED_AT);
+    if (i === -1) return false;
+    const [old] = list.splice(i, 1);
+    old.active = false;
+    for (const node of [old.sprite, old.runeCircle, old.petPreview, old.glow]) node?.destroy();
+    return true;
+  }
+
   spawnRandomMobAroundPlayer(player, minuteT, killsK) {
     const angle = this.scene.rng.next('ondas') * Math.PI * 2;
     const dist = 540 + this.scene.rng.next('ondas') * 140;
@@ -222,7 +254,6 @@ export class SpawnSystem {
   }
 
   triggerHordeEvent(eventData, player, minuteT, killsK) {
-    this.scene.uiManager?.showBanner(`Horda chegando: ${eventData.name}`, eventData.bannerColor);
     const px = player.sprite.x;
     const py = player.sprite.y;
     const enemyType = ENEMY_TYPES.find((e) => e.id === eventData.enemyId) || ENEMY_TYPES[0];
@@ -246,7 +277,7 @@ export class SpawnSystem {
       // Red warning lanes on ground followed by ultra-fast stampede
       for (let lane = -2; lane <= 2; lane++) {
         const ly = py + lane * 85;
-        const rect = this.scene.add.rectangle(px, ly, 1200, 36, 0xef4444, 0.25).setDepth(3);
+        const rect = this.scene.add.rectangle(px, ly, 1200, 36, DANGER, 0.2).setDepth(3);
         this.scene.tweens.add({
           targets: rect,
           alpha: 0.05,
@@ -453,9 +484,21 @@ export class SpawnSystem {
     return this.createPetCage(player.sprite.x - 110, player.sprite.y + 20);
   }
 
+  /** Com vaga, prefere pets novos. Com a matilha cheia, só os seus, que sobem de nível. */
+  pickCagedPet(roll) {
+    const owned = new Map(this.pets.map((p) => [p.petData.id, p]));
+    const hasRoom = this.pets.length < this.getMaxPetsAllowed(this.scene.player);
+    const options = PETS_DATA.flatMap((data) => {
+      const pet = owned.get(data.id);
+      if (pet) return pet.canLevelUp ? [data] : [];
+      return hasRoom && !data.exclusiveTo ? Array(NEW_PET_WEIGHT).fill(data) : [];
+    });
+    const pool = options.length ? options : this.pets.map((p) => p.petData);
+    return pool[Math.floor(roll * pool.length)];
+  }
+
   createPetCage(x, y) {
-    const rescuablePool = PETS_DATA.filter((p) => !p.exclusiveTo);
-    const petData = rescuablePool[Math.floor(this.scene.rng.next('pets') * rescuablePool.length)];
+    const petData = this.pickCagedPet(this.scene.rng.next('pets'));
 
     const glow = this.scene.add.circle(x, y, 36, 0x10b981, 0.22).setDepth(5);
     const petPreview = this.scene.add.sprite(x, y, petData.spriteKey, 0).setDepth(8).setScale(0.78);
@@ -488,8 +531,8 @@ export class SpawnSystem {
     this.hazardCounter = (this.hazardCounter || 0) + 1;
     const kind = forcedKind || (this.hazardCounter % 2 === 0 ? 'mana_geyser' : 'unstable_crystal');
     const isGeyser = kind === 'mana_geyser';
-    const color = isGeyser ? 0x38bdf8 : 0xec4899;
-    const strokeColor = isGeyser ? 0x7dd3fc : 0xf472b6;
+    const color = isGeyser ? 0x38bdf8 : 0xa855f7;
+    const strokeColor = isGeyser ? 0x7dd3fc : 0xc084fc;
     const texKey = isGeyser ? 'hazard_mana_geyser' : 'hazard_crystal';
 
     const ring = this.scene.add.circle(x, y, 95, color, 0.12).setDepth(3);
@@ -576,14 +619,13 @@ export class SpawnSystem {
     saveManager.addGold(goldBonus);
 
     const drop = this.scene.rng.pick('itens-do-bau', CHEST_DROP_ITEMS);
-    this.applyChestDropItem(drop, chest.x, chest.y);
+    this.applyChestDropItem(drop);
   }
 
-  applyChestDropItem(drop, x, y) {
+  applyChestDropItem(drop) {
     const player = this.scene.player;
     if (!player) return;
 
-    this.scene.combatSystem?.spawnFloatingText(x, y - 24, `${drop.icon} ${drop.name}!`, drop.color);
     this.scene.uiManager?.showBanner(`No baú: ${drop.name}`, drop.color);
 
     switch (drop.id) {
@@ -629,10 +671,20 @@ export class SpawnSystem {
     const player = this.scene.player;
     if (!player) return;
 
-    const pet = new Pet(this.scene, player, cage.petData, this.pets.length);
-    this.pets.push(pet);
+    const { name } = cage.petData;
+    const owned = this.pets.find((p) => p.petData.id === cage.petData.id);
+    if (owned) {
+      if (owned.levelUp()) {
+        this.scene.uiManager?.showBanner(`${name} subiu para o nível ${owned.level}`, '#10b981');
+      } else {
+        player.heal(Math.round(player.maxHp * 0.25));
+        this.scene.uiManager?.showBanner(`${name} já está no máximo: você recuperou 25% da vida`, '#10b981');
+      }
+      return;
+    }
+    this.pets.push(new Pet(this.scene, player, cage.petData, this.pets.length));
     saveManager.unlockAchievement('pack_rescuer');
-    this.scene.uiManager?.showBanner(`${cage.petData.name} agora luta com você`, '#10b981');
+    this.scene.uiManager?.showBanner(`${name} agora luta com você`, '#10b981');
   }
 
   detonateHazard(index) {

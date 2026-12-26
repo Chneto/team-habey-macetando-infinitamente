@@ -609,4 +609,22 @@ const drake = (g, p) => {
   });
 };
 
-export const PETS = { pet_fairy: fairy, pet_wolf: wolf, pet_golem: petGolem, pet_owl: owl, pet_imp: imp, pet_drake: drake };
+const jelly = (g, p) => {
+  const f = flap(p);
+  g.halo(24, 21, 19, '#ffe45c', 0.26);
+  g.with({ y: f * 2 }, () => {
+    for (const [i, x] of [15, 20, 25, 30, 34].entries()) {
+      const sway = Math.sin(p.ph * TAU + i * 1.1) * 2.6;
+      g.chain([[x, 25], [x + sway, 32], [x - sway * 0.7, 37], [x + sway, 42 - (i % 2) * 3]], 1.9, 0.7, i % 2 ? '#d9a91c' : '#8f7bff');
+    }
+    g.poly([[10, 25], [11, 15], [17, 9 - f], [25, 7 - f], [32, 9 - f], [38, 15], [39, 25], [33, 28], [29, 25.5], [24.5, 28], [20, 25.5], [15, 28]], '#f6d043', { bevel: 6 });
+    g.ell(19, 14 - f, 3.6, 2.4, '!#fff8cf', { rot: -0.5 });
+    g.line(29, 12, 26, 16, '!#ffffff', 1.1);
+    g.line(26, 16, 31, 17, '!#ffffff', 1.1);
+    g.line(31, 17, 28, 21, '!#ffffff', 1.1);
+    eyes(g, 21, 21.5, 7, 1.6);
+    if (p.cast > 0) g.halo(24.5, 18, 15, '#ffffff', 0.5 * p.cast);
+  });
+};
+
+export const PETS = { pet_fairy: fairy, pet_wolf: wolf, pet_golem: petGolem, pet_owl: owl, pet_imp: imp, pet_drake: drake, pet_jelly: jelly };

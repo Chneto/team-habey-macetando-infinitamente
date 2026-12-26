@@ -1,4 +1,5 @@
 import soundManager from '../systems/SoundManager.js';
+import { DANGER } from '../config/layers.js';
 import AnimationSystem from '../systems/AnimationSystem.js';
 import { FINAL_BOSS_SEC } from '../systems/RunResult.js';
 
@@ -18,7 +19,6 @@ const FORM_COLORS = {
 export class BossVfx {
   constructor(scene) {
     this.scene = scene;
-    this.bannerTimer = null;
     this.activeTheme = 'normal';
     this.activeBiome = scene.biomes?.current?.id || 'aethelgard';
     this.ambientTick = 0;
@@ -116,26 +116,8 @@ export class BossVfx {
     }
   }
 
-  showIntroBanner(title, subtitle, accentColor = '#fde047', durationMs = 2600) {
-    const el = document.getElementById('boss-intro-banner');
-    if (!el || !this.scene?.time) return;
-
-    const titleEl = el.querySelector('.boss-intro-title');
-    const subEl = el.querySelector('.boss-intro-sub');
-    if (titleEl) {
-      titleEl.textContent = title;
-      titleEl.style.color = accentColor;
-    }
-    if (subEl) subEl.textContent = subtitle;
-    el.classList.remove('hidden');
-
-    if (this.bannerTimer) {
-      this.bannerTimer.remove(false);
-    }
-    this.bannerTimer = this.scene.time.delayedCall(durationMs, () => {
-      el.classList.add('hidden');
-      this.bannerTimer = null;
-    });
+  showIntroBanner(title, subtitle, accentColor = '#fde047') {
+    this.scene.uiManager?.showBanner(`${title}: ${subtitle}`, accentColor, { important: true });
   }
 
   spawnShockwave(x, y, color = 0xfde047, maxRadius = 150, durationMs = 460) {
@@ -156,13 +138,13 @@ export class BossVfx {
     this.activeTheme = 'final';
     soundManager.setBossTheme('final');
     soundManager.playBossSpawn();
-    this.showIntroBanner(meta.title, meta.subtitle, meta.color, 3000);
+    this.showIntroBanner(meta.title, meta.subtitle, meta.color);
 
     const boss = this.scene.spawnSystem?.getActiveBoss();
     const bx = boss?.sprite?.x ?? this.scene.player?.sprite?.x ?? 0;
     const by = boss?.sprite?.y ?? this.scene.player?.sprite?.y ?? 0;
     this.spawnShockwave(bx, by, 0xfde047, 220, 620);
-    this.scene.cameras?.main?.shake(280, 0.008);
+    this.scene.cameras?.main?.shake(180, 0.004);
   }
 
   handleBossPhase({ bossId, phase = 2, formId }) {
@@ -173,23 +155,22 @@ export class BossVfx {
     const color = FORM_COLORS[formId] || FORM_COLORS[bossId] || 0xf43f5e;
 
     this.spawnShockwave(bx, by, color, 185, 520);
-    this.scene.cameras?.main?.shake(220, 0.006);
+    this.scene.cameras?.main?.shake(140, 0.003);
 
     if (formId) {
       const formLabel = BOSS_LABELS[formId]?.title || formId;
-      this.showIntroBanner(`Forma de ${formLabel}`, `A Tríade do Eclipse mudou: forma ${phase} de 3`, '#fde047', 2200);
+      this.showIntroBanner(`Forma de ${formLabel}`, `A Tríade do Eclipse mudou: forma ${phase} de 3`, '#fde047');
     } else {
       const meta = BOSS_LABELS[bossId];
       this.showIntroBanner(
         `${meta?.title || 'O chefe'} em fúria`,
         'Mais rápido e mais forte até o fim',
-        meta?.color || '#f43f5e',
-        2000
+        meta?.color || '#f43f5e'
       );
     }
   }
 
-  handleBossTelegraph({ attackId, shape = 'circle', x, y, radius = 70, angle = 0, length = 220, width = 36, durationMs = 700 }) {
+  handleBossTelegraph({ shape = 'circle', x, y, radius = 70, angle = 0, length = 220, width = 36, durationMs = 700 }) {
     soundManager.playBossTelegraph();
     const boss = this.scene?.spawnSystem?.getActiveBoss();
     if (boss?.sprite?.active) {
@@ -200,9 +181,7 @@ export class BossVfx {
     }
     if (!this.scene?.add || !this.scene?.tweens || typeof x !== 'number' || typeof y !== 'number') return;
 
-    const color = attackId === 'hail' || attackId === 'charge' || attackId === 'wall'
-      ? 0x38bdf8
-      : (attackId === 'singularity' || attackId === 'eclipse' || attackId === 'step' ? 0xc084fc : 0xf97316);
+    const color = DANGER;
 
     if (shape === 'line' || shape === 'lane' || shape === 'rect') {
       const rect = this.scene.add
@@ -237,8 +216,8 @@ export class BossVfx {
   handleBossZone({ x, y, radius = 80, durationMs = 3000 }) {
     if (!this.scene?.add || !this.scene?.tweens || typeof x !== 'number' || typeof y !== 'number') return;
     const ember = this.scene.add
-      .circle(x, y, Math.max(18, radius), 0xf97316, 0.12)
-      .setStrokeStyle(2, 0xfbbf24, 0.5)
+      .circle(x, y, Math.max(18, radius), DANGER, 0.06)
+      .setStrokeStyle(2, DANGER, 0.5)
       .setDepth(5);
     this.mark(ember);
     this.scene.tweens.add({
@@ -298,13 +277,6 @@ export class BossVfx {
   }
 
   destroy() {
-    if (this.bannerTimer) {
-      this.bannerTimer.remove(false);
-      this.bannerTimer = null;
-    }
-    const el = document.getElementById('boss-intro-banner');
-    if (el) el.classList.add('hidden');
-
     if (this.scene?.events) {
       this.scene.events.off('boss:final', this.onBossFinal);
       this.scene.events.off('boss:phase', this.onBossPhase);
