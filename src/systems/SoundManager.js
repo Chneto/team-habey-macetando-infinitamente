@@ -134,7 +134,165 @@ class SoundManager {
   }
 
   playDash() {
-    this.playTone({ freq: 420, endFreq: 150, duration: 0.14, type: 'sine', volume: 0.12 });
+    this.playTone({ freq: 440, endFreq: 145, duration: 0.14, type: 'sine', volume: 0.12 });
+    this.playTone({ freq: 880, endFreq: 310, duration: 0.1, type: 'triangle', volume: 0.055, delay: 0.02 });
+  }
+
+  playFootstep(biomeId = 'aethelgard') {
+    const now = performance.now();
+    if (now - (this.lastFootstepTime || 0) < 230) return;
+    this.lastFootstepTime = now;
+
+    if (biomeId === 'crystal') {
+      this.playTone({ freq: 620 + Math.random() * 140, endFreq: 340, duration: 0.04, type: 'sine', volume: 0.032 });
+    } else if (biomeId === 'swamp') {
+      this.playTone({ freq: 115 + Math.random() * 25, endFreq: 68, duration: 0.065, type: 'triangle', volume: 0.042 });
+    } else {
+      this.playTone({ freq: 155 + Math.random() * 35, endFreq: 85, duration: 0.045, type: 'triangle', volume: 0.036 });
+    }
+  }
+
+  playHordeWarning() {
+    const now = performance.now();
+    if (now - (this.lastHordeWarnTime || 0) < 1500) return;
+    this.lastHordeWarnTime = now;
+
+    // 3-pulse low war horn + tension shimmer (~3s before horde arrival)
+    [0, 0.24, 0.48].forEach((delay, idx) => {
+      const base = 130.81 + idx * 14;
+      this.playTone({ freq: base, endFreq: base * 0.86, duration: 0.2, type: 'sawtooth', volume: 0.13, delay });
+      this.playTone({ freq: base * 2, endFreq: base * 1.9, duration: 0.18, type: 'triangle', volume: 0.07, delay: delay + 0.02 });
+    });
+  }
+
+  /**
+   * Sons dedicados para as 20 armas exclusivas do Ciclo 7.
+   * Aceita IDs em inglês ou português (ex.: 'living_wall' ou 'muralha_viva').
+   */
+  playWeaponCast(weaponId) {
+    if (!weaponId) return;
+    const id = String(weaponId).toLowerCase();
+    const now = performance.now();
+    this.lastWeaponSoundTimes ??= {};
+    if (now - (this.lastWeaponSoundTimes[id] || 0) < 220) return;
+    this.lastWeaponSoundTimes[id] = now;
+
+    // Petrus: Muralha Viva & Punho Sísmico
+    if (id.includes('muralha') || id.includes('wall')) {
+      this.playTone({ freq: 120, endFreq: 62, duration: 0.18, type: 'triangle', volume: 0.12 });
+      this.playTone({ freq: 190, endFreq: 95, duration: 0.14, type: 'sawtooth', volume: 0.06, delay: 0.04 });
+      return;
+    }
+    if (id.includes('sismico') || id.includes('seismic')) {
+      this.playTone({ freq: 165, endFreq: 52, duration: 0.22, type: 'sawtooth', volume: 0.13 });
+      this.playTone({ freq: 92, endFreq: 42, duration: 0.24, type: 'sine', volume: 0.12, delay: 0.03 });
+      return;
+    }
+
+    // Ignis: Trilha de Brasas & Fênix Menor
+    if (id.includes('brasa') || id.includes('ember')) {
+      this.playTone({ freq: 260, endFreq: 160, duration: 0.11, type: 'sawtooth', volume: 0.07 });
+      return;
+    }
+    if (id.includes('fenix') || id.includes('phoenix')) {
+      this.playTone({ freq: 520, endFreq: 980, duration: 0.18, type: 'triangle', volume: 0.11 });
+      this.playTone({ freq: 780, endFreq: 420, duration: 0.16, type: 'sine', volume: 0.08, delay: 0.08 });
+      return;
+    }
+
+    // Crya: Jardim de Gelo & Sopro da Nevasca
+    if (id.includes('jardim') || id.includes('garden')) {
+      this.playTone({ freq: 880, endFreq: 1320, duration: 0.14, type: 'sine', volume: 0.09 });
+      this.playTone({ freq: 1174, endFreq: 1568, duration: 0.12, type: 'triangle', volume: 0.06, delay: 0.04 });
+      return;
+    }
+    if (id.includes('nevasca') || id.includes('sopro') || id.includes('blizzard') || id.includes('breath')) {
+      this.playTone({ freq: 540, endFreq: 390, duration: 0.18, type: 'sine', volume: 0.075 });
+      return;
+    }
+
+    // Volt: Para-raios & Punho Trovão
+    if (id.includes('para_raio') || id.includes('rod')) {
+      this.playTone({ freq: 680, endFreq: 1240, duration: 0.12, type: 'sawtooth', volume: 0.09 });
+      this.playTone({ freq: 960, endFreq: 440, duration: 0.1, type: 'square', volume: 0.05, delay: 0.03 });
+      return;
+    }
+    if (id.includes('trovao') || id.includes('thunder')) {
+      this.playTone({ freq: 240, endFreq: 85, duration: 0.16, type: 'sawtooth', volume: 0.12 });
+      this.playTone({ freq: 820, endFreq: 320, duration: 0.09, type: 'square', volume: 0.06 });
+      return;
+    }
+
+    // Sylas: Raízes Famintas & Chamado da Matilha
+    if (id.includes('raiz') || id.includes('root')) {
+      this.playTone({ freq: 185, endFreq: 295, duration: 0.15, type: 'triangle', volume: 0.09 });
+      return;
+    }
+    if (id.includes('matilha') || id.includes('pack') || id.includes('wolf') || id.includes('lobo')) {
+      this.playTone({ freq: 310, endFreq: 480, duration: 0.2, type: 'triangle', volume: 0.1 });
+      this.playTone({ freq: 480, endFreq: 360, duration: 0.18, type: 'sine', volume: 0.08, delay: 0.12 });
+      return;
+    }
+
+    // Zephyr: Tornado Errante & Mil Cortes
+    if (id.includes('tornado')) {
+      this.playTone({ freq: 340, endFreq: 560, duration: 0.19, type: 'sine', volume: 0.085 });
+      this.playTone({ freq: 520, endFreq: 290, duration: 0.17, type: 'triangle', volume: 0.06, delay: 0.05 });
+      return;
+    }
+    if (id.includes('corte') || id.includes('cut') || id.includes('slash')) {
+      this.playTone({ freq: 920, endFreq: 280, duration: 0.07, type: 'sawtooth', volume: 0.08 });
+      this.playTone({ freq: 1120, endFreq: 360, duration: 0.07, type: 'triangle', volume: 0.07, delay: 0.04 });
+      return;
+    }
+
+    // Nyx: Olho do Vazio & Portal Gêmeo
+    if (id.includes('olho') || id.includes('eye')) {
+      this.playTone({ freq: 420, endFreq: 220, duration: 0.14, type: 'sine', volume: 0.09 });
+      return;
+    }
+    if (id.includes('portal') || id.includes('twin') || id.includes('gemeo')) {
+      this.playTone({ freq: 240, endFreq: 660, duration: 0.18, type: 'sine', volume: 0.1 });
+      this.playTone({ freq: 660, endFreq: 260, duration: 0.16, type: 'triangle', volume: 0.07, delay: 0.06 });
+      return;
+    }
+
+    // Solarius: Lança da Aurora & Escudo Solar
+    if (id.includes('aurora') || id.includes('dawn')) {
+      this.playTone({ freq: 587.33, endFreq: 1174.66, duration: 0.2, type: 'triangle', volume: 0.11 });
+      this.playTone({ freq: 880, endFreq: 1318.5, duration: 0.16, type: 'sine', volume: 0.08, delay: 0.05 });
+      return;
+    }
+    if (id.includes('escudo') || id.includes('shield')) {
+      this.playTone({ freq: 440, endFreq: 659.25, duration: 0.15, type: 'sine', volume: 0.1 });
+      return;
+    }
+
+    // Alchemius: Granada Instável & Névoa da Peste
+    if (id.includes('granada') || id.includes('grenade')) {
+      this.playTone({ freq: 290, endFreq: 115, duration: 0.14, type: 'sawtooth', volume: 0.1 });
+      this.playTone({ freq: 520, endFreq: 760, duration: 0.1, type: 'triangle', volume: 0.07, delay: 0.05 });
+      return;
+    }
+    if (id.includes('nevoa') || id.includes('peste') || id.includes('mist') || id.includes('plague')) {
+      this.playTone({ freq: 210, endFreq: 145, duration: 0.18, type: 'triangle', volume: 0.075 });
+      return;
+    }
+
+    // Chronos: Eco Temporal & Zona Parada
+    if (id.includes('eco') || id.includes('echo')) {
+      this.playTone({ freq: 660, endFreq: 493.88, duration: 0.12, type: 'sine', volume: 0.09 });
+      this.playTone({ freq: 660, endFreq: 493.88, duration: 0.12, type: 'sine', volume: 0.05, delay: 0.09 });
+      return;
+    }
+    if (id.includes('zona') || id.includes('parada') || id.includes('stasis')) {
+      this.playTone({ freq: 480, endFreq: 180, duration: 0.24, type: 'sine', volume: 0.1 });
+      this.playTone({ freq: 240, endFreq: 120, duration: 0.26, type: 'triangle', volume: 0.08, delay: 0.04 });
+      return;
+    }
+
+    // Fallback suave
+    this.playTone({ freq: 390, endFreq: 520, duration: 0.1, type: 'triangle', volume: 0.075 });
   }
 
   playLevelUp() {
