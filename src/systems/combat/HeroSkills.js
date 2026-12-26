@@ -48,8 +48,8 @@ export class HeroSkills {
   }
 
   /** `tick` roda a cada `every` ms; `move` a cada quadro; `end` uma vez, no fim. */
-  add({ sprite = null, life, every = 0, move, tick, end }) {
-    const actor = { sprite, life, age: 0, every, clock: 0, move, tick, end };
+  add({ sprite = null, base = null, life, every = 0, move, tick, end }) {
+    const actor = { sprite, base, life, age: 0, every, clock: 0, move, tick, end };
     this.actors.push(actor);
     return actor;
   }
@@ -130,6 +130,7 @@ export class HeroSkills {
     if (i === -1) return;
     this.actors.splice(i, 1);
     actor.sprite?.destroy();
+    actor.base?.destroy();
     actor.end?.(actor);
   }
 
@@ -249,8 +250,11 @@ export class HeroSkills {
       const x = c.x + Math.cos(a) * r;
       const y = c.y + Math.sin(a) * r;
       const sprite = this.image('hero_crystal', x, y, 0.1, 9.4);
+      // anel na base: separa a magia dos cristais do cenário
+      const base = this.scene.add.ellipse(x, y + 14, 42, 18).setStrokeStyle(2, 0xbff0ff, 0.75).setDepth(LAYER.zone + 0.6);
       this.add({
         sprite,
+        base,
         life: 4200 * c.time,
         every: 110,
         move: (_dt, _t, me) => sprite.setScale(Math.min(1, me.age / 200)),
@@ -461,6 +465,7 @@ export class HeroSkills {
     const b = { x: c.x - Math.cos(c.angle) * 330, y: c.y - Math.sin(c.angle) * 330 };
     const out = this.image('hero_portal', b.x, b.y, 1, 9.2).setFlipX(true);
     const sprite = this.image('hero_portal', a.x, a.y, 1, 9.2);
+    for (const portal of [out, sprite]) portal.setAlpha(this.combat.getVfxAlpha(0.55)); // tiros dentro dele continuam visíveis
     const reach = 62 * c.area;
     const gone = new Set();
     this.add({
@@ -759,7 +764,7 @@ export class HeroSkills {
 
   /** Fim de partida: o que ainda estava no ar some junto com a queda. */
   fadeOut() {
-    const targets = this.actors.map((a) => a.sprite).filter(Boolean);
+    const targets = this.actors.flatMap((a) => [a.sprite, a.base]).filter(Boolean);
     if (targets.length) this.scene.tweens.add({ targets, alpha: 0, duration: 450 });
   }
 
@@ -784,7 +789,10 @@ export class HeroSkills {
   }
 
   destroy() {
-    for (const actor of this.actors) actor.sprite?.destroy();
+    for (const actor of this.actors) {
+      actor.sprite?.destroy();
+      actor.base?.destroy();
+    }
     this.actors = [];
   }
 }
