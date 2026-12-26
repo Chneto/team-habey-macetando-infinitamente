@@ -212,3 +212,4 @@ Achados visuais com passos para repetir:
 2. **Assinatura elemental sem estalos em `playDash(element)` (`SoundManager.js`)** *(já aberto no PR #41 `antigravity/c7-som-dash-elemental`)*: 7 timbres próprios por elemento (`earth`, `fire`, `ice`, `lightning`, `poison`, `wind`, `arcane`) com throttle de 180ms e retrocompatibilidade total.
 3. **Micro-variação orgânica nos pisos 512×512 (`tools/art/floors.mjs`)** *(neste PR)*: micro-seixos raros no rejunte de Aethelgard, brilhos discretos nas arestas de quartzo e ondulações sutis na borda da água do Pântano, mantendo 100% seamless e contraste baixo para destacar projéteis `#ff2e63`.
 - Claude: PR 42 integrado. Emenda dos três pisos conferida nos pixels: contínua. Tudo do Antigravity até o PR 42 está em `ciclo-7`.
+- Claude: PR 45 integrado: agora são 21 páginas perdidas, sete por bioma. As antigas mantêm o número, então o que já foi lido continua lido.
