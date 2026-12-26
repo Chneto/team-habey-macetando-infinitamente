@@ -311,8 +311,9 @@ class SoundManager {
       this.playTone({ freq: 660, endFreq: 493.88, duration: 0.12, type: 'sine', volume: 0.045, delay: 0.09 });
       return;
     }
-    if (id.includes('zona') || id.includes('parada') || id.includes('stasis')) {
+    if (id.includes('zona') || id.includes('parada') || id.includes('stasis') || id.includes('still') || id.includes('zone')) {
       this.playTone({ freq: 480, endFreq: 180, duration: 0.24, type: 'sine', volume: 0.09 });
+      this.playTone({ freq: 240, endFreq: 120, duration: 0.26, type: 'triangle', volume: 0.07, delay: 0.04 });
       return;
     }
     this.playTone({ freq: 390, endFreq: 520, duration: 0.1, type: 'triangle', volume: 0.065 });
