@@ -195,7 +195,7 @@ const tests = {
     assert.equal(blasts, 1);
   },
 
-  async 'Barreira da Nyx: 25 gemas, no máximo uma a cada 6 s'(page) {
+  async 'Barreira da Nyx: 25 gemas, no máximo uma a cada 9 s'(page) {
     const out = await page.evaluate(() => {
       const s = window.__HABEY_SCENE__;
       s.isPausedByDebug = true;
@@ -207,7 +207,7 @@ const tests = {
         return p.barrierCharges;
       };
       const seen = [collect(24), collect(1), collect(200)];
-      s.gameTimeMs += 6000;
+      s.gameTimeMs += 9000;
       return [...seen, collect(1)];
     });
     assert.deepEqual(out, [0, 1, 1, 2]);
@@ -486,6 +486,40 @@ const tests = {
     await page.click('#btn-pause-grimoire');
     await page.locator('#grimoire-content .tab', { hasText: 'História' }).click({ timeout: 5000 });
     assert.equal(await page.locator('.grimoire-section:not([hidden]) .grimoire-item:not(.undiscovered)').count(), 1);
+  },
+
+  async 'Cenário: marcos acompanham o mago e a passiva mostra quanto falta'(page) {
+    const out = await page.evaluate(async () => {
+      const s = window.__HABEY_SCENE__;
+      s.isPausedByDebug = true;
+      s.syncPause();
+      const { sprite } = s.player;
+      const near = [];
+      for (const [x, y] of [[0, 0], [9000, -7000], [-4000, 5000]]) {
+        sprite.setPosition(x, y);
+        for (let i = 0; i < 6; i++) s.updateGroundPropsAndWeather(16);
+        near.push(s.landmarks.every((m) => Math.abs(m.x - x) <= 1500 && Math.abs(m.y - y) <= 1300));
+      }
+      const [mark] = s.landmarks;
+      sprite.setPosition(mark.x, mark.y - 60);
+      for (let i = 0; i < 40; i++) s.updateGroundPropsAndWeather(16);
+      const seeThrough = mark.alpha < 0.6 && mark.depth > sprite.depth;
+      const meter = (id, set) => {
+        s.player.characterData = { ...s.player.characterData, id };
+        Object.assign(s.player, set);
+        s.uiManager.updateHud();
+        const el = document.getElementById('hud-trait');
+        return el.hidden ? null : [el.querySelector('b').style.width, el.classList.contains('is-full')];
+      };
+      return {
+        near,
+        seeThrough,
+        petrus: meter('petrus', {}),
+        volt: meter('volt', { voltWalkCharge: 100 }),
+        solarius: meter('solarius', { cumulativeHpLost: s.player.maxHp * 0.1 })
+      };
+    });
+    assert.deepEqual(out, { near: [true, true, true], seeThrough: true, petrus: null, volt: ['100%', true], solarius: ['50%', false] });
   },
 
   async 'Pets: seis vagas, repetido sobe de nível e jaula cheia nunca trava'(page) {
