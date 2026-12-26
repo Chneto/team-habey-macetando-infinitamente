@@ -5,6 +5,7 @@ import saveManager from './SaveManager.js';
 import soundManager from './SoundManager.js';
 import ElementalReactionMatrix from './combat/ElementalReactionMatrix.js';
 import SupremeEffects, { EFFECTS } from './combat/SupremeEffects.js';
+import HeroSkills from './combat/HeroSkills.js';
 
 // Projéteis eram 71% de todo o dano recebido no simulador
 const ENEMY_BOLT_DAMAGE = 0.55;
@@ -19,6 +20,7 @@ export class CombatSystem {
     this.orbitalSprites = new Map();
     this.reactionDamageTotal = 0;
     this.supremes = new SupremeEffects(this);
+    this.heroSkills = new HeroSkills(this);
   }
 
   getProjectileVisualConfig(skill) {
@@ -161,7 +163,8 @@ export class CombatSystem {
     const castSpeedMult =
       (player.characterData.stats.attackSpeedMult || 1.0) *
       (1 / Math.max(0.28, 1 - player.cooldownReduction)) *
-      (isFury ? 2.0 : 1.0);
+      (isFury ? 2.0 : 1.0) *
+      this.heroSkills.attackSpeed;
 
     // 1. Update Active Skills Cooldowns & Auto-Cast
     for (const slot of player.activeSkills.values()) {
@@ -177,7 +180,7 @@ export class CombatSystem {
 
         // Spectral Clones copy all active skills!
         for (const clone of player.clones) {
-          if (clone.sprite?.active) {
+          if (clone.sprite?.active && slot.data.targeting !== 'hero') {
             AnimationSystem.playCastAnimation(clone.sprite);
             this.castSkillFromOrigin(clone.sprite.x, clone.sprite.y, player, slot, timeMs, false);
           }
@@ -194,6 +197,7 @@ export class CombatSystem {
     }
 
     this.supremes.update();
+    this.heroSkills.update(timeMs, deltaMs);
 
     // 2. Update Player Projectiles
     const dtSec = deltaMs / 1000;
@@ -220,6 +224,7 @@ export class CombatSystem {
         const dist = Math.hypot(dx, dy) || 1;
         p.vx = (dx / dist) * p.speed * 1.15;
         p.vy = (dy / dist) * p.speed * 1.15;
+        p.sprite.setAlpha(this.getVfxAlpha(0.5)); // na volta passa por cima do mago
       }
 
       if (p.isSpiral) {
@@ -314,8 +319,16 @@ export class CombatSystem {
     }
   }
 
-  castSkillFromOrigin(ox, oy, player, slot, timeMs, isMainPlayer = true) {
+  castSkillFromOrigin(ox, oy, player, slot, timeMs, isMainPlayer = true, copyPower = 0.35) {
     const skill = slot.data;
+    if (skill.targeting === 'hero') {
+      if (isMainPlayer) this.heroSkills.cast(slot, timeMs);
+      return;
+    }
+    if (isMainPlayer) {
+      soundManager.playWeaponCast(skill.id);
+      if (skill.targeting !== 'orbital') this.heroSkills.remember(slot, ox, oy);
+    }
     const lvl = slot.level;
     const isFury = timeMs < player.furyBuffUntil;
     const isSeismic = timeMs < player.seismicBuffUntil;
@@ -326,7 +339,7 @@ export class CombatSystem {
         lvlDmgScale *
         player.damageMult *
         (isSeismic ? 1.5 : 1.0) *
-        (isMainPlayer ? 1.0 : 0.35)
+        (isMainPlayer ? 1.0 : copyPower)
     );
 
     const extraLvlProj = Math.floor(lvl / 2);
@@ -814,13 +827,13 @@ export class CombatSystem {
       enemy.applyKnockback(options.fromX, options.fromY, options.knockback);
     }
 
-    if (options.stunMs) {
+    if (options.stunMs && !(enemy.isBoss && options.slotRef?.data?.heroId)) {
       enemy.applyStun(options.stunMs, timeMs);
     }
 
     // Elemental Application & Cross-Reaction Check!
-    // Supremas acertam dezenas de alvos por segundo: reagem no máximo uma vez a cada 0,8 s
-    const mayReact = !SupremeEffects.isSupreme(options.slotRef) || this.supremes.ready(options.slotRef, 'reaction', 800);
+    // Supremas e exclusivas acertam dezenas de alvos por segundo: reagem no máximo uma vez a cada 0,8 s
+    const mayReact = !(SupremeEffects.isSupreme(options.slotRef) || options.slotRef?.data?.heroId) || this.supremes.ready(options.slotRef, 'reaction', 800);
     if (incomingElem && !options.isReaction && !mayReact) {
       enemy.applyElementStatus(incomingElem, timeMs);
     } else if (incomingElem && !options.isReaction) {
@@ -869,10 +882,12 @@ export class CombatSystem {
     if (enemy.isDead) return;
     const ex = enemy.sprite.x;
     const ey = enemy.sprite.y;
-    const wasBurning = enemy.activeElement === 'fire';
+    const element = enemy.activeElement;
+    const wasBurning = element === 'fire';
     const maxHp = enemy.maxHp;
 
     this.scene.spawnSystem?.onEnemyKilled(enemy);
+    this.heroSkills.onKill(ex, ey, element, maxHp);
 
     // Ignis Innate Passive: Coração Vulcânico (burning enemies explode for 20% max HP)
     if (wasBurning && this.scene.player?.characterData.id === 'ignis') {
@@ -894,6 +909,7 @@ export class CombatSystem {
       secondaryElement: options.secondaryElement,
       knockback: options.knockback || 70,
       slowPct: options.slowPct || 0,
+      stunMs: options.stunMs,
       slotRef: options.slotRef,
       petRef: options.petRef,
       isEcho: options.isEcho,
@@ -1038,10 +1054,10 @@ export class CombatSystem {
     });
   }
 
-  fireBeamStrike(ox, oy, tx, ty, damage, element, petRef = null, visualOnly = false) {
+  fireBeamStrike(ox, oy, tx, ty, damage, element, { petRef = null, slotRef = null, visualOnly = false } = {}) {
     const color = ELEMENTS[element]?.color || 0x38bdf8;
     this.scene.areaFx.bolt([{ x: ox, y: oy }, { x: tx, y: ty }], color);
-    if (!visualOnly) this.damageEnemiesInRadius(tx, ty, 38, damage, { element, petRef });
+    if (!visualOnly) this.damageEnemiesInRadius(tx, ty, 38, damage, { element, petRef, slotRef });
   }
 
   /** Todo tiro inimigo tem a mesma cor e fica acima de qualquer efeito. */
@@ -1074,8 +1090,9 @@ export class CombatSystem {
     }
   }
 
-  triggerVoltDashDischarge(x, y) {
-    this.triggerAoEExplosion(x, y, 125, Math.round(38 * this.scene.player.damageMult), 'lightning', {
+  /** charge de 0 a 1: quanto o Volt caminhou desde a última esquiva. */
+  triggerVoltDashDischarge(x, y, charge = 1) {
+    this.triggerAoEExplosion(x, y, 125, Math.round((24 + 32 * charge) * this.scene.player.damageMult), 'lightning', {
       color: 0xfacc15
     });
     const enemies = this.scene.spawnSystem?.enemies || [];

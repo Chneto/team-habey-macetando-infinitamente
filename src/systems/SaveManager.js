@@ -1,3 +1,4 @@
+import { HERO_ACTIVES, HERO_PASSIVES } from '../config/heroSkills.js';
 import { CHARACTERS_DATA } from '../config/charactersData.js';
 import {
   ACTIVE_SKILLS,
@@ -612,7 +613,9 @@ class SaveManager {
       ...ACTIVE_SKILLS.map((s) => s.id),
       ...PASSIVE_SKILLS.map((s) => s.id),
       ...SYNERGY_EVOLUTIONS.map((s) => s.id),
-      ...DUAL_FUSIONS.map((s) => s.id)
+      ...DUAL_FUSIONS.map((s) => s.id),
+      ...HERO_ACTIVES.map((s) => s.id),
+      ...HERO_PASSIVES.map((s) => s.id)
     ];
     this.data.grimoireDiscovered = Array.from(new Set([...this.data.grimoireDiscovered, ...allIds]));
     this.data.achievements = ACHIEVEMENTS_DATA.map((a) => a.id);

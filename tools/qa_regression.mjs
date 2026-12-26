@@ -106,6 +106,41 @@ const withBoss = (page, templateId, scenario) =>
     [templateId, scenario.toString()]
   );
 
+// Cena congelada com uma arma exclusiva; alvos resistentes em volta. Avança só o combate.
+const withHeroSkill = (page, id, level, targets, scenario) =>
+  page.evaluate(
+    async ([id, level, targets, source]) => {
+      const { getSkillById } = await import('/src/config/skillsData.js');
+      const s = window.__HABEY_SCENE__;
+      s.isPausedByDebug = true;
+      s.syncPause();
+      const data = getSkillById(id);
+      const { getCharacterById } = await import('/src/config/charactersData.js');
+      const p = s.player;
+      p.characterData = getCharacterById(data.heroId);
+      s.spawnSystem.killAllEnemiesOnScreen(false);
+      s.combatSystem.enemyProjectiles.length = 0;
+      p.activeSkills.clear();
+      p.passiveSkills.clear();
+      p.isGodMode = false;
+      const foes = targets.map(({ d, a = 0 }) => {
+        const e = s.spawnSystem.spawnRandomMobAroundPlayer(p, 3, 0);
+        e.sprite.setPosition(p.sprite.x + Math.cos(a) * d, p.sprite.y + Math.sin(a) * d);
+        e.hp = e.maxHp = 1e6;
+        return e;
+      });
+      const slot = data.category === 'hero' ? p.addOrUpgradePassiveSkill(id, level) : p.addOrUpgradeActiveSkill(id, level);
+      const tick = (ms) => {
+        for (let t = 0; t < ms; t += 16) {
+          s.gameTimeMs += 16;
+          s.combatSystem.update(s.gameTimeMs, 16, p);
+        }
+      };
+      return new Function('ctx', `return (${source})(ctx)`)({ s, p, slot, foes, tick, hero: s.combatSystem.heroSkills });
+    },
+    [id, level, targets, scenario.toString()]
+  );
+
 // Cena congelada, só com a suprema testada; cada alvo é { d: distância, a: ângulo }
 const withSupreme = (page, id, targets, scenario) =>
   page.evaluate(
@@ -160,7 +195,7 @@ const tests = {
     assert.equal(blasts, 1);
   },
 
-  async 'Barreira da Nyx: 25 gemas, no máximo uma a cada 6 s'(page) {
+  async 'Barreira da Nyx: 25 gemas, no máximo uma a cada 18 s'(page) {
     const out = await page.evaluate(() => {
       const s = window.__HABEY_SCENE__;
       s.isPausedByDebug = true;
@@ -172,7 +207,7 @@ const tests = {
         return p.barrierCharges;
       };
       const seen = [collect(24), collect(1), collect(200)];
-      s.gameTimeMs += 6000;
+      s.gameTimeMs += 18000;
       return [...seen, collect(1)];
     });
     assert.deepEqual(out, [0, 1, 1, 2]);
@@ -307,6 +342,223 @@ const tests = {
       };
     });
     assert.deepEqual(out, { born: 0, amount: 500, labels: 1, dims: true, order: [true, true, true, true] });
+  },
+
+  async 'Exclusivas: as 20 armas ferem, limpam o que criam e pertencem a um mago só'(page) {
+    const list = await page.evaluate(async () => {
+      const { HERO_ACTIVES, HERO_PASSIVES } = await import('/src/config/heroSkills.js');
+      const { CHARACTERS_DATA } = await import('/src/config/charactersData.js');
+      const count = (l, id) => l.filter((s) => s.heroId === id).length;
+      return { ids: HERO_ACTIVES.map((s) => s.id), per: CHARACTERS_DATA.map((c) => [count(HERO_ACTIVES, c.id), count(HERO_PASSIVES, c.id)].join()) };
+    });
+    assert.deepEqual(list.per, Array(10).fill('2,1'));
+    const ring = Array.from({ length: 24 }, (_, i) => ({ d: 50 + (i % 6) * 32, a: i * 2.4 }));
+    for (const id of list.ids) {
+      for (const level of [1, 5]) {
+        const out = await withHeroSkill(page, id, level, ring, ({ s, p, slot, hero, tick }) => {
+          if (slot.id === 'temporal_echo') p.addOrUpgradeActiveSkill('temporal_needle', 1);
+          tick(3500);
+          const dealt = slot.totalDamage;
+          p.activeSkills.clear();
+          tick(12000);
+          return { dealt, left: hero.actors.length, zone: s.children.list.filter((o) => o.texture?.key.startsWith('hero_')).length };
+        });
+        assert(out.dealt > 0, `${id} nível ${level} não feriu ninguém`);
+        assert.deepEqual([out.left, out.zone], [0, 0], `${id} nível ${level} deixou restos na tela`);
+      }
+    }
+  },
+
+  async 'Exclusivas: maldição respeita o Rebobinar, bolhas não invertem tiros e o basalto cansa'(page) {
+    const out = await page.evaluate(() => {
+      const s = window.__HABEY_SCENE__;
+      s.isPausedByDebug = true;
+      s.syncPause();
+      const { player: p, combatSystem: c } = s;
+      const h = c.heroSkills;
+      s.spawnSystem.killAllEnemiesOnScreen(false);
+      p.addOrUpgradePassiveSkill('basalt_skin', 1);
+      p.moveVel = { x: 0, y: 0 };
+      for (let i = 0; i < 600; i++) h.updatePassives(s.gameTimeMs, 100);
+      const still = h.stillMs;
+
+      // duas bolhas sobre o mesmo tiro: ele segue adiante, só que devagar
+      const { x, y } = p.sprite;
+      c.spawnEnemyProjectile(x + 60, y, x + 400, y, 200, 1);
+      const shot = c.enemyProjectiles.at(-1);
+      const cast = { slot: null, element: 'arcane', x, y, tx: x + 100, ty: y, area: 1, time: 1, damage: 0, top: false };
+      h.still_zone(cast);
+      h.still_zone(cast);
+      const from = shot.x;
+      for (let i = 0; i < 10; i++) c.update((s.gameTimeMs += 16), 16, p);
+      const moved = shot.x - from;
+
+      p.addOrUpgradePassiveSkill('rewind', 1);
+      s.spawnSystem.spawnFinalBossNow();
+      const boss = s.spawnSystem.enemies.find((e) => e.isFinalBoss);
+      return { still, slow: moved > 0 && moved < 12, meters: h.meters.map((m) => m.label), hasBoss: Boolean(boss), hp: (() => {
+        boss.suddenDeathRemainingSec = 0;
+        boss.bloodCurseTickAccum = 0;
+        p.hp = 1;
+        p.isGodMode = false;
+        boss.update((s.gameTimeMs += 1000), 1000, p);
+        return !p.isDead && p.hp > 1;
+      })() };
+    });
+    assert.deepEqual(out, { still: 2000, slow: true, meters: ['Rebobinar'], hasBoss: true, hp: true });
+  },
+
+  async 'Exclusivas: horda que morre em cadeia não derruba o jogo'(page) {
+    const ids = await page.evaluate(async () => (await import('/src/config/heroSkills.js')).HERO_ACTIVES.map((s) => s.id));
+    const crowd = Array.from({ length: 60 }, (_, i) => ({ d: 40 + (i % 12) * 18, a: i * 2.4 }));
+    for (const id of ids) {
+      const left = await withHeroSkill(page, id, 5, crowd, ({ s, p, foes, tick }) => {
+        p.addOrUpgradePassiveSkill('shatter', 5);
+        p.addOrUpgradePassiveSkill('transmutation', 5);
+        // metade em chamas e metade gelada: explosões do Ignis e lascas da Crya se misturam
+        p.characterData = { ...p.characterData, id: 'ignis' };
+        foes.forEach((e, i) => {
+          e.hp = 1;
+          e.maxHp = 400;
+          e.activeElement = i % 2 ? 'fire' : 'ice';
+          e.elementExpiresAt = Infinity;
+        });
+        s.gemManager.spawnGem = () => {};
+        tick(6000);
+        return foes.filter((e) => !e.isDead).length;
+      });
+      assert(left < 60, `${id} não derrubou ninguém`);
+    }
+  },
+
+  async 'Exclusivas: passivas defendem, fortalecem e desfazem a morte'(page) {
+    const near = [{ d: 60 }];
+    const armor = await withHeroSkill(page, 'basalt_skin', 5, [], ({ p, tick }) => {
+      const before = p.armor;
+      tick(2600);
+      return p.armor - before;
+    });
+    assert(armor > 0.3, `parado, a pele de basalto dá armadura (${armor})`);
+    const pact = await withHeroSkill(page, 'dark_pact', 5, [], ({ p, tick }) => {
+      const base = p.damageMult;
+      tick(400);
+      return [p.damageMult / base, p.maxHp / p.characterData.stats.hp, p.hp <= p.maxHp];
+    });
+    assert(pact[0] > 1.3 && pact[1] < 0.8 && pact[2], `pacto troca vida por dano (${pact})`);
+    const oath = await withHeroSkill(page, 'oath', 5, [], ({ s, p }) => {
+      p.hp = p.maxHp;
+      p.heal(30);
+      const shield = p.oathShield;
+      p.invincibleUntil = 0;
+      p.takeDamage(20, s.gameTimeMs);
+      return [shield, p.oathShield, p.hp === p.maxHp];
+    });
+    assert.deepEqual(oath, [30, 10, true]);
+    const surge = await withHeroSkill(page, 'overcharge', 5, [], ({ p, hero, tick }) => {
+      p.moveVel = { x: 190, y: 0 };
+      tick(4700);
+      return hero.attackSpeed;
+    });
+    assert.equal(surge, 2);
+    const rewind = await withHeroSkill(page, 'rewind', 1, near, ({ s, p, tick }) => {
+      p.hp = p.maxHp;
+      tick(1000);
+      const die = () => {
+        p.invincibleUntil = 0;
+        p.takeDamage(99999, s.gameTimeMs);
+        return p.isDead;
+      };
+      s.handleGameOver = () => {};
+      return [die(), p.hp > 0, die()];
+    });
+    assert.deepEqual(rewind, [false, true, true], 'volta no tempo uma vez; a segunda morte vale');
+  },
+
+  async 'Cartas: toda escolha traz algo do mago e nunca a exclusiva de outro'(page) {
+    const out = await page.evaluate(async () => {
+      const { getCharacterById, CHARACTERS_DATA } = await import('/src/config/charactersData.js');
+      const s = window.__HABEY_SCENE__;
+      s.isPausedByDebug = true;
+      const p = s.player;
+      const bad = [];
+      let own = 0;
+      for (const { id } of CHARACTERS_DATA) {
+        p.characterData = getCharacterById(id);
+        p.activeSkills.clear();
+        p.addOrUpgradeActiveSkill(p.characterData.starterSkillId, 1);
+        for (let n = 0; n < 30; n++) {
+          s.levelUpsDone = n;
+          s.uiManager.generateAndRenderLevelUpCards();
+          const cards = s.uiManager.currentChoices;
+          if (!cards.some((c) => c.data.heroId === id || c.data.element === p.characterData.element)) bad.push(`${id}:${n} sem carta dele`);
+          if (cards.some((c) => c.data.heroId && c.data.heroId !== id)) bad.push(`${id}:${n} com carta alheia`);
+          own += cards.some((c) => c.data.heroId === id);
+        }
+      }
+      return { bad, own, marked: document.querySelectorAll('.lvl-card.is-hero .owner').length === document.querySelectorAll('.lvl-card.is-hero').length };
+    });
+    assert.deepEqual(out.bad, []);
+    assert(out.own > 90, `exclusivas aparecem pouco: ${out.own} de 300`);
+    assert(out.marked, 'a exclusiva mostra o retrato do dono');
+  },
+
+  async 'História: fala, página perdida guardada e Grimório na frente da pausa'(page) {
+    await page.waitForFunction(() => !document.getElementById('speech').hidden, null, { timeout: 15000 });
+    const read = await page.evaluate(() => {
+      const s = window.__HABEY_SCENE__;
+      s.isPausedByDebug = true;
+      s.syncPause();
+      s.story.dropPage(s.player);
+      const { id, x, y, text } = s.story.page;
+      s.player.sprite.setPosition(x, y);
+      s.story.update(16, s.player);
+      const said = document.querySelector('#speech p').textContent === text;
+      s.story.dropPage(s.player);
+      const next = s.story.page.id;
+      s.isPausedByDebug = false;
+      s.syncPause();
+      return { id, said, next };
+    });
+    assert(read.said && read.next !== read.id, 'a página lida não volta a aparecer');
+    assert((await readSave(page)).grimoireDiscovered.includes(read.id));
+    await page.click('#btn-pause-game');
+    await page.click('#btn-pause-grimoire');
+    await page.locator('#grimoire-content .tab', { hasText: 'História' }).click({ timeout: 5000 });
+    assert.equal(await page.locator('.grimoire-section:not([hidden]) .grimoire-item:not(.undiscovered)').count(), 1);
+  },
+
+  async 'Cenário: marcos acompanham o mago e a passiva mostra quanto falta'(page) {
+    const out = await page.evaluate(async () => {
+      const s = window.__HABEY_SCENE__;
+      s.isPausedByDebug = true;
+      s.syncPause();
+      const { sprite } = s.player;
+      const near = [];
+      for (const [x, y] of [[0, 0], [9000, -7000], [-4000, 5000]]) {
+        sprite.setPosition(x, y);
+        for (let i = 0; i < 6; i++) s.updateGroundPropsAndWeather(16);
+        near.push(s.landmarks.every((m) => Math.abs(m.x - x) <= 1500 && Math.abs(m.y - y) <= 1300));
+      }
+      const [mark] = s.landmarks;
+      sprite.setPosition(mark.x, mark.y - 60);
+      for (let i = 0; i < 40; i++) s.updateGroundPropsAndWeather(16);
+      const seeThrough = mark.alpha < 0.6 && mark.depth > sprite.depth;
+      const meter = (id, set) => {
+        s.player.characterData = { ...s.player.characterData, id };
+        Object.assign(s.player, set);
+        s.uiManager.updateHud();
+        const el = document.querySelector('.hud-trait');
+        return el && [el.querySelector('b').style.width, el.classList.contains('is-full')];
+      };
+      return {
+        near,
+        seeThrough,
+        petrus: meter('petrus', {}),
+        volt: meter('volt', { voltWalkCharge: 100 }),
+        solarius: meter('solarius', { cumulativeHpLost: s.player.maxHp * 0.1 })
+      };
+    });
+    assert.deepEqual(out, { near: [true, true, true], seeThrough: true, petrus: null, volt: ['100%', true], solarius: ['50%', false] });
   },
 
   async 'Pets: seis vagas, repetido sobe de nível e jaula cheia nunca trava'(page) {
@@ -956,6 +1208,144 @@ const tests = {
     assert.equal(r.fallen[0][0], 28);
     assert(Math.abs(r.fallen[0][1]) < 1, 'a colisão deve ficar no centro do desenho');
     assert.equal(r.bossSize, 48);
+  },
+
+  async 'Esquiva apertada cedo demais fica guardada por um instante'(page) {
+    const r = await page.evaluate(() => {
+      const s = window.__HABEY_SCENE__;
+      s.isPausedByDebug = true;
+      s.syncPause();
+      const p = s.player;
+      const right = { x: 1, y: 0 };
+      let now = s.gameTimeMs + 5000;
+      const run = (ms) => {
+        for (let t = 0; t < ms; t += 10) p.update((now += 10), 10, right);
+      };
+      p.maxDashCharges = p.dashCharges = 3;
+      const first = p.tryDash(now);
+      const pose = p.sprite.anims.currentAnim.key;
+      run(150);
+      const early = p.tryDash(now);
+      run(100);
+      const chained = [p.isDashing, p.dashCharges];
+      run(400);
+      const once = p.dashCharges;
+      p.dashCharges = 0;
+      p.dashRechargeProgress = 0;
+      p.tryDash(now);
+      run(200);
+      p.dashCharges = 1;
+      run(100);
+      return { first, pose, early, chained, once, expired: p.isDashing };
+    });
+    assert.equal(r.first, true);
+    assert.match(r.pose, /_dash$/, 'a esquiva deve usar a pose própria');
+    assert.equal(r.early, false);
+    assert.deepEqual(r.chained, [true, 1], 'o comando guardado deve sair ao fim da primeira esquiva');
+    assert.equal(r.once, 1, 'o comando guardado vale uma vez só');
+    assert.equal(r.expired, false, 'depois de 140 ms o comando perde a validade');
+  },
+
+  async 'Horda abre espaço sem chegar antes nem depois ao mago'(page) {
+    const r = await page.evaluate(async () => {
+      const { spreadCrowd } = await import('/src/systems/Crowd.js');
+      const { ENEMY_TYPES } = await import('/src/config/enemiesData.js');
+      const s = window.__HABEY_SCENE__;
+      s.isPausedByDebug = true;
+      s.syncPause();
+      const sp = s.spawnSystem;
+      for (const e of [...sp.enemies]) e.destroy();
+      sp.enemies.length = 0;
+      const { x: px, y: py } = s.player.sprite;
+      const golem = ENEMY_TYPES.find((e) => e.id === 'stone_golem');
+      for (let i = 0; i < 12; i++) sp.spawnEnemyAt(px + 600 + (i % 3), py + (i % 4), golem);
+      const foes = sp.enemies;
+      const far = () => foes.reduce((sum, e) => sum + Math.hypot(e.sprite.x - px, e.sprite.y - py), 0) / foes.length;
+      const gap = () =>
+        foes.reduce((sum, a) => sum + Math.min(...foes.filter((b) => b !== a).map((b) => Math.hypot(a.sprite.x - b.sprite.x, a.sprite.y - b.sprite.y))), 0) / foes.length;
+      const before = { far: far(), gap: gap() };
+      let now = s.gameTimeMs;
+      for (let t = 0; t < 3000; t += 20) {
+        now += 20;
+        spreadCrowd(foes, px, py, 20);
+        for (const e of foes) {
+          e.update(now, 20, s.player);
+          e.sprite.x += e.sprite.body.velocity.x * 0.02;
+          e.sprite.y += e.sprite.body.velocity.y * 0.02;
+        }
+      }
+      const walked = before.far - far();
+      const after = gap();
+      const expected = foes[0].baseSpeed * 3;
+      while (foes.length < 220) sp.spawnEnemyAt(px + 300, py, golem);
+      const start = performance.now();
+      for (let i = 0; i < 100; i++) spreadCrowd(foes, px, py, 16);
+      return { before: before.gap, after, walked, expected, cost: (performance.now() - start) / 100 };
+    });
+    assert(r.before < 3 && r.after > 10, `distância ao vizinho mais próximo foi de ${r.before} para ${r.after}`);
+    assert(Math.abs(r.walked / r.expected - 1) < 0.04, `andaram ${r.walked} de ${r.expected}`);
+    assert(r.cost < 3, `220 inimigos no mesmo ponto custam ${r.cost} ms`);
+  },
+
+  async 'Cada um cai do seu jeito, e o mago cai antes da tela de fim'(page) {
+    const r = await page.evaluate(async () => {
+      const { SHEETS, frameCount, frameSize } = await import('/src/config/spriteSheets.js');
+      const s = window.__HABEY_SCENE__;
+      const sheet = (key, spec) => {
+        const { width, height } = s.textures.get(key).source[0];
+        const anims = Object.entries(spec.anims).map(([n, a]) => [n, s.anims.get(`${key}_${n}`)?.frames.length === a.count]);
+        return { width, enough: (width * height) / frameSize(spec) ** 2 >= frameCount(spec), missing: anims.filter(([, ok]) => !ok) };
+      };
+      const sheets = [
+        sheet('char_petrus', SHEETS.mage), sheet('enemy_golem', SHEETS.enemy), sheet('boss_triad', SHEETS.boss), sheet('pet_wolf', SHEETS.pet)
+      ];
+      const foe = s.spawnSystem.spawnEnemyAt(s.player.sprite.x + 300, s.player.sprite.y);
+      s.spawnSystem.onEnemyKilled(foe);
+      const corpse = s.impactFx.corpses[0].anims.currentAnim.key;
+      const p = s.player;
+      p.isGodMode = false;
+      p.barrierCharges = p.fairyShieldHp = p.armor = p.invincibleUntil = 0;
+      p.takeDamage(1e7);
+      return { sheets, corpse, over: s.isGameOver, mage: p.sprite.anims.currentAnim.key };
+    });
+    for (const { width, enough, missing } of r.sheets) {
+      assert(width <= 4096 && enough, 'folha larga demais ou sem quadros');
+      assert.deepEqual(missing, [], 'toda animação da folha deve existir no jogo');
+    }
+    assert.match(r.corpse, /^enemy_\w+_fall$/);
+    assert.equal(r.over, true);
+    assert.equal(r.mage, 'char_petrus_fall');
+    assert.equal(await isHidden(page, 'gameover-modal'), true, 'a tela de fim espera a queda');
+    await page.waitForFunction(() => !document.getElementById('gameover-modal').classList.contains('hidden'), null, { timeout: 15000 });
+    const last = await page.evaluate(() => {
+      const { currentFrame, currentAnim, isPlaying } = window.__HABEY_SCENE__.player.sprite.anims;
+      return [currentFrame.index, currentAnim.frames.length, isPlaying];
+    });
+    assert.deepEqual(last, [5, 5, false], 'o mago termina deitado, no último quadro');
+  },
+
+  async 'Câmera olha para onde o mago anda, igual em 30 e 120 quadros por segundo'(page) {
+    const look = () =>
+      page.evaluate(() => {
+        const s = window.__HABEY_SCENE__;
+        s.isPausedByDebug = true;
+        s.syncPause();
+        const { followOffset } = s.cameras.main;
+        const after = (ms, step) => {
+          followOffset.set(0, 0);
+          s.player.moveVel = { x: s.player.moveSpeed, y: 0 };
+          for (let t = 0; t < ms; t += step) s.updateCamera(step);
+          return followOffset.x;
+        };
+        return { slow: after(600, 30), fast: after(600, 7.5), full: after(6000, 15) };
+      });
+    const r = await look();
+    assert(Math.abs(r.slow - r.fast) < 0.5, `30 fps: ${r.slow}, 120 fps: ${r.fast}`);
+    assert(Math.abs(r.full + 60) < 1, `deslocou ${r.full}`);
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.evaluate(() => window.dispatchEvent(new CustomEvent('habey:start-run')));
+    await page.waitForFunction(() => window.__HABEY_SCENE__.runSeconds > 0 && !window.__HABEY_SCENE__.isPausedByDebug, null, { timeout: 15000 });
+    assert.equal(Math.abs((await look()).full), 0, 'com movimento reduzido a câmera não se adianta');
   },
 
   async 'ESC abre e fecha a pausa'(page) {

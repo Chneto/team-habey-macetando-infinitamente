@@ -79,7 +79,7 @@ export class Boss extends Enemy {
 
     this.isFinalBoss = Boolean(template.forms);
     // Duração mínima da luta, para um mago muito forte ainda ver os golpes do chefe
-    this.minFightSec = this.isFinalBoss ? 60 : !isMainBoss ? 0 : !this.isMilestoneBoss ? 20 : minuteT >= 6 ? 4 : 0;
+    this.minFightSec = this.isFinalBoss ? 95 : !isMainBoss ? 0 : !this.isMilestoneBoss ? 20 : minuteT >= 6 ? 4 : 0;
     this.damageBudget = this.maxHp;
     if (this.minFightSec) this.damageBudget = this.maxHp / this.minFightSec;
     this.formIndex = -1;
@@ -187,7 +187,7 @@ export class Boss extends Enemy {
               `MALDIÇÃO -${curseDmg}`,
               '#ef4444'
             );
-            if (player.hp <= 0) {
+            if (player.hp <= 0 && !this.scene.combatSystem?.heroSkills.tryRewind(timeMs)) {
               player.isDead = true;
               this.scene.handleGameOver();
             }

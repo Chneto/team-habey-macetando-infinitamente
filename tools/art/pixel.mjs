@@ -264,14 +264,17 @@ export class Pixel {
   }
 }
 
-/** Cola quadros iguais lado a lado. */
-export function sheet(frames) {
+/** Cola quadros iguais lado a lado, em quantas linhas precisar. */
+export function sheet(frames, columns = frames.length) {
   const { w, h } = frames[0];
-  const data = Buffer.alloc(w * frames.length * h * 4);
+  const wide = w * columns;
+  const tall = h * Math.ceil(frames.length / columns);
+  const data = Buffer.alloc(wide * tall * 4);
   frames.forEach((f, n) => {
-    for (let y = 0; y < h; y++) f.data.copy(data, (y * w * frames.length + n * w) * 4, y * w * 4, (y + 1) * w * 4);
+    const at = Math.floor(n / columns) * h * wide + (n % columns) * w;
+    for (let y = 0; y < h; y++) f.data.copy(data, (at + y * wide) * 4, y * w * 4, (y + 1) * w * 4);
   });
-  return { w: w * frames.length, h, data };
+  return { w: wide, h: tall, data };
 }
 
 const CRC = Array.from({ length: 256 }, (_, n) => {

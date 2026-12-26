@@ -5,6 +5,9 @@
  */
 export const BIOME_SEC = 280;
 
+/** Desenhos em cada folha decor_<bioma>; `sway` diz quais são plantas e balançam. */
+export const DECOR_FRAMES = 12;
+
 export const BIOMES = [
   {
     id: 'aethelgard',
@@ -12,6 +15,8 @@ export const BIOMES = [
     tip: 'Colunas desabam: fuja do círculo e use os destroços como escudo',
     floorKey: 'floor_aethelgard',
     decorKey: 'decor_aethelgard',
+    landmarkKey: 'landmark_aethelgard',
+    sway: [8],
     color: 0xd6a75c,
     hexColor: '#fbbf24',
     hazard: 'pillar',
@@ -24,6 +29,8 @@ export const BIOMES = [
     tip: 'O gelo faz escorregar: mais rápido, mas difícil de frear',
     floorKey: 'floor_crystal',
     decorKey: 'decor_crystal',
+    landmarkKey: 'landmark_crystal',
+    sway: [9],
     color: 0x7dd3fc,
     hexColor: '#7dd3fc',
     hazard: 'ice',
@@ -36,6 +43,8 @@ export const BIOMES = [
     tip: 'A lama prende você e os inimigos: use o Dash para sair',
     floorKey: 'floor_swamp',
     decorKey: 'decor_swamp',
+    landmarkKey: 'landmark_swamp',
+    sway: [6, 10],
     color: 0x84cc16,
     hexColor: '#a3e635',
     hazard: 'mud',

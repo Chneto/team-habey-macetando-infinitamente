@@ -32,7 +32,7 @@ export class BiomeSystem {
 
     if (first) {
       scene.floorTile?.setTexture(floorKey);
-      scene.setDecor?.(this.current.decorKey);
+      scene.setDecor?.(this.current);
     } else {
       scene.tweens.add({
         targets: scene.floorTile,
@@ -41,7 +41,7 @@ export class BiomeSystem {
         yoyo: true,
         onYoyo: () => {
           scene.floorTile.setTexture(floorKey);
-          scene.setDecor?.(this.current.decorKey);
+          scene.setDecor?.(this.current);
         }
       });
     }

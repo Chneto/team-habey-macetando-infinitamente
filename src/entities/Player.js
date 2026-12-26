@@ -1,6 +1,5 @@
 import { getCharacterById } from '../config/charactersData.js';
 import {
-  PASSIVE_SKILLS,
   SYNERGY_EVOLUTIONS,
   DUAL_FUSIONS,
   getXpRequiredForLevel,
@@ -10,6 +9,10 @@ import { SHEETS, setBody } from '../config/spriteSheets.js';
 import AnimationSystem from '../systems/AnimationSystem.js';
 import saveManager from '../systems/SaveManager.js';
 import soundManager from '../systems/SoundManager.js';
+
+const DASH_MEMORY_MS = 140;
+
+const BARRIER_MS = 18000;
 
 export class Player {
   constructor(scene, x, y, characterId = 'petrus') {
@@ -49,6 +52,9 @@ export class Player {
     this.invincibleUntil = 0;
     this.barrierCharges = 0;
     this.fairyShieldHp = 0;
+    this.oathShield = 0;
+    this.heroDamage = 0; // bônus das passivas exclusivas, medido em HeroSkills
+    this.heroArmor = 0;
     this.gemsCollectedCount = 0;
     this.nextBarrierAt = 0;
     this.cumulativeHpLost = 0;
@@ -67,6 +73,7 @@ export class Player {
     this.baseDashCooldownMs = 2800 * (this.characterData.stats.dashCooldownMult || 1.0);
     this.isDashing = false;
     this.dashUntil = 0;
+    this.dashQueuedUntil = 0;
     this.dashVx = 0;
     this.dashVy = 0;
     this.lastMoveDir = { x: 1, y: 0 };
@@ -140,7 +147,8 @@ export class Player {
     const effPassiveLvl = (id) => Math.max(getPassiveLvl(id), hasEvolvedPassive(id));
 
     const prevMaxHp = this.maxHp;
-    this.maxHp = Math.round(base.hp + effPassiveLvl('dragon_heart') * 22);
+    this.maxHp = Math.round((base.hp + effPassiveLvl('dragon_heart') * 22) * (1 - getPassiveLvl('dark_pact') * 0.05));
+    if (getPassiveLvl('dark_pact')) this.hp = Math.min(this.hp, this.maxHp);
     if (this.maxHp > prevMaxHp) {
       this.hp += this.maxHp - prevMaxHp;
     }
@@ -150,7 +158,7 @@ export class Player {
 
     this.damageMult =
       base.damageMult *
-      (1 + tb.damageMult + lb.damageMult + effPassiveLvl('titan_glove') * 0.12 + dupEvenBonus);
+      (1 + tb.damageMult + lb.damageMult + effPassiveLvl('titan_glove') * 0.12 + dupEvenBonus + this.heroDamage);
 
     this.areaMult =
       base.areaMult *
@@ -211,7 +219,7 @@ export class Player {
     this.thornArmorLevel = effPassiveLvl('thorn_armor');
     this.armor = Math.min(
       0.75,
-      (base.armor || 0) + this.thornArmorLevel * 0.06
+      (base.armor || 0) + this.thornArmorLevel * 0.06 + this.heroArmor
     );
   }
 
@@ -250,7 +258,7 @@ export class Player {
     }
 
     if (this.passiveSkills.size >= 5) return null;
-    const data = PASSIVE_SKILLS.find((p) => p.id === passiveId);
+    const data = getSkillById(passiveId);
     if (!data) return null;
 
     const entry = {
@@ -342,9 +350,18 @@ export class Player {
     return null;
   }
 
-  tryDash(timeMs) {
-    if (this.isDead || this.isDashing || this.dashCharges < 1) return false;
+  get canDash() {
+    return !this.isDead && !this.isDashing && this.dashCharges >= 1;
+  }
 
+  /** Apertou cedo demais? O comando fica guardado um instante e sai assim que der. */
+  tryDash(timeMs) {
+    if (!this.canDash) {
+      this.dashQueuedUntil = timeMs + DASH_MEMORY_MS;
+      return false;
+    }
+
+    this.dashQueuedUntil = 0;
     this.dashCharges -= 1;
     this.isDashing = true;
     this.dashUntil = timeMs + 230;
@@ -356,16 +373,20 @@ export class Player {
     this.dashVy = (this.lastMoveDir.y / len) * dashSpeed;
 
     soundManager.playDash();
+    this.scene.combatSystem?.heroSkills.onDash();
     this.ghostTimer = 0;
     this.scene.impactFx?.puff(this.sprite.x, this.sprite.y + 24, 7);
     if (this.sprite.pose) {
-      this.sprite.pose.stretch = 0.26;
+      this.sprite.pose.stretch = 0.16;
       this.scene.tweens.add({ targets: this.sprite.pose, stretch: 0, duration: 260, ease: 'Quad.easeOut' });
     }
 
+    AnimationSystem.play(this.sprite, 'dash');
+    for (const clone of this.clones) AnimationSystem.play(clone.sprite, 'dash');
+
     // Volt's Innate Passive: Passo Relâmpago
     if (this.characterData.id === 'volt' && this.scene.combatSystem) {
-      this.scene.combatSystem.triggerVoltDashDischarge(this.sprite.x, this.sprite.y);
+      this.scene.combatSystem.triggerVoltDashDischarge(this.sprite.x, this.sprite.y, this.voltWalkCharge / 100);
       this.voltWalkCharge = 0;
     }
 
@@ -374,6 +395,11 @@ export class Player {
 
   takeDamage(rawDamage, timeMs = this.scene.gameTimeMs) {
     if (this.isDead || this.isGodMode || this.isDashing || timeMs < this.invincibleUntil) {
+      return 0;
+    }
+
+    if (this.scene.combatSystem?.heroSkills.dodges()) {
+      this.invincibleUntil = timeMs + 300;
       return 0;
     }
 
@@ -397,6 +423,16 @@ export class Player {
           this.fairyShieldPetRef || null
         );
       }
+      if (rawDamage <= 0) {
+        this.invincibleUntil = timeMs + 500;
+        return 0;
+      }
+    }
+
+    if (this.oathShield > 0) {
+      const absorbed = Math.min(this.oathShield, rawDamage);
+      this.oathShield -= absorbed;
+      rawDamage -= absorbed;
       if (rawDamage <= 0) {
         this.invincibleUntil = timeMs + 500;
         return 0;
@@ -432,7 +468,7 @@ export class Player {
       }
     }
 
-    if (this.hp <= 0) {
+    if (this.hp <= 0 && !this.scene.combatSystem?.heroSkills.tryRewind(timeMs)) {
       this.isDead = true;
       this.scene.handleGameOver();
     }
@@ -442,7 +478,10 @@ export class Player {
 
   heal(amount) {
     if (this.isDead || amount <= 0) return;
+    const spare = this.hp + amount - this.maxHp;
     this.hp = Math.min(this.maxHp, this.hp + amount);
+    const oath = this.passiveSkills.get('oath')?.level || 0;
+    if (oath && spare > 0) this.oathShield = Math.min(this.maxHp * 0.1 * oath, this.oathShield + spare);
   }
 
   gainXp(rawXp) {
@@ -467,13 +506,34 @@ export class Player {
     }
   }
 
+  /** Quanto falta para a passiva do mago disparar, para quem tem uma que enche. */
+  get traitMeters() {
+    const own = this.traitMeter;
+    return [...(own ? [own] : []), ...(this.scene.combatSystem?.heroSkills.meters || [])];
+  }
+
+  get traitMeter() {
+    switch (this.characterData.id) {
+      case 'volt':
+        return { label: 'Descarga', fill: this.voltWalkCharge / 100 };
+      case 'nyx': {
+        const wait = Math.max(0, this.nextBarrierAt - this.scene.gameTimeMs) / BARRIER_MS;
+        return { label: `Barreiras: ${this.barrierCharges}`, fill: Math.min(1, this.gemsCollectedCount / 25, 1 - wait) };
+      }
+      case 'solarius':
+        return { label: 'Égide', fill: Math.min(1, this.cumulativeHpLost / (this.maxHp * 0.2)) };
+      default:
+        return null;
+    }
+  }
+
   onGemCollected() {
     this.gemsCollectedCount += 1;
-    // Nyx: 25 gemas dão uma barreira, no máximo uma a cada 6 s (sem isso, o fim da partida vira imunidade)
+    // Nyx: 25 gemas dão uma barreira, no máximo uma a cada 18 s (sem isso, o fim da partida vira imunidade)
     if (this.characterData.id === 'nyx' && this.gemsCollectedCount >= 25 && this.scene.gameTimeMs >= this.nextBarrierAt) {
       this.gemsCollectedCount = 0;
-      this.nextBarrierAt = this.scene.gameTimeMs + 6000;
-      this.barrierCharges = Math.min(3, this.barrierCharges + 1);
+      this.nextBarrierAt = this.scene.gameTimeMs + BARRIER_MS;
+      this.barrierCharges = Math.min(2, this.barrierCharges + 1);
       this.scene.combatSystem?.spawnFloatingText(this.sprite.x, this.sprite.y - 28, '+ESCUDOS DO VAZIO', '#a855f7');
     }
   }
@@ -487,9 +547,7 @@ export class Player {
     const dtSec = deltaMs / 1000;
 
     // HP Regeneration
-    if (this.regenPerSec > 0 && this.hp < this.maxHp) {
-      this.hp = Math.min(this.maxHp, this.hp + this.regenPerSec * dtSec);
-    }
+    if (this.regenPerSec > 0) this.heal(this.regenPerSec * dtSec);
 
     // Stamina / Dash Charge Recovery
     if (this.dashCharges < this.maxDashCharges) {
@@ -503,42 +561,39 @@ export class Player {
 
     let vx = 0;
     let vy = 0;
+    const len = Math.hypot(inputVec.x, inputVec.y);
+    if (len > 0.05) {
+      this.lastMoveDir.x = inputVec.x / len;
+      this.lastMoveDir.y = inputVec.y / len;
+    }
+
+    if (timeMs >= this.dashUntil) this.isDashing = false;
+    if (timeMs < this.dashQueuedUntil && this.canDash) this.tryDash(timeMs);
 
     if (this.isDashing) {
-      if (timeMs >= this.dashUntil) {
-        this.isDashing = false;
-      } else {
-        vx = this.dashVx;
-        vy = this.dashVy;
-        this.ghostTimer -= deltaMs;
-        if (this.ghostTimer <= 0) {
-          this.ghostTimer = 34;
-          const ghost = this.scene.add.sprite(this.sprite.x, this.sprite.y, this.characterData.spriteKey, this.sprite.frame.name);
-          ghost.setDepth(13);
-          ghost.setAlpha(0.45 * saveManager.getVfxOpacity());
-          ghost.setTintFill(this.characterData.accentColor);
-          ghost.setFlipX(this.sprite.flipX);
-          this.scene.tweens.add({
-            targets: ghost,
-            alpha: 0,
-            duration: 240,
-            onComplete: () => ghost.destroy()
-          });
-        }
+      vx = this.dashVx;
+      vy = this.dashVy;
+      this.ghostTimer -= deltaMs;
+      if (this.ghostTimer <= 0) {
+        this.ghostTimer = 34;
+        const ghost = this.scene.add.sprite(this.sprite.x, this.sprite.y, this.characterData.spriteKey, this.sprite.frame.name);
+        ghost.setDepth(13);
+        ghost.setAlpha(0.45 * saveManager.getVfxOpacity());
+        ghost.setTintFill(this.characterData.accentColor);
+        ghost.setFlipX(this.sprite.flipX);
+        this.scene.tweens.add({
+          targets: ghost,
+          alpha: 0,
+          duration: 240,
+          onComplete: () => ghost.destroy()
+        });
       }
-    } else {
-      const len = Math.hypot(inputVec.x, inputVec.y);
-      if (len > 0.05) {
-        const nx = inputVec.x / len;
-        const ny = inputVec.y / len;
-        this.lastMoveDir.x = nx;
-        this.lastMoveDir.y = ny;
-        vx = nx * this.moveSpeed;
-        vy = ny * this.moveSpeed;
+    } else if (len > 0.05) {
+      vx = this.lastMoveDir.x * this.moveSpeed;
+      vy = this.lastMoveDir.y * this.moveSpeed;
 
-        if (this.characterData.id === 'volt') {
-          this.voltWalkCharge = Math.min(100, this.voltWalkCharge + dtSec * 25);
-        }
+      if (this.characterData.id === 'volt') {
+        this.voltWalkCharge = Math.min(100, this.voltWalkCharge + dtSec * 25);
       }
     }
 
@@ -561,7 +616,10 @@ export class Player {
     this.stepTimer -= deltaMs * (Math.hypot(vx, vy) / 195);
     if (this.stepTimer <= 0) {
       this.stepTimer = 270; // uma pisada por passo do ciclo de caminhada
-      if (Math.hypot(vx, vy) > 40) this.scene.impactFx?.puff(this.sprite.x, this.sprite.y + 25, 1);
+      if (Math.hypot(vx, vy) > 40) {
+        this.scene.impactFx?.puff(this.sprite.x, this.sprite.y + 25, 1);
+        soundManager.playFootstep(this.scene.biomes?.current.id);
+      }
     }
     AnimationSystem.updateCharacterTraitLayer(
       this.traitLayer,
@@ -581,6 +639,10 @@ export class Player {
       if (this.fairyShieldHp > 0) {
         this.traitLayer.gfx.lineStyle(2, 0xfde047, 0.85);
         this.traitLayer.gfx.strokeCircle(0, 0, 32);
+      }
+      if (this.oathShield > 0) {
+        this.traitLayer.gfx.lineStyle(2, 0xffb52e, 0.85);
+        this.traitLayer.gfx.strokeCircle(0, 0, 35);
       }
     }
 

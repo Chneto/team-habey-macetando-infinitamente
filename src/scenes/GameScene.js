@@ -10,11 +10,17 @@ import saveManager from '../systems/SaveManager.js';
 import soundManager from '../systems/SoundManager.js';
 import LightingSystem from '../systems/LightingSystem.js';
 import FloatingTextSystem from '../systems/FloatingTextSystem.js';
-import ImpactFx from '../vfx/ImpactFx.js';
+import ImpactFx, { reducedMotion } from '../vfx/ImpactFx.js';
+import AnimationSystem from '../systems/AnimationSystem.js';
 import AreaFx from '../vfx/AreaFx.js';
 import RunRandom from '../systems/RunRandom.js';
+import StorySystem from '../systems/StorySystem.js';
 import BiomeSystem from '../systems/BiomeSystem.js';
+import { DECOR_FRAMES } from '../config/biomesData.js';
 import { computeScore, getDailyChallenge, getTodayKey } from '../systems/RunResult.js';
+
+const LOOK_AHEAD = 60;
+const FALL_MS = 1000;
 
 export class GameScene extends Phaser.Scene {
   constructor() {
@@ -67,6 +73,8 @@ export class GameScene extends Phaser.Scene {
 
     // Non-colliding background props (ancient runes, fissures, low vegetation)
     this.groundProps = [];
+    this.plants = [];
+    this.weather = {};
     this.initGroundProps();
     this.bossAtmosphereActive = false;
     this.bossWeatherParticles = [];
@@ -82,6 +90,7 @@ export class GameScene extends Phaser.Scene {
     this.spawnSystem.initStarterPets(this.player);
 
     this.cameras.main.startFollow(this.player.sprite, true, 0.12, 0.12);
+    this.lookAhead = reducedMotion() ? 0 : LOOK_AHEAD;
     this.fitCamera();
 
     // Systems & Effects
@@ -94,6 +103,7 @@ export class GameScene extends Phaser.Scene {
     uiManager.clearBanners();
     this.debugPanel = new DebugPanel(this);
     this.biomes = new BiomeSystem(this);
+    this.story = new StorySystem(this);
 
     // Spawn 1 initial Chest & 1 Pet Cage at moderate distance so edge arrows are immediately visible
     this.spawnSystem.createTreasureChest(520, -340);
@@ -113,11 +123,13 @@ export class GameScene extends Phaser.Scene {
     // Global Restart / Return to Menu listeners
     this.onRestartBound = () => {
       this.cleanupListeners();
+      this.combatSystem?.heroSkills.flushGold();
       saveManager.endSandbox();
       this.scene.restart({ characterId: saveManager.getSelectedCharacterId(), daily: Boolean(this.daily) });
     };
     this.onReturnMenuBound = () => {
       this.cleanupListeners();
+      this.combatSystem?.heroSkills.flushGold();
       if (saveManager.endSandbox()) uiManager.renderMainMenu();
       this.scene.start('MenuScene');
     };
@@ -130,22 +142,30 @@ export class GameScene extends Phaser.Scene {
   initGroundProps() {
     this.initEmittersAndDecalPool();
     this.torches = [];
-    for (let i = 0; i < 44; i++) {
+    for (let i = 0; i < 60; i++) {
       const px = (Math.random() - 0.5) * 2200;
       const py = (Math.random() - 0.5) * 1800;
       const isTorch = i % 5 === 0;
       const node = isTorch
         ? this.add.sprite(px, py, 'biome_torch').play({ key: 'torch_burn', startFrame: i % 4 })
-        : this.add.image(px, py, 'decor_aethelgard', i % 6).setFlipX(i % 2 === 0);
+        : this.add.image(px, py, 'decor_aethelgard', i % DECOR_FRAMES).setOrigin(0.5, 0.9).setFlipX(i % 2 === 0);
       if (isTorch) this.torches.push({ x: px, y: py, node, seed: Math.random() * 10 });
       this.groundProps.push(node.setDepth(1));
     }
+    this.landmarks = [[620, -470], [-900, 760]].map(([x, y], i) => this.add.image(x, y, 'landmark_aethelgard', i).setOrigin(0.5, 0.88).setDepth(2));
   }
 
-  /** Cada bioma tem os próprios enfeites de chão. */
-  setDecor(key) {
+  /** Cada bioma tem os próprios enfeites de chão, plantas que balançam e clima. */
+  setDecor({ id, decorKey, landmarkKey, sway }) {
+    this.plants = [];
     for (const node of this.groundProps) {
-      if (node.texture.key.startsWith('decor_')) node.setTexture(key, node.frame.name);
+      if (!node.texture.key.startsWith('decor_')) continue;
+      node.setTexture(decorKey, node.frame.name).setRotation(0);
+      if (sway.includes(Number(node.frame.name))) this.plants.push(node);
+    }
+    for (const node of this.landmarks) node.setTexture(landmarkKey, node.frame.name);
+    for (const [biome, emitter] of Object.entries(this.weather)) {
+      emitter.startFollow(this.player.sprite).emitting = biome === id;
     }
   }
 
@@ -153,6 +173,17 @@ export class GameScene extends Phaser.Scene {
   fitCamera() {
     const { width, height } = this.scale;
     this.cameras.main.setZoom(1.18 * Math.max(1, Math.min(width / 1280, height / 720)));
+  }
+
+  /** Mostra um pouco mais do lado para onde o mago vai, no mesmo ritmo em qualquer taxa de quadros. */
+  updateCamera(deltaMs) {
+    const cam = this.cameras.main;
+    cam.setLerp(1 - Math.exp(-deltaMs / 130));
+    const { moveVel, moveSpeed } = this.player;
+    const ease = 1 - Math.exp(-deltaMs / 420);
+    const reach = this.lookAhead / Math.max(moveSpeed, Math.hypot(moveVel.x, moveVel.y));
+    const { x, y } = cam.followOffset;
+    cam.setFollowOffset(x + (-moveVel.x * reach - x) * ease, y + (-moveVel.y * reach - y) * ease);
   }
 
   initEmittersAndDecalPool() {
@@ -167,17 +198,17 @@ export class GameScene extends Phaser.Scene {
     // 2. Persistent GPU Particle Emitters for zero Garbage Collection (GC) pauses
     if (this.add.particles) {
       try {
-        this.ambientMoteEmitter = this.add.particles(0, 0, 'particle_spark', {
-          speed: { min: 10, max: 25 },
-          angle: { min: 250, max: 290 },
-          scale: { start: 0.45, end: 0.1 },
-          alpha: { start: 0.35, end: 0 },
-          lifespan: { min: 1400, max: 2200 },
-          frequency: 240,
-          tint: [0x8b5cf6, 0x38bdf8],
-          emitting: true,
-          depth: 18
-        });
+        // Cinza que sobe, neve que cai, vaga-lumes que vagam: nascem em volta do mago e ficam no mundo
+        const drift = (config) => this.add.particles(0, 0, 'particle_spark', {
+          emitZone: { type: 'random', source: new Phaser.Geom.Rectangle(-620, -400, 1240, 800) },
+          emitting: false,
+          ...config
+        }).setDepth(26);
+        this.weather = {
+          aethelgard: drift({ speedX: { min: 6, max: 26 }, speedY: { min: -34, max: -12 }, scale: { start: 0.95, end: 0.25 }, alpha: { start: 0.6, end: 0 }, lifespan: 2800, frequency: 95, tint: [0xffb347, 0xff7a3c, 0x9c8f80] }),
+          crystal: drift({ speedX: { min: -26, max: -6 }, speedY: { min: 26, max: 58 }, scale: { min: 0.3, max: 0.85 }, alpha: { start: 0.7, end: 0 }, lifespan: 3600, frequency: 55, tint: [0xffffff, 0xbfe8ff] }),
+          swamp: drift({ speed: { min: 5, max: 20 }, scale: { min: 0.7, max: 1.25 }, alpha: { values: [0, 0.95, 0.2, 0.95, 0] }, lifespan: 3400, frequency: 120, blendMode: 'ADD', tint: [0xd9ff6a, 0x8dffb0] })
+        };
 
         this.bossAtmosphereEmitter = this.add.particles(0, 0, 'particle_spark', {
           speedY: { min: 380, max: 620 },
@@ -217,12 +248,24 @@ export class GameScene extends Phaser.Scene {
       }
     }
 
-    // Persistent Emitter Position Sync (Zero allocations per frame)
-    if (this.ambientMoteEmitter) {
-      this.ambientMoteEmitter.setPosition(
-        px + (Math.random() - 0.5) * 800,
-        py + (Math.random() - 0.5) * 600
-      );
+    // Marcos: quem passa por trás aparece através deles; o Eclipse os tinge quando a Tríade se aproxima
+    const omen = Phaser.Math.Clamp((this.runSeconds - 720) / 120, 0, 1);
+    const pulse = omen * (0.7 + 0.3 * Math.sin(this.gameTimeMs * 0.003));
+    const tint = Phaser.Display.Color.GetColor(255 - 75 * pulse, 255 - 120 * pulse, 255);
+    for (const node of this.landmarks) {
+      if (Math.abs(node.x - px) > 1500) node.x += Math.sign(px - node.x) * 3000;
+      if (Math.abs(node.y - py) > 1300) node.y += Math.sign(py - node.y) * 2600;
+      const behind = py < node.y && py > node.y - 170 && Math.abs(node.x - px) < 110;
+      node.setDepth(behind ? 17 : 2).setTint(tint);
+      node.alpha += ((behind ? 0.5 : 1) - node.alpha) * 0.15;
+    }
+
+    // Plantas balançam com o vento e tremem quando o mago passa por elas
+    const t = this.gameTimeMs * 0.0016;
+    for (const plant of this.plants) {
+      const touched = Math.hypot(plant.x - px, plant.y - py) < 58;
+      const target = Math.sin(t + plant.x * 0.02) * 0.045 + (touched ? Math.sin(t * 9) * 0.1 : 0);
+      plant.rotation += (target - plant.rotation) * 0.2;
     }
 
     if (this.bossAtmosphereEmitter) {
@@ -281,6 +324,7 @@ export class GameScene extends Phaser.Scene {
 
   destroySystems() {
     this.cleanupListeners();
+    this.combatSystem?.heroSkills.destroy();
     if (this.lightingSystem) {
       this.lightingSystem.destroy();
       this.lightingSystem = null;
@@ -329,8 +373,9 @@ export class GameScene extends Phaser.Scene {
           this.player.tryDash(this.gameTimeMs);
         }
       };
-      dashBtn.onclick = () => {
-        if (!this.isPaused) {
+      // toque e mouse já esquivaram no pointerdown; aqui só o acionamento por teclado
+      dashBtn.onclick = (e) => {
+        if (e.detail === 0 && !this.isPaused) {
           this.player.tryDash(this.gameTimeMs);
         }
       };
@@ -483,6 +528,8 @@ export class GameScene extends Phaser.Scene {
     this.isVictory = victory;
     this.isGameOver = true;
     this.syncPause();
+    this.combatSystem.heroSkills.flushGold();
+    this.combatSystem.heroSkills.fadeOut();
 
     saveManager.recordRunEnd({
       timeSeconds: this.runSeconds,
@@ -493,8 +540,17 @@ export class GameScene extends Phaser.Scene {
 
     this.result = this.buildResult();
     const isRecord = saveManager.recordResult(this.result);
-    uiManager.showGameOverAnalytics();
-    this.events.emit('run:ended', { result: this.result, isRecord, isZoeira: this.isZoeira });
+    const showEnd = () => {
+      uiManager.showGameOverAnalytics();
+      this.events.emit('run:ended', { result: this.result, isRecord, isZoeira: this.isZoeira });
+    };
+    if (victory || !this.player.isDead) {
+      showEnd();
+      return;
+    }
+    uiManager.updateHud();
+    AnimationSystem.fall(this, this.player);
+    this.time.delayedCall(FALL_MS, showEnd);
   }
 
   buildResult() {
@@ -537,9 +593,11 @@ export class GameScene extends Phaser.Scene {
 
     const inputVec = this.getMovementInputVector();
     this.player.update(now, clampedDelta, inputVec);
+    this.updateCamera(clampedDelta);
     this.updateGroundPropsAndWeather(clampedDelta);
     this.spawnSystem.update(now, clampedDelta, this.player, this.runSeconds);
     this.biomes.update(clampedDelta, this.player, this.runSeconds);
+    this.story.update(clampedDelta, this.player);
     this.combatSystem.update(now, clampedDelta, this.player);
     this.areaFx.update(clampedDelta);
     this.gemManager.update(now, clampedDelta, this.player);

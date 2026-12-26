@@ -136,7 +136,7 @@ export const EFFECTS = {
         const [e] = targets.splice(Math.floor(Math.random() * targets.length), 1);
         const at = { x: e.sprite.x, y: e.sprite.y };
         fx.after(120 * (i + 1), () => {
-          fx.combat.fireBeamStrike(at.x, at.y - 320, at.x, at.y, 0, 'lightning', null, true);
+          fx.combat.fireBeamStrike(at.x, at.y - 320, at.x, at.y, 0, 'lightning', { visualOnly: true });
           fx.blast(slot, at.x, at.y, 80, damage * 0.9);
         });
       }
@@ -265,7 +265,7 @@ export const EFFECTS = {
             element: 'arcane', slotRef: slot, isEcho: true
           });
         }
-        fx.combat.fireBeamStrike(x, y, x + Math.cos(a) * 330, y + Math.sin(a) * 330, 0, 'arcane', null, true);
+        fx.combat.fireBeamStrike(x, y, x + Math.cos(a) * 330, y + Math.sin(a) * 330, 0, 'arcane', { visualOnly: true });
       }
     }
   },

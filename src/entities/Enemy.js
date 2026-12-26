@@ -66,6 +66,7 @@ export class Enemy {
     // Knockback velocity
     this.kbVx = 0;
     this.kbVy = 0;
+    this.crowdPush = 0; // para o lado, calculado em Crowd.js
 
     // Ranged firing
     this.fireTimer = typeData.ranged ? (typeData.fireInterval || 2500) * (0.5 + Math.random() * 0.5) : 0;
@@ -306,6 +307,8 @@ export class Enemy {
         vx = nx * effSpeed;
         vy = ny * effSpeed;
       }
+      vx += perpX * this.crowdPush * speedMult;
+      vy += perpY * this.crowdPush * speedMult;
     } else {
       vx = nx * effSpeed;
       vy = ny * effSpeed;

@@ -124,6 +124,7 @@
               <span id="hud-hp-text" class="bar-label">120 / 120</span>
             </div>
             <div id="hud-dash-charges" class="hud-dash"></div>
+            <div id="hud-traits"></div>
           </div>
         </div>
 
@@ -148,8 +149,10 @@
 
       <div id="event-banner" class="event-banner hidden" role="status"></div>
 
+      <div id="speech" class="speech" role="status" hidden><div class="speech-face"></div><p></p></div>
+
       <div id="edge-indicators" class="edge-indicators-layer"></div>
-      <canvas id="minimap" class="minimap" role="img" aria-label="Radar: horda, chefes, baús e jaulas por perto"></canvas>
+      <canvas id="minimap" class="minimap" role="img" aria-label="Radar: horda, chefes, baús, jaulas e páginas perdidas por perto"></canvas>
 
       <div class="hud-bottom-slots">
         <div id="hud-active-slots" class="slots-row" role="img" aria-label="Armas"></div>
@@ -242,6 +245,7 @@
           
         </div>
         <div id="victory-banner" class="victory-banner hidden"></div>
+        <p id="gameover-quote" class="gameover-quote"></p>
         <div id="gameover-summary" class="gameover-summary-row"></div>
         <div class="gameover-layout">
           <div class="dps-table-container">

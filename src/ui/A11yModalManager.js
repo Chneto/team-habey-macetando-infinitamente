@@ -30,6 +30,7 @@ export class A11yModalManager {
 
     modal.classList.remove('hidden');
     modal.setAttribute('aria-hidden', 'false');
+    modal.style.zIndex = 40 + this.stack.length; // o último a abrir fica na frente
 
     // Foco no primeiro elemento interagível (priorizando botões de fechamento ou primeiro botão útil)
     setTimeout(() => {

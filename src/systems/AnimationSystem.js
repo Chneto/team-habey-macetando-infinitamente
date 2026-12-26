@@ -1,7 +1,14 @@
 import { CHARACTERS_DATA } from '../config/charactersData.js';
 import { ENEMY_TYPES, MINI_BOSS_TEMPLATES, MAIN_BOSS_TEMPLATES, FINAL_BOSS_TEMPLATE, PETS_DATA } from '../config/enemiesData.js';
 import { ELEMENTS } from '../config/elementsData.js';
-import { ANIMS } from '../config/spriteSheets.js';
+import { SHEETS, WINDUP_FRAME } from '../config/spriteSheets.js';
+
+const TURN_MS = 95;
+const newPose = (grow = 1) => ({ lean: 0, squash: 0, grow, stretch: 0, face: 0, at: 0, windupUntil: 0 });
+
+/** Nomes das animações de cada folha, prontos para não montar texto a cada quadro. */
+const names = new Map();
+const nameOf = (sprite, anim) => names.get(sprite.texture.key)?.[anim];
 
 /** Meia tinta: mostra o elemento sem apagar o desenho. */
 const wash = (color) => {
@@ -11,19 +18,18 @@ const wash = (color) => {
 
 export class AnimationSystem {
   static registerAllAnimations(scene) {
-    const keys = new Set([
-      ...CHARACTERS_DATA.map((c) => c.spriteKey),
-      ...PETS_DATA.map((p) => p.spriteKey),
-      ...ENEMY_TYPES.map((e) => e.spriteKey),
-      FINAL_BOSS_TEMPLATE.spriteKey,
-      ...MINI_BOSS_TEMPLATES.map((b) => b.spriteKey).filter(Boolean),
-      ...MAIN_BOSS_TEMPLATES.map((b) => b.spriteKey).filter(Boolean)
+    const sheets = new Map([
+      ...CHARACTERS_DATA.map((c) => [c.spriteKey, SHEETS.mage]),
+      ...PETS_DATA.map((p) => [p.spriteKey, SHEETS.pet]),
+      ...ENEMY_TYPES.map((e) => [e.spriteKey, SHEETS.enemy]),
+      ...[FINAL_BOSS_TEMPLATE, ...MINI_BOSS_TEMPLATES, ...MAIN_BOSS_TEMPLATES].map((b) => [b.spriteKey, SHEETS.boss])
     ]);
 
-    for (const key of keys) {
+    for (const [key, spec] of sheets) {
       if (!scene.textures.exists(key)) continue;
 
-      for (const [name, { from, count, fps, repeat }] of Object.entries(ANIMS)) {
+      names.set(key, Object.fromEntries(Object.keys(spec.anims).map((name) => [name, `${key}_${name}`])));
+      for (const [name, { from, count, fps, repeat }] of Object.entries(spec.anims)) {
         if (scene.anims.exists(`${key}_${name}`)) continue;
         scene.anims.create({
           key: `${key}_${name}`,
@@ -46,57 +52,90 @@ export class AnimationSystem {
     if (!sprite || !sprite.active) return;
     const speed = Math.hypot(vx, vy);
     const isMoving = speed > 12;
-    const pose = (sprite.pose ??= { lean: 0, squash: 0, grow: 1, stretch: 0 });
+    const pose = (sprite.pose ??= newPose());
+    const dt = Math.max(0, Math.min(64, timeMs - pose.at));
+    pose.at = timeMs;
 
-    pose.squash *= 0.82;
-    pose.lean += ((isMoving ? Math.max(-1, Math.min(1, vx / 160)) * 5 : 0) - pose.lean) * 0.18;
+    pose.squash *= Math.exp(-dt / 84);
+    pose.lean += ((isMoving ? Math.max(-1, Math.min(1, vx / 160)) * 5 : 0) - pose.lean) * (1 - Math.exp(-dt / 84));
+
+    // Vira girando sobre si: estreita, troca de lado e abre de novo
+    const side = Math.abs(faceX) > 10 ? Math.sign(faceX) : sprite.flipX ? -1 : 1;
+    if (!pose.face) pose.face = side;
+    if (pose.face !== side) {
+      pose.face = side > 0 ? Math.min(1, pose.face + (dt * 2) / TURN_MS) : Math.max(-1, pose.face - (dt * 2) / TURN_MS);
+    }
+    sprite.setFlipX(pose.face < 0 || (pose.face === 0 && side < 0));
+    const width = 0.45 + 0.55 * Math.abs(pose.face);
+
     const s = scale * pose.grow;
-    sprite.setScale(s * (1 + pose.squash + pose.stretch), s * (1 - pose.squash - pose.stretch * 0.6));
+    sprite.setScale(s * width * (1 + pose.squash + pose.stretch), s * (1 - pose.squash - pose.stretch * 0.6));
     sprite.setAngle(pose.lean);
-    if (Math.abs(faceX) > 10) sprite.setFlipX(faceX < 0);
 
-    if (timeMs < (pose.windupUntil || 0)) return;
+    if (timeMs < pose.windupUntil) return;
     const { anims } = sprite;
-    const key = sprite.texture.key;
-    const current = anims.currentAnim?.key;
-    if (anims.isPlaying && (current === `${key}_cast` || current === `${key}_hurt`)) return;
-    const wanted = isMoving ? `${key}_walk` : `${key}_idle`;
-    if (current !== wanted || !anims.isPlaying) {
-      if (!sprite.scene.anims.exists(wanted)) return;
+    const current = anims.currentAnim;
+    if (anims.isPlaying && current?.repeat === 0) return; // golpe, dor e esquiva vão até o fim
+    const wanted = nameOf(sprite, isMoving ? 'walk' : 'idle');
+    if (!wanted) return;
+    if (current?.key !== wanted || !anims.isPlaying) {
+      const midStep = isMoving && current?.key === nameOf(sprite, 'castwalk');
       sprite.play(wanted);
       // cada um começa num ponto do ciclo, senão a horda marcha em sincronia
-      anims.setProgress((phaseOffset / (Math.PI * 2)) % 1);
+      anims.setProgress(midStep ? 0.5 : (phaseOffset / (Math.PI * 2)) % 1);
     }
     anims.timeScale = isMoving ? Math.max(0.55, Math.min(2.1, speed / 125)) : 1;
   }
 
   static play(sprite, name, startFrame = 0) {
-    const key = `${sprite?.texture?.key}_${name}`;
-    if (!sprite?.active || !sprite.scene.anims.exists(key)) return;
+    const key = sprite?.active && nameOf(sprite, name);
+    if (!key) return;
     sprite.anims.timeScale = 1;
     sprite.play({ key, startFrame });
   }
 
-  /** Golpe. Se o braço já estava erguido, solta direto. */
+  /** Golpe. Se o braço já estava erguido, solta direto; quem anda ataca sem parar as pernas. */
   static playCastAnimation(sprite) {
-    const raised = sprite?.pose?.windupUntil > 0;
+    if (!sprite?.active) return;
+    const raised = sprite.pose?.windupUntil > 0;
     if (raised) sprite.pose.windupUntil = 0;
-    this.play(sprite, 'cast', raised ? 1 : 0);
+    const { anims } = sprite;
+    const current = anims.isPlaying ? anims.currentAnim.key : null;
+    if (current && (current === nameOf(sprite, 'dash') || current === nameOf(sprite, 'fall'))) return;
+    const walking = current && (current === nameOf(sprite, 'walk') || current === nameOf(sprite, 'castwalk'));
+    this.play(sprite, walking && nameOf(sprite, 'castwalk') ? 'castwalk' : 'cast', raised ? WINDUP_FRAME + 1 : 0);
   }
 
   /** Ergue a arma e segura: avisa que o golpe vem aí. */
   static holdWindup(sprite, untilMs) {
     if (!sprite?.active || !sprite.anims) return;
-    sprite.pose ??= { lean: 0, squash: 0, grow: 1, stretch: 0 };
-    if (sprite.pose.windupUntil >= untilMs) return;
-    sprite.pose.windupUntil = untilMs;
-    sprite.anims.stop();
-    sprite.setFrame(ANIMS.cast.from);
+    const pose = (sprite.pose ??= newPose());
+    if (pose.windupUntil >= untilMs) return;
+    const holding = pose.windupUntil > sprite.scene.gameTimeMs;
+    pose.windupUntil = untilMs;
+    if (holding) return;
+    this.play(sprite, 'cast');
+    sprite.anims.stopOnFrame(sprite.anims.currentAnim.frames[WINDUP_FRAME]);
+  }
+
+  /** O mago tomba: o que flutua em volta dele some junto. */
+  static fall(scene, player) {
+    const { sprite, clones, fourArms, traitLayer } = player;
+    for (const node of [sprite, ...clones.map((c) => c.sprite)]) {
+      scene.tweens.killTweensOf(node.pose ?? node);
+      node.setAngle(0).setScale(node === sprite ? 1 : 0.9);
+      this.play(node, 'fall');
+    }
+    for (const arm of fourArms) {
+      scene.tweens.killTweensOf(arm);
+      scene.tweens.add({ targets: arm.sprite, y: sprite.y + 24, angle: 90, duration: 420, delay: arm.id * 60, ease: 'Bounce.easeOut' });
+    }
+    scene.tweens.add({ targets: traitLayer.gfx, alpha: 0, duration: 400 });
   }
 
   /** Chefes surgem crescendo do chão, em vez de aparecer prontos. */
   static enter(scene, sprite) {
-    sprite.pose = { lean: 0, squash: 0, grow: 0.05, stretch: 0 };
+    sprite.pose = newPose(0.05);
     scene.tweens.add({ targets: sprite.pose, grow: 1, duration: 520, ease: 'Back.easeOut' });
   }
 

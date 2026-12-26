@@ -1,6 +1,6 @@
 import { CHARACTERS_DATA } from '../config/charactersData.js';
 import { BIOMES } from '../config/biomesData.js';
-import { FRAME_COUNT, SHEETS, frameSize } from '../config/spriteSheets.js';
+import { COLUMNS, SHEETS, frameCount, frameSize } from '../config/spriteSheets.js';
 import { ENEMY_TYPES, MINI_BOSS_TEMPLATES, MAIN_BOSS_TEMPLATES, FINAL_BOSS_TEMPLATE, PETS_DATA } from '../config/enemiesData.js';
 
 /** Imagens soltas que o gerador de arte entrega; sem o arquivo, vale o desenho reserva daqui. */
@@ -9,7 +9,9 @@ const IMAGES = [
   'proj_rock', 'proj_fireball', 'proj_icelance', 'proj_thorn', 'proj_chakram', 'proj_void_orb', 'proj_solar_hammer',
   'proj_temporal_needle', 'proj_acid_flask', 'proj_meteor', 'proj_totem', 'enemy_proj_bolt',
   'particle_spark', 'particle_dust', 'decal_splat', 'hazard_crystal', 'hazard_mana_geyser',
-  'biome_column', 'biome_rubble', 'biome_ice', 'biome_mud'
+  'biome_column', 'biome_rubble', 'biome_ice', 'biome_mud',
+  'hero_stone', 'hero_crack', 'hero_ember', 'hero_phoenix', 'hero_crystal', 'hero_snow', 'hero_rod', 'hero_fist', 'hero_roots',
+  'hero_tornado', 'hero_slash', 'hero_eye', 'hero_portal', 'hero_beam', 'hero_shield', 'hero_grenade', 'hero_mist', 'hero_clock', 'lore_page'
 ];
 
 export class AssetManager {
@@ -48,6 +50,7 @@ export class AssetManager {
     for (const biome of BIOMES) {
       scene.load.image(biome.floorKey, `assets/sprites/${biome.floorKey}.png`);
       scene.load.spritesheet(biome.decorKey, `assets/sprites/${biome.decorKey}.png`, { frameWidth: 64, frameHeight: 64 });
+      scene.load.spritesheet(biome.landmarkKey, `assets/sprites/${biome.landmarkKey}.png`, { frameWidth: 192, frameHeight: 192 });
     }
   }
 
@@ -637,14 +640,15 @@ export class AssetManager {
   }
 
   static ensureSheet(scene, key, spec, primaryHexInt, accentHexInt) {
-    if (this.isValidTexture(scene, key, FRAME_COUNT)) return;
+    const frames = frameCount(spec);
+    if (this.isValidTexture(scene, key, frames)) return;
     if (scene.textures.exists(key)) scene.textures.remove(key);
 
     const size = frameSize(spec);
     const fw = spec.box * spec.px;
     const fh = fw;
-    const width = size * FRAME_COUNT;
-    const height = size;
+    const width = size * COLUMNS;
+    const height = size * Math.ceil(frames / COLUMNS);
     const canvasTex = scene.textures.createCanvas(key, width, height);
     const ctx = canvasTex.getContext();
     ctx.clearRect(0, 0, width, height);
@@ -652,10 +656,11 @@ export class AssetManager {
     const primary = `#${primaryHexInt.toString(16).padStart(6, '0')}`;
     const accent = `#${accentHexInt.toString(16).padStart(6, '0')}`;
 
-    for (let f = 0; f < FRAME_COUNT; f++) {
-      const ox = f * size;
+    for (let f = 0; f < frames; f++) {
+      const ox = (f % COLUMNS) * size;
+      const oy = Math.floor(f / COLUMNS) * size;
       const cx = ox + size / 2;
-      const cy = size / 2 + (f % 2 ? -2 : 0);
+      const cy = oy + size / 2 + (f % 2 ? -2 : 0);
       const legShift = f % 2 ? 3 : -3;
 
       // Legs
@@ -687,7 +692,7 @@ export class AssetManager {
       ctx.arc(cx, cy, fw * 0.06, 0, Math.PI * 2);
       ctx.fill();
 
-      canvasTex.add(f, 0, ox, 0, size, size);
+      canvasTex.add(f, 0, ox, oy, size, size);
     }
 
     canvasTex.refresh();

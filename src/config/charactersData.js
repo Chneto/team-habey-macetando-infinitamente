@@ -94,10 +94,10 @@ export const CHARACTERS_DATA = [
     starterSkillId: 'ice_lance',
     starterSkillName: 'Lança de Gelo (Gelo)',
     stats: {
-      hp: 120,
+      hp: 140,
       speedMult: 1.00,
       damageMult: 1.00,
-      armor: 0.05,
+      armor: 0.10,
       knockbackMult: 1.00,
       critChance: 0.20,
       attackSpeedMult: 1.00,
@@ -255,13 +255,13 @@ export const CHARACTERS_DATA = [
     stats: {
       hp: 95,
       speedMult: 1.05,
-      damageMult: 1.00,
+      damageMult: 0.90,
       armor: 0,
       knockbackMult: 1.00,
       critChance: 0.05,
       attackSpeedMult: 1.00,
       areaMult: 1.00,
-      pickupRadiusMult: 1.50,
+      pickupRadiusMult: 1.30,
       regenPerSec: 0,
       luckMult: 1.00,
       cooldownReduction: 0,
@@ -272,7 +272,7 @@ export const CHARACTERS_DATA = [
     innatePassive: {
       id: 'horizon_hunger',
       name: 'Fome do Horizonte',
-      description: 'Todas as gemas de XP concedem +15% de experiência extra e cada 25 gemas coletadas geram uma barreira que bloqueia 1 instância de dano (no máximo uma a cada 6 s).'
+      description: 'Todas as gemas de XP concedem +15% de experiência extra e cada 25 gemas coletadas geram uma barreira que bloqueia 1 instância de dano (no máximo uma a cada 18 s).'
     },
     visualDescription: 'Bruxa astral flutuante cercada por anéis gravitacionais violeta-escuros.'
   },
@@ -332,10 +332,10 @@ export const CHARACTERS_DATA = [
     starterSkillId: 'acid_flask',
     starterSkillName: 'Frasco Ácido (Veneno)',
     stats: {
-      hp: 105,
+      hp: 125,
       speedMult: 1.00,
       damageMult: 1.00,
-      armor: 0,
+      armor: 0.05,
       knockbackMult: 1.00,
       critChance: 0.05,
       attackSpeedMult: 1.00,

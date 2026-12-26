@@ -13,6 +13,7 @@ import Enemy from '../entities/Enemy.js';
 import Boss from '../entities/Boss.js';
 import Pet from '../entities/Pet.js';
 import AnimationSystem from './AnimationSystem.js';
+import { spreadCrowd } from './Crowd.js';
 import saveManager from './SaveManager.js';
 import soundManager from './SoundManager.js';
 import { FINAL_BOSS_SEC } from './RunResult.js';
@@ -171,6 +172,7 @@ export class SpawnSystem {
     // 6. Update Enemies & Contact Damage
     const px = player.sprite.x;
     const py = player.sprite.y;
+    spreadCrowd(this.enemies, px, py, deltaMs);
     for (let i = this.enemies.length - 1; i >= 0; i--) {
       const e = this.enemies[i];
       if (!e || e.isDead || !e.sprite?.active) {
@@ -436,6 +438,7 @@ export class SpawnSystem {
   spawnTreasureChestAtRandom(player) {
     const angle = this.scene.rng.next('baus') * Math.PI * 2;
     const dist = 580 + this.scene.rng.next('baus') * 260;
+    soundManager.playChestSpawn();
     return this.createTreasureChest(
       player.sprite.x + Math.cos(angle) * dist,
       player.sprite.y + Math.sin(angle) * dist
@@ -472,6 +475,7 @@ export class SpawnSystem {
   spawnPetCageAtRandom(player) {
     const angle = this.scene.rng.next('jaulas') * Math.PI * 2;
     const dist = 540 + this.scene.rng.next('jaulas') * 240;
+    soundManager.playRadarPing('cage');
     return this.createPetCage(
       player.sprite.x + Math.cos(angle) * dist,
       player.sprite.y + Math.sin(angle) * dist
@@ -675,6 +679,7 @@ export class SpawnSystem {
     const owned = this.pets.find((p) => p.petData.id === cage.petData.id);
     if (owned) {
       if (owned.levelUp()) {
+        soundManager.playPetLevelUp(owned.level);
         this.scene.uiManager?.showBanner(`${name} subiu para o nível ${owned.level}`, '#10b981');
       } else {
         player.heal(Math.round(player.maxHp * 0.25));

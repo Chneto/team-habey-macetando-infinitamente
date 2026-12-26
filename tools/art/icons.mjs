@@ -1,6 +1,7 @@
 // Ícones de 32×32 da interface. Armas reaproveitam o desenho do próprio projétil;
 // evoluções e fusões são montadas com os ícones da receita, então dá para "ler" do que são feitas.
 import { PROPS } from './props.mjs';
+import { HERO_ICONS, HERO_PROPS } from './hero.mjs';
 import { ICON_ORDER } from '../../src/config/icons.js';
 import { DUAL_FUSIONS, SYNERGY_EVOLUTIONS } from '../../src/config/skillsData.js';
 
@@ -11,7 +12,7 @@ const LEATHER = '#8a4f26';
 const BONE = '#e9e0cf';
 
 const prop = (key, rot = 0, scale = 1) => (g) => {
-  const [w, h, fn] = PROPS[key];
+  const [w, h, fn] = PROPS[key] || HERO_PROPS[key];
   const k = (29 / Math.max(w, h)) * scale;
   g.with({ px: w / 2, py: h / 2, x: 16 - w / 2, y: 16 - h / 2, sx: k, sy: k, rot }, () => fn(g));
 };
@@ -310,7 +311,8 @@ const RECIPES = Object.fromEntries([
 ]);
 
 export const ICONS = ICON_ORDER.map((id) => {
-  const fn = BASE[id] || RECIPES[id];
+  const hero = HERO_ICONS[id];
+  const fn = BASE[id] || RECIPES[id] || (typeof hero === 'function' ? hero : hero && prop(...[hero].flat()));
   if (!fn) throw new Error(`Ícone sem desenho: ${id}`);
   return fn;
 });

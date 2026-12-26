@@ -1,3 +1,5 @@
+import { HERO_ACTIVES, HERO_PASSIVES } from './heroSkills.js';
+
 export const RARITY_TIERS = [
   {
     id: 'common',
@@ -115,7 +117,7 @@ export const ACTIVE_SKILLS = [
     element: 'ice',
     targeting: 'highest_hp',
     icon: '❄️',
-    baseDamage: 40,
+    baseDamage: 46,
     cooldown: 1050,
     projectiles: 2,
     speed: 620,
@@ -211,8 +213,8 @@ export const ACTIVE_SKILLS = [
     element: 'arcane',
     targeting: 'vortex',
     icon: '🔮',
-    baseDamage: 30,
-    cooldown: 1450,
+    baseDamage: 25,
+    cooldown: 1900,
     projectiles: 1,
     speed: 260,
     knockback: -120,
@@ -259,8 +261,8 @@ export const ACTIVE_SKILLS = [
     element: 'poison',
     targeting: 'lob_pool',
     icon: '🧪',
-    baseDamage: 34,
-    cooldown: 1300,
+    baseDamage: 38,
+    cooldown: 1200,
     projectiles: 1,
     speed: 350,
     knockback: 30,
@@ -879,6 +881,8 @@ export function getSkillById(id) {
     PASSIVE_SKILLS.find((s) => s.id === id) ||
     SYNERGY_EVOLUTIONS.find((s) => s.id === id) ||
     DUAL_FUSIONS.find((s) => s.id === id) ||
+    HERO_ACTIVES.find((s) => s.id === id) ||
+    HERO_PASSIVES.find((s) => s.id === id) ||
     null
   );
 }
