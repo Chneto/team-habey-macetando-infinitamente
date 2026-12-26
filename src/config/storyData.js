@@ -171,8 +171,8 @@ export const BOSS_LINES = {
   },
   boss_final_triad: {
     intro: 'Tríade do Eclipse: Três selos quebrados, uma só conta. Fim do turno.',
-    phase2: 'Tríade (Forma II): Chega de aquecimento. Agora o gelo e o raio cobram!',
-    phase3: 'Tríade (Forma III): O vazio engole o relógio! Ninguém sai das 14:00!',
+    phase2: 'Tríade (Forma II): O vazio engole o relógio! Ninguém sai das 14:00!',
+    phase3: 'Tríade (Forma III): Chega de aquecimento. Agora quem cobra é o gelo!',
     defeat: 'Tríade do Eclipse: O selo... voltou? O sol nasceu mesmo sem autorização...'
   }
 };

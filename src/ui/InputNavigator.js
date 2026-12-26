@@ -1,3 +1,4 @@
+import soundManager from '../systems/SoundManager.js';
 import a11yModalManager from './A11yModalManager.js';
 
 const REPEAT_MS = 170;
@@ -66,6 +67,7 @@ class InputNavigator {
     }
     if (best) {
       best.focus();
+      soundManager.playMenuMove();
       best.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     } else if (dy) {
       (screen.querySelector('.grimoire-scroll, .modal-window') || screen).scrollBy({ top: dy * 140 });
