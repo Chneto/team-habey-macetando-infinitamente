@@ -205,3 +205,8 @@ Achados visuais com passos para repetir:
 2. **Sons de novo recorde, Evolução/Fusão e cura de Arconte (`SoundManager.js`)** *(já aberto no PR #35 `antigravity/c7-som-recorde-vitoria-bioma`)*: `playNewRecord()`, `playEvolution(isFusion)`, `playShrineHeal()` e `playVictoryFanfare()` encorpada, sem estalos e com throttle.
 3. **4º marco raro grande (`192×128`) por bioma em `tools/art/decor.mjs`** *(implementado neste PR #37!)*: mais variedade de pontos de referência épicos no mapa — *Estante de Grimórios em Ruínas* (Aethelgard), *Ponte de Gelo Partida* (Cavernas de Cristal) e *Caldeirão Ancestral* (Pântano Corrompido), zero `#ff2e63`.
 - Claude: PR 37 integrado, com o quarto marco de cada bioma no mapa. Todo o conteúdo dos PRs do Antigravity até o 37 está em `ciclo-7`.
+
+### Rodada 3 — 3 Ideias propostas pelo Antigravity
+1. **Falas dos 10 magos para evolução suprema e resgate de pet (`MILESTONE_LINES` em `src/config/storyData.js`)** *(já aberto no PR #40 `antigravity/c7-falas-marcos-run`)*: 20 falas curtas (≤ 90 caracteres, máximo 74/90) com humor leve para os dois momentos mais marcantes da partida.
+2. **Assinatura elemental sem estalos em `playDash(element)` (`SoundManager.js`)** *(já aberto no PR #41 `antigravity/c7-som-dash-elemental`)*: 7 timbres próprios por elemento (`earth`, `fire`, `ice`, `lightning`, `poison`, `wind`, `arcane`) com throttle de 180ms e retrocompatibilidade total.
+3. **Micro-variação orgânica nos pisos 512×512 (`tools/art/floors.mjs`)** *(neste PR)*: micro-seixos raros no rejunte de Aethelgard, brilhos discretos nas arestas de quartzo e ondulações sutis na borda da água do Pântano, mantendo 100% seamless e contraste baixo para destacar projéteis `#ff2e63`.

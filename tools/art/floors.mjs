@@ -63,6 +63,8 @@ function slabs({ base, dark, light, grout, moss, mossAt, cells = 9, seed }) {
     // rachaduras em algumas lajes + entalhe rúnico discreto nas lajes maiores
     if (c.id > 0.62 && Math.abs(noise(x, y, 24, seed + 21) - 0.5) < 0.022) col = mix(col, grout, 0.8);
     if (c.edge > 12 && c.edge < 14.2 && c.id > 0.35 && c.id < 0.7) col = mix(col, grout, 0.32);
+    // micro-seixos claros raros no rejunte para dar textura orgânica sem subir o contraste
+    if (c.edge > 6.5 && c.edge < 9.5 && grain > 0.992) col = mix(col, light, 0.22);
     if (fbm(x, y, 8, seed + 11) > mossAt + 0.07 && grain > 0.35) col = mix(col, moss, 0.5);
     return col;
   };
@@ -90,6 +92,7 @@ export const FLOORS = {
       if (vein < 0.006 && n > 0.42) col = mix(p.vein, p.light, 0.35);
       else if (vein < 0.018 && n > 0.42) col = mix(col, p.vein, 0.34);
       else if (subVein < 0.008 && n > 0.48) col = mix(col, p.light, 0.18);
+      if (k.edge > 2.2 && k.edge < 3.6 && n > 0.52 && grain > 0.92) col = mix(col, p.light, 0.24);
       if (grain > 0.996) col = mix(col, [210, 240, 255], 0.65);
       return col;
     };
@@ -104,6 +107,7 @@ export const FLOORS = {
         const wave = Math.sin(y * 0.55 + noise(x, y, 16, 250) * 9);
         const ripple = Math.sin(x * 0.14 + y * 0.12 + n * 18);
         if (wave > 0.92 && n > 0.69) return p.shine;
+        if (n < 0.676 && ripple > 0.72) return mix(p.water, p.shine, 0.25);
         return mix(p.water, p.dark, n > 0.685 ? (ripple > 0.5 ? 0.1 : 0.25) : 0.6);
       }
       if (n > 0.645) return p.dark;
