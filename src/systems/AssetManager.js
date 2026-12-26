@@ -50,7 +50,7 @@ export class AssetManager {
     for (const biome of BIOMES) {
       scene.load.image(biome.floorKey, `assets/sprites/${biome.floorKey}.png`);
       scene.load.spritesheet(biome.decorKey, `assets/sprites/${biome.decorKey}.png`, { frameWidth: 64, frameHeight: 64 });
-      scene.load.spritesheet(`landmark_${biome.id}`, `assets/sprites/landmark_${biome.id}.png`, { frameWidth: 192, frameHeight: 192 });
+      scene.load.spritesheet(biome.landmarkKey, `assets/sprites/${biome.landmarkKey}.png`, { frameWidth: 192, frameHeight: 192 });
     }
   }
 

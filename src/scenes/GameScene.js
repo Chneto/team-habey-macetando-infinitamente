@@ -156,14 +156,14 @@ export class GameScene extends Phaser.Scene {
   }
 
   /** Cada bioma tem os próprios enfeites de chão, plantas que balançam e clima. */
-  setDecor({ id, decorKey, sway }) {
+  setDecor({ id, decorKey, landmarkKey, sway }) {
     this.plants = [];
     for (const node of this.groundProps) {
       if (!node.texture.key.startsWith('decor_')) continue;
       node.setTexture(decorKey, node.frame.name).setRotation(0);
       if (sway.includes(Number(node.frame.name))) this.plants.push(node);
     }
-    for (const node of this.landmarks) node.setTexture(`landmark_${id}`, node.frame.name);
+    for (const node of this.landmarks) node.setTexture(landmarkKey, node.frame.name);
     for (const [biome, emitter] of Object.entries(this.weather)) {
       emitter.startFollow(this.player.sprite).emitting = biome === id;
     }

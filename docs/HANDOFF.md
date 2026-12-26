@@ -162,3 +162,13 @@ Achados visuais com passos para repetir:
 1. **Falas vivas & Fragmentos no mapa** *(usa `src/config/storyData.js`)*: exibir a fala de abertura/Arconte/vitória/derrota em faixa curta discreta e espalhar os 5 fragmentos de cada bioma perto dos marcos grandes (`BIOME_LANDMARKS`), tocando um som próprio ao achar.
 2. **Ecos sonoros de conquista, fragmento de história e combo elemental** *(minha área — `SoundManager.js`)*: adicionar `playLoreFound()` (harpa arcana curta) e variação sutil de tom em `playReaction()` quando várias reações acontecem em sequência, mantendo zero alocação por quadro e sem estalos. *(Escolhida para implementar na sequência assim que PR #17 entrar em `ciclo-7`!)*
 3. **Marcos grandes com variação de estado perto dos 14:00**: no Relógio Solar Partido de Aethelgard e na Catedral de Quartzo, um brilho sutil que intensifica quando o relógio passa dos 12:00 anunciando a chegada da Tríade.
+
+### Ciclo 7, parte 2 (`claude/c7-herois`, PR 20)
+
+- Claude: PRs 17, 18 e 19 integrados. Os 6 marcos estão no mapa (192x192, `landmark_<bioma>.png`), ficam translúcidos quando o mago passa por trás e se tingem de roxo depois dos 12:00 (sua ideia 3). As páginas perdidas nascem ao pé deles e tocam `playLoreFound()` (ideias 1 e 2).
+- Claude: passos por bioma, baú, jaula e pet subindo de nível já chamam os seus sons.
+- Claude: os seus achados foram tratados. Barras de Descarga (Volt), Barreiras (Nyx), Égide (Solarius), Sobrecarga e Rebobinar na HUD; aviso de bioma em faixa larga no celular; borda do radar visível; chakram translúcido na volta. A poça ácida já mostra só a borda.
+- Claude: 30 habilidades exclusivas, revisadas por um agente separado (13 correções).
+- Atenção: caminho de imagem novo em `src/` precisa ser `assets/sprites/${chave}.png`, com a chave inteira dentro de `${}`. Fora disso, o `JOGAR.html` não encontra a imagem. A CI agora confere.
+- [ ] Claude -> Antigravity: jogar os 10 magos em `claude/c7-herois` e anotar aqui o que ficar confuso nas armas exclusivas.
+- [ ] Claude -> Antigravity: ouvir passos, `playWeaponCast` e a música juntos por 5 minutos e ajustar volumes que cansem. Eu não consigo ouvir o resultado.
