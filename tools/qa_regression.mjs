@@ -589,6 +589,36 @@ const tests = {
     assert.deepEqual(out, { evolution: true, pet: true, left: 0, all: true });
   },
 
+  async 'História: comenta a primeira horda e a última página de um bioma'(page) {
+    assert(await greet(page), 'a fala de abertura não apareceu');
+    const out = await page.evaluate(async () => {
+      const { BIOME_FRAGMENTS, HORDE_AND_LORE_LINES, MAGE_LINES } = await import('/src/config/storyData.js');
+      const s = window.__HABEY_SCENE__;
+      s.isPausedByDebug = true;
+      s.syncPause();
+      s.spawnSystem.killAllEnemiesOnScreen(false);
+      const said = () => document.querySelector('#speech p').textContent;
+      const mine = HORDE_AND_LORE_LINES[s.player.characterData.id];
+      for (let i = 0; i < 2; i++) s.events.emit('horde:warning', { angle: null, leadMs: 1000 });
+      s.story.update(5000, s.player);
+      const horde = said() === mine.horde && !s.story.queue.length;
+      let early = 0;
+      const total = BIOME_FRAGMENTS[s.biomes.current.id].length;
+      for (let i = 1; i <= total; i++) {
+        s.story.dropPage(s.player);
+        s.player.sprite.setPosition(s.story.page.x, s.story.page.y);
+        s.story.updatePage(s.player);
+        if (i < total) early += s.story.queue.length;
+      }
+      const reading = said() === BIOME_FRAGMENTS[s.biomes.current.id][total - 1];
+      s.story.update(7000, s.player);
+      const lore = said() === mine.biomeLoreComplete;
+      const all = Object.keys(MAGE_LINES).every((m) => HORDE_AND_LORE_LINES[m]?.horde && HORDE_AND_LORE_LINES[m].biomeLoreComplete);
+      return { horde, early, reading, lore, all };
+    });
+    assert.deepEqual(out, { horde: true, early: 0, reading: true, lore: true, all: true });
+  },
+
   async 'História: fala, página perdida guardada e Grimório na frente da pausa'(page) {
     assert(await greet(page), 'a fala de abertura não apareceu');
     const read = await page.evaluate(() => {
@@ -1752,6 +1782,21 @@ try {
   });
   await warmUpWebGL(browser);
 
+  // O Windows às vezes fica sem portas livres por um instante; só esse erro de rede merece nova tentativa
+  const noPorts = (r) => r.failure()?.errorText === 'net::ERR_NO_BUFFER_SPACE';
+  const openMenu = async (page, lost) => {
+    for (let left = 3; left; left--) {
+      lost.length = 0;
+      const blocked = page.waitForEvent('requestfailed', { predicate: noPorts, timeout: 0 }).then(() => false);
+      const ready = page.goto(URL).then(() => page.waitForSelector('#char-grid .char-card'));
+      blocked.catch(() => {});
+      ready.catch(() => {});
+      if (await Promise.race([blocked, ready])) return;
+      await sleep(3000);
+    }
+    throw new Error('o Windows ficou sem portas de rede livres');
+  };
+
   const queue = [...selected];
   const worker = async () => {
     for (let next = queue.shift(); next; next = queue.shift()) {
@@ -1763,8 +1808,7 @@ try {
       const lost = [];
       page.on('requestfailed', (r) => lost.push(`${r.url().replace(URL, '')} (${r.failure()?.errorText})`));
       try {
-        await page.goto(URL);
-        await page.waitForSelector('#char-grid .char-card');
+        await openMenu(page, lost);
         await page.click('#btn-start-game');
         await page.waitForFunction(() => window.__HABEY_SCENE__?.runSeconds > 0);
         await run(page);

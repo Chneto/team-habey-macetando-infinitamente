@@ -1,4 +1,4 @@
-import { BIOME_ENTER_LINES, BIOME_FRAGMENTS, BOSS_LINES, ECLIPSE_12M_LINES, MAGE_LINES, MILESTONE_LINES } from '../config/storyData.js';
+import { BIOME_ENTER_LINES, BIOME_FRAGMENTS, BOSS_LINES, ECLIPSE_12M_LINES, HORDE_AND_LORE_LINES, MAGE_LINES, MILESTONE_LINES } from '../config/storyData.js';
 import { ECLIPSE_SEC } from './RunResult.js';
 import saveManager from './SaveManager.js';
 import soundManager from './SoundManager.js';
@@ -82,11 +82,12 @@ export class StorySystem {
     if (line) this.talk([line, this.voiceOf(boss)]);
   }
 
-  /** Comentário do mago, uma vez por partida, na fila. Durante um Arconte ele tem mais com que se preocupar. */
-  remark(moment) {
-    if (this.met.has(moment) || BOSS_LINES[this.scene.spawnSystem.getActiveBoss()?.typeData?.id]) return;
-    this.met.add(moment);
-    this.queue.push([MILESTONE_LINES[this.scene.player.characterData.id][moment]]);
+  /** Comentário do mago, uma vez por partida (ou por `key`), na fila. Durante um Arconte ele tem mais com que se preocupar. */
+  remark(moment, key = moment) {
+    if (this.met.has(key) || BOSS_LINES[this.scene.spawnSystem.getActiveBoss()?.typeData?.id]) return;
+    this.met.add(key);
+    const { id } = this.scene.player.characterData;
+    this.queue.push([MILESTONE_LINES[id][moment] || HORDE_AND_LORE_LINES[id][moment]]);
   }
 
   dropPage(player) {
@@ -101,11 +102,11 @@ export class StorySystem {
     const x = place ? place.x : px + Math.cos(angle) * 460;
     const y = place ? place.y + 34 : py + Math.sin(angle) * 460;
     const sprite = this.scene.add.image(x, y, 'lore_page').setDepth(8);
-    this.page = { x, y, sprite, id: pageId(biomeId, n), text: BIOME_FRAGMENTS[biomeId][n] };
+    this.page = { x, y, sprite, biomeId, id: pageId(biomeId, n), text: BIOME_FRAGMENTS[biomeId][n] };
   }
 
   updatePage(player) {
-    const { x, y, sprite, id, text } = this.page;
+    const { x, y, sprite, biomeId, id, text } = this.page;
     const wave = Math.sin(this.scene.gameTimeMs * 0.004);
     sprite.setY(y + wave * 4).setScale(1 + wave * 0.05);
     const away = Math.hypot(player.sprite.x - x, player.sprite.y - y);
@@ -116,6 +117,7 @@ export class StorySystem {
     soundManager.playLoreFound();
     this.scene.areaFx.ring(x, y, 80, 0xfcd34d, 500);
     this.scene.uiManager?.speak(text);
+    if (BIOME_FRAGMENTS[biomeId].every((_, i) => isPageFound(pageId(biomeId, i)))) this.remark('biomeLoreComplete', `lore_${biomeId}`);
     // No Desafio do Dia todos têm o mesmo caminho, tenham lido a página antes ou não
     if (!this.scene.daily) player.gainXp(Math.round(player.xpToNext * 0.2));
   }

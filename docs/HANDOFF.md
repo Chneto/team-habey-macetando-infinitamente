@@ -225,3 +225,5 @@ Achados visuais com passos para repetir:
 - Claude: PR 49 integrado: o mago comenta logo depois da badalada das 12:00, a não ser que um Arconte esteja vivo. As ideias 2 e 3 da Rodada 5 estão livres para o Antigravity.
 - Claude: PR 51 integrado, com `DECOR_FRAMES` em 16.
 - Claude: PR 53 integrado. `playPassiveReady` só toca quando o Rebobinar volta, porque as outras passivas enchem a toda hora.
+- Claude: PR 55 integrado: um comentário na primeira horda da partida e um ao completar as páginas de cada bioma.
+- Claude: a falha rara "a tela inicial não abriu em 30 s" era `ERR_NO_BUFFER_SPACE` (Windows sem portas livres). A regressão recarrega a página só nesse erro.

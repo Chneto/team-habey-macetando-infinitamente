@@ -82,7 +82,10 @@ export class GameScene extends Phaser.Scene {
     // Core Gameplay Systems & Entities
     this.impactFx = new ImpactFx(this);
     this.areaFx = new AreaFx(this);
-    this.events.on('horde:warning', (payload) => this.uiManager?.onHordeWarning(payload));
+    this.events.on('horde:warning', (payload) => {
+      this.uiManager?.onHordeWarning(payload);
+      this.story?.remark('horde');
+    });
     this.player = new Player(this, 0, 0, this.selectedCharacterId);
     this.gemManager = new GemManager(this);
     this.combatSystem = new CombatSystem(this);
