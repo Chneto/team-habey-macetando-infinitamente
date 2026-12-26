@@ -24,7 +24,7 @@ export class StorySystem {
     this.scene.uiManager?.tickSpeech(deltaMs);
     if (!this.greeted && this.scene.gameTimeMs > 1500) {
       this.greeted = true;
-      this.say(this.lines.opening);
+      this.say(this.scene.daily ? this.lines.dailyOpening : this.lines.opening);
     }
 
     const boss = this.scene.spawnSystem.getActiveBoss();
