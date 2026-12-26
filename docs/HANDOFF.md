@@ -195,3 +195,12 @@ Achados visuais com passos para repetir:
 - Claude: PR 31 integrado, com `DECOR_FRAMES` em 14.
 - Claude: PR 34 integrado. A fala de cada bioma entra na fila de `StorySystem`: espera a anterior acabar e não interrompe chefe. A regressão agora diz quais arquivos não carregaram quando um teste falha.
 - Claude: PR 35 integrado. `playEvolution` estava definido duas vezes em `SoundManager` (tirei o antigo) e o lint agora acusa isso. O fim da partida toca um som só: vitória, recorde ou derrota. `playShrineHeal` toca logo depois do acorde do Arconte derrotado.
+
+### Revisão visual & console (`ciclo-7` em `16e39d1`, Antigravity)
+- **Desktop (`1280x720`) e Mobile (`390x844`)**: **0 erros de console e 0 exceções**.
+- Os novos enfeites 12 e 13 (`Bandeira Rasgada da Academia`, `Pilha de Livros Petrificados`, etc.) já aparecem no mapa com leitura limpa e contraste calmo; borda translúcida do radar, balão de fala do mago e HUD mobile sem sobreposições.
+
+### Rodada seguinte — 3 Ideias propostas pelo Antigravity
+1. **Falas dos 10 magos ao entrar nas Cavernas de Cristal e no Pântano (`BIOME_ENTER_LINES` em `src/config/storyData.js`)** *(já integrado no PR #36!)*: 20 falas curtas (≤ 90 caracteres, máximo 74/90) com humor leve para reagir à troca de bioma.
+2. **Sons de novo recorde, Evolução/Fusão e cura de Arconte (`SoundManager.js`)** *(já aberto no PR #35 `antigravity/c7-som-recorde-vitoria-bioma`)*: `playNewRecord()`, `playEvolution(isFusion)`, `playShrineHeal()` e `playVictoryFanfare()` encorpada, sem estalos e com throttle.
+3. **4º marco raro grande (`192×128`) por bioma em `tools/art/decor.mjs`** *(implementado neste PR #37!)*: mais variedade de pontos de referência épicos no mapa — *Estante de Grimórios em Ruínas* (Aethelgard), *Ponte de Gelo Partida* (Cavernas de Cristal) e *Caldeirão Ancestral* (Pântano Corrompido), zero `#ff2e63`.

@@ -281,6 +281,28 @@ export const BIOME_LANDMARKS = {
       g.dot(55, 90, '!#c9b072', 3.4);
       tuft(g, 34, 62, '#567438', 6, 10);
       tuft(g, 74, 104, '#4c6932', 7, 11);
+    },
+    // 4. Estante de Grimórios em Ruínas
+    (g) => {
+      g.ell(64, 106, 50, 14, '#2b2630', { line: false });
+      g.poly([[22, 108], [24, 28], [104, 28], [106, 108]], '#706658', { bevel: 6 });
+      g.poly([[30, 102], [32, 36], [96, 36], [98, 102]], '#38303b', { line: false });
+      // Prateleiras de pedra
+      for (const y of [56, 78]) {
+        g.poly([[28, y], [100, y], [100, y + 5], [28, y + 5]], '#847968', { bevel: 2 });
+      }
+      // Lombadas de grimórios antigos (tons calmos: roxo, ocre, cinza-azulado)
+      for (const [x, h, col] of [[36, 16, '#645480'], [44, 14, '#8c7a52'], [52, 17, '#58687a'], [64, 15, '#7a6856'], [74, 16, '#62527d'], [86, 14, '#8a7854']]) {
+        g.poly([[x, 56], [x, 56 - h], [x + 6, 56 - h], [x + 6, 56]], col, { bevel: 1 });
+      }
+      for (const [x, h, col] of [[38, 16, '#58687a'], [48, 14, '#645480'], [60, 17, '#8c7a52'], [72, 15, '#5b6e5c'], [82, 16, '#7a6856']]) {
+        g.poly([[x, 78], [x, 78 - h], [x + 7, 78 - h], [x + 7, 78]], col, { bevel: 1 });
+      }
+      // Tomo aberto brilhando suavemente na base
+      g.poly([[48, 96], [64, 92], [80, 96], [78, 102], [50, 102]], '#c9bfa6', { bevel: 2 });
+      g.halo(64, 94, 16, '#9b82d6', 0.16);
+      tuft(g, 28, 30, '#567438', 6, 10);
+      tuft(g, 96, 108, '#4c6932', 6, 11);
     }
   ],
   crystal: [
@@ -317,6 +339,23 @@ export const BIOME_LANDMARKS = {
       g.halo(64, 52, 34, '#6ec8f0', 0.18);
       crystalSpike(g, 34, 106, 7, 26, '#7ecbf0', -0.22);
       crystalSpike(g, 94, 106, 7, 24, '#7ecbf0', 0.24);
+    },
+    // 4. Ponte de Gelo Partida
+    (g) => {
+      g.ell(64, 96, 54, 18, '#1b2640', { line: false });
+      g.ell(64, 96, 42, 12, '#2d4b73', { line: false });
+      // Pilar esquerdo e metade da ponte
+      g.poly([[12, 98], [16, 60], [54, 48], [58, 60], [34, 72], [32, 98]], '#527da8', { bevel: 5 });
+      g.line(18, 62, 52, 51, '!#d4f3ff', 1.8);
+      // Pilar direito e metade partida
+      g.poly([[116, 98], [112, 60], [74, 52], [70, 62], [94, 72], [96, 98]], '#497199', { bevel: 5 });
+      g.line(76, 55, 110, 62, '!#d4f3ff', 1.8);
+      // Estalactites de gelo penduradas diretamente sob a ponte e névoa fria no vão
+      crystalSpike(g, 48, 61, 4, 12, '#8cd6f7', 3.14);
+      crystalSpike(g, 80, 63, 4, 11, '#8cd6f7', 3.14);
+      g.halo(64, 80, 22, '#72c8f5', 0.16);
+      stone(g, 22, 102, 14, 8, '#3a4868');
+      stone(g, 106, 102, 14, 8, '#3a4868');
     }
   ],
   swamp: [
@@ -362,6 +401,26 @@ export const BIOME_LANDMARKS = {
       g.ell(36, 98, 9, 4, '#567c32');
       g.ell(94, 96, 8, 3.6, '#4d702c');
       tuft(g, 24, 94, '#4e702a', 6, 15);
+    },
+    // 4. Caldeirão Ancestral do Pântano
+    (g) => {
+      g.ell(64, 98, 52, 18, '#1e281a', { line: false });
+      g.ell(64, 96, 44, 14, '#293d2b', { line: false });
+      // Corpo do caldeirão antigo de ferro e pedra
+      g.ell(64, 72, 34, 28, '#414a44');
+      g.ell(64, 52, 32, 12, '#535e56');
+      g.ell(64, 52, 24, 8, '#3d6630', { line: false });
+      // Caldo luminoso suave + bolhas (zero #ff2e63)
+      g.ell(64, 52, 18, 5.5, '#6ca83b', { line: false });
+      g.dot(56, 48, '!#c9f07a', 3.4);
+      g.dot(70, 44, '!#b8e86b', 2.8);
+      g.dot(63, 36, '!#d8f58a', 2.2);
+      g.halo(64, 46, 26, '#88c948', 0.18);
+      // Alças laterais e musgo na base
+      g.ring(30, 66, 6, 8, 2.2, '#5a665e');
+      g.ring(98, 66, 6, 8, 2.2, '#5a665e');
+      tuft(g, 34, 100, '#4e702a', 6, 13);
+      tuft(g, 92, 98, '#5a7c32', 5, 11);
     }
   ]
 };
