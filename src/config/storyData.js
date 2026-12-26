@@ -368,6 +368,13 @@ export const ARCHON_AND_PACK_LINES = {
   }
 };
 
+export const EPILOGUE_LINES = {
+  dawn: 'O relógio destravou às 14:01. A Academia mandou um parabéns por carta simples.',
+  aethelgard: 'Em Aethelgard, os sinos voltaram a bater — e o Reitor liberou a vaga do Petrus.',
+  crystal: 'Nas Cavernas de Cristal, o verão descongelou a entrada sem derreter o charme.',
+  swamp: 'No Pântano, a lama acalmou e os vaga-lumes iluminam o laboratório do Alchemius.'
+};
+
 export default {
   STORY_OVERVIEW,
   MAGE_LINES,
@@ -377,5 +384,6 @@ export default {
   MILESTONE_LINES,
   ECLIPSE_12M_LINES,
   HORDE_AND_LORE_LINES,
-  ARCHON_AND_PACK_LINES
+  ARCHON_AND_PACK_LINES,
+  EPILOGUE_LINES
 };
