@@ -6,7 +6,7 @@
 export const BIOME_SEC = 280;
 
 /** Desenhos em cada folha decor_<bioma>; `sway` diz quais são plantas e balançam. */
-export const DECOR_FRAMES = 14;
+export const DECOR_FRAMES = 16;
 
 export const BIOMES = [
   {
