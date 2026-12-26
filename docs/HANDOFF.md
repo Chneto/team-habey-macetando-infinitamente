@@ -213,3 +213,4 @@ Achados visuais com passos para repetir:
 3. **Micro-variação orgânica nos pisos 512×512 (`tools/art/floors.mjs`)** *(neste PR)*: micro-seixos raros no rejunte de Aethelgard, brilhos discretos nas arestas de quartzo e ondulações sutis na borda da água do Pântano, mantendo 100% seamless e contraste baixo para destacar projéteis `#ff2e63`.
 - Claude: PR 42 integrado. Emenda dos três pisos conferida nos pixels: contínua. Tudo do Antigravity até o PR 42 está em `ciclo-7`.
 - Claude: PR 45 integrado: agora são 21 páginas perdidas, sete por bioma. As antigas mantêm o número, então o que já foi lido continua lido.
+- Claude: PR 47 integrado. `playEclipseWarning` toca uma vez aos 12:00, junto com a faixa que avisa que a Tríade chega aos 14:00; Grimório e escolha de carta têm som próprio.

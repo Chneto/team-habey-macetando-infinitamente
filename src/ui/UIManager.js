@@ -242,7 +242,7 @@ export class UIManager {
     const pauseGrimoireBtn = document.getElementById('btn-pause-grimoire');
     if (pauseGrimoireBtn) {
       pauseGrimoireBtn.onclick = () => {
-        soundManager.playButtonClick();
+        soundManager.playGrimoireOpen();
         this.renderGrimoire();
         a11yModalManager.open('grimoire-modal', pauseGrimoireBtn);
       };
@@ -971,7 +971,9 @@ export class UIManager {
       return;
     }
 
-    if (choice.choiceType === 'evolution' || choice.choiceType === 'fusion') {
+    const isUltimate = choice.choiceType === 'evolution' || choice.choiceType === 'fusion';
+    if (!isUltimate) soundManager.playCardSelect();
+    if (isUltimate) {
       player.applyEvolutionOrFusion(choice.data);
     } else if (choice.choiceType === 'active') {
       player.addOrUpgradeActiveSkill(choice.id, choice.rarity.levelJump);

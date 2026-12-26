@@ -469,6 +469,32 @@ class SoundManager {
     });
   }
 
+  playGrimoireOpen() {
+    const now = performance.now();
+    if (now - (this.lastGrimoireSoundTime || 0) < 300) return;
+    this.lastGrimoireSoundTime = now;
+    this.playTone({ freq: 392.0, endFreq: 440.0, duration: 0.14, type: 'sine', volume: 0.065, attack: 0.015 });
+    this.playTone({ freq: 587.33, endFreq: 659.25, duration: 0.18, type: 'triangle', volume: 0.055, delay: 0.05, attack: 0.015 });
+  }
+
+  playEclipseWarning() {
+    const now = performance.now();
+    if (now - (this.lastEclipseWarnTime || 0) < 1500) return;
+    this.lastEclipseWarnTime = now;
+    // Badalada grave e mística anunciando o minuto 12:00 (Tríade se aproxima)
+    this.playTone({ freq: 146.83, endFreq: 138.59, duration: 0.72, type: 'sine', volume: 0.13, attack: 0.025 });
+    this.playTone({ freq: 220.0, endFreq: 207.65, duration: 0.56, type: 'triangle', volume: 0.085, delay: 0.04, attack: 0.02 });
+    this.playTone({ freq: 440.0, endFreq: 415.3, duration: 0.42, type: 'sine', volume: 0.05, delay: 0.1, attack: 0.02 });
+  }
+
+  playCardSelect() {
+    const now = performance.now();
+    if (now - (this.lastCardSelectTime || 0) < 120) return;
+    this.lastCardSelectTime = now;
+    this.playTone({ freq: 587.33, endFreq: 659.25, duration: 0.09, type: 'sine', volume: 0.085, attack: 0.008 });
+    this.playTone({ freq: 880.0, endFreq: 1046.5, duration: 0.11, type: 'triangle', volume: 0.065, delay: 0.035, attack: 0.008 });
+  }
+
   playBossPhaseShift() {
     this.playTone({ freq: 110, endFreq: 220, duration: 0.35, type: 'sawtooth', volume: 0.14, attack: 0.015 });
     this.playTone({ freq: 220, endFreq: 82.41, duration: 0.5, type: 'triangle', volume: 0.12, delay: 0.18, attack: 0.015 });

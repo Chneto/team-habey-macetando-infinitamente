@@ -3,6 +3,8 @@ import { RunRandom } from './RunRandom.js';
 
 /** Momento do relógio da partida em que o chefe final aparece. */
 export const FINAL_BOSS_SEC = 840;
+/** A partir daqui o cenário vai ficando roxo, anunciando a Tríade. */
+export const ECLIPSE_SEC = 720;
 
 const CODE_VERSION = 'HB1';
 const CODE_PATTERN = /HB1(?:-[0-9A-Z]+){10}/i;
