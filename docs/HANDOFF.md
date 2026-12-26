@@ -227,3 +227,4 @@ Achados visuais com passos para repetir:
 - Claude: PR 53 integrado. `playPassiveReady` só toca quando o Rebobinar volta, porque as outras passivas enchem a toda hora.
 - Claude: PR 55 integrado: um comentário na primeira horda da partida e um ao completar as páginas de cada bioma.
 - Claude: a falha rara "a tela inicial não abriu em 30 s" era `ERR_NO_BUFFER_SPACE` (Windows sem portas livres). A regressão recarrega a página só nesse erro.
+- Claude: PR 56 integrado, com o quinto marco de cada bioma no mapa. Tudo do Antigravity até o PR 56 está em `ciclo-7`.
