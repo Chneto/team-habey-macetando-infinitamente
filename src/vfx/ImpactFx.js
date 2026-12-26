@@ -1,7 +1,9 @@
 import { ANIMS } from '../config/spriteSheets.js';
+import { LAYER } from '../config/layers.js';
 import saveManager from '../systems/SaveManager.js';
 
 const MAX_CORPSES = 36;
+const SPARKS_PER_TICK = 26; // faíscas a cada 100 ms, somando todos os golpes
 const reducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
 /**
@@ -14,7 +16,7 @@ export class ImpactFx {
     this.corpses = [];
     this.nextCorpse = 0;
     const emitter = (texture, depth, config) => scene.add.particles(0, 0, texture, { emitting: false, ...config }).setDepth(depth);
-    this.sparks = emitter('particle_spark', 17, {
+    this.sparks = emitter('particle_spark', LAYER.spark, {
       speed: { min: 70, max: 230 },
       scale: { start: 0.85, end: 0 },
       rotate: { min: 0, max: 180 },
@@ -45,8 +47,16 @@ export class ImpactFx {
 
   burst(x, y, color = 0xffffff, count = 5) {
     if (this.strength < 0.1) return;
+    const tick = Math.floor(this.scene.gameTimeMs / 100);
+    if (tick !== this.sparkTick) {
+      this.sparkTick = tick;
+      this.sparksLeft = SPARKS_PER_TICK * this.scene.areaFx.calm;
+    }
+    const amount = Math.min(this.sparksLeft, Math.ceil(count * this.strength));
+    if (amount < 1) return;
+    this.sparksLeft -= amount;
     this.sparks.setParticleTint(color);
-    this.sparks.explode(Math.ceil(count * this.strength), x, y);
+    this.sparks.explode(Math.floor(amount), x, y);
   }
 
   puff(x, y, count = 2) {
@@ -76,8 +86,7 @@ export class ImpactFx {
     this.scene.tweens.killTweensOf(body);
     body
       .setTexture(sprite.texture.key, ANIMS.hurt.from)
-      .setPosition(x, y).setScale(scale).setFlipX(flipX).setAngle(0).setAlpha(1).setVisible(true).setTintFill(0xffffff);
-    this.scene.time.delayedCall(50, () => body.setTint(0xb9a6c9));
+      .setPosition(x, y).setScale(scale).setFlipX(flipX).setAngle(0).setAlpha(1).setVisible(true).setTint(0xb9a6c9);
     this.scene.tweens.add({
       targets: body,
       x: x + away * push,
@@ -101,7 +110,7 @@ export class ImpactFx {
     }
     this.puff(x, y + 20 * enemy.baseScale, big ? 12 : 2);
     if (big) {
-      this.shake(360, 0.009);
+      this.shake(240, 0.005);
       for (const delay of [0, 170, 340]) {
         this.scene.time.delayedCall(delay, () => this.burst(x + (delay - 170) * 0.2, y - 10, enemy.baseTint || 0xffffff, 22));
       }
