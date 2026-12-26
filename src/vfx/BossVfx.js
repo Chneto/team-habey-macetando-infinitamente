@@ -130,7 +130,8 @@ export class BossVfx {
   }
 
   handleBossPhase({ bossId, phase = 2, formId }) {
-    soundManager.playBossPhaseShift();
+    if (formId) soundManager.playTriadFormShift(phase);
+    else soundManager.playBossPhaseShift();
     const boss = this.scene.spawnSystem?.getActiveBoss();
     const bx = boss?.sprite?.x ?? this.scene.player?.sprite?.x ?? 0;
     const by = boss?.sprite?.y ?? this.scene.player?.sprite?.y ?? 0;

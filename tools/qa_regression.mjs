@@ -1046,6 +1046,25 @@ const tests = {
     assert.equal(await page.evaluate(() => Boolean(window.__HABEY_SCENE__.daily)), true, 'jogar novamente deve repetir o Desafio');
   },
 
+  async 'Som: Arconte derrotado e troca de forma da Tríade têm som próprio'(page) {
+    const out = await page.evaluate(async () => {
+      const { soundManager } = await import('/src/systems/SoundManager.js');
+      const s = window.__HABEY_SCENE__;
+      s.isPausedByDebug = true;
+      s.syncPause();
+      const played = [];
+      for (const name of ['playBossDefeated', 'playTriadFormShift', 'playBossPhaseShift']) soundManager[name] = () => played.push(name);
+      s.spawnSystem.killAllEnemiesOnScreen(false);
+      s.spawnSystem.spawnMainBossNow('boss_malakor_ash_titan');
+      const boss = s.spawnSystem.enemies.find((e) => e.isBoss);
+      s.events.emit('boss:phase', { bossId: boss.typeData.id, phase: 2 });
+      s.spawnSystem.onEnemyKilled(boss);
+      s.events.emit('boss:phase', { bossId: 'boss_final_triad', phase: 2, formId: 'boss_malakor_ash_titan' });
+      return played;
+    });
+    assert.deepEqual(out, ['playBossPhaseShift', 'playBossDefeated', 'playTriadFormShift']);
+  },
+
   async 'Chefe final passa por três formas e derrotá-lo vence a partida'(page) {
     await page.evaluate(() => {
       const s = window.__HABEY_SCENE__;

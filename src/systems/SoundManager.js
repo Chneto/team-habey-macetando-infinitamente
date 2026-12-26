@@ -364,8 +364,33 @@ class SoundManager {
   }
 
   playBossPhaseShift() {
-    this.playTone({ freq: 110, endFreq: 220, duration: 0.35, type: 'sawtooth', volume: 0.18 });
-    this.playTone({ freq: 220, endFreq: 82.41, duration: 0.5, type: 'square', volume: 0.14, delay: 0.18 });
+    this.playTone({ freq: 110, endFreq: 220, duration: 0.35, type: 'sawtooth', volume: 0.14, attack: 0.015 });
+    this.playTone({ freq: 220, endFreq: 82.41, duration: 0.5, type: 'triangle', volume: 0.12, delay: 0.18, attack: 0.015 });
+  }
+
+  playBossDefeated() {
+    // Acorde triunfal curto ao derrubar um Arconte (separado da fanfarra final)
+    const notes = [392.0, 493.88, 587.33, 783.99];
+    notes.forEach((freq, idx) => {
+      this.playTone({ freq, endFreq: freq * 1.01, duration: 0.24, type: 'triangle', volume: 0.12, delay: idx * 0.075, attack: 0.012 });
+    });
+    this.playTone({ freq: 196.0, endFreq: 196.0, duration: 0.45, type: 'sine', volume: 0.1, delay: 0.02, attack: 0.02 });
+  }
+
+  playTriadFormShift(phase = 2) {
+    const base = phase >= 3 ? 146.83 : 123.47;
+    this.playTone({ freq: base * 0.5, endFreq: base * 0.45, duration: 0.52, type: 'sine', volume: 0.13, attack: 0.02 });
+    [1, 1.25, 1.5, 2].forEach((mult, idx) => {
+      this.playTone({
+        freq: base * mult,
+        endFreq: base * mult * 1.04,
+        duration: 0.26,
+        type: 'triangle',
+        volume: 0.09,
+        delay: 0.08 + idx * 0.07,
+        attack: 0.014
+      });
+    });
   }
 
   playBossTelegraph() {
