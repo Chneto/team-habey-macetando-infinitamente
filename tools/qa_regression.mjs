@@ -1140,7 +1140,9 @@ const tests = {
   },
 
   async 'Som: Grimório, carta e o aviso único do Eclipse aos 12:00'(page) {
+    assert(await greet(page), 'a fala de abertura não apareceu');
     const out = await page.evaluate(async () => {
+      const { ECLIPSE_12M_LINES, MAGE_LINES } = await import('/src/config/storyData.js');
       const { soundManager } = await import('/src/systems/SoundManager.js');
       const s = window.__HABEY_SCENE__;
       s.isPausedByDebug = true;
@@ -1153,12 +1155,15 @@ const tests = {
       s.runSeconds = 720;
       s.story.update(16, s.player);
       s.story.update(16, s.player);
+      s.story.update(5000, s.player);
+      const spoke = document.querySelector('#speech p').textContent === ECLIPSE_12M_LINES[s.player.characterData.id];
+      const all = Object.keys(MAGE_LINES).every((m) => ECLIPSE_12M_LINES[m]);
       s.queueLevelUp();
       s.uiManager.selectLevelUpCard(s.uiManager.currentChoices.find((c) => c.choiceType === 'active' || c.choiceType === 'passive'));
       document.getElementById('btn-pause-grimoire').click();
-      return { early, played };
+      return { early, spoke, all, played };
     });
-    assert.deepEqual(out, { early: 0, played: ['playEclipseWarning', 'playCardSelect', 'playGrimoireOpen'] });
+    assert.deepEqual(out, { early: 0, spoke: true, all: true, played: ['playEclipseWarning', 'playCardSelect', 'playGrimoireOpen'] });
   },
 
   async 'Som: Arconte derrotado e troca de forma da Tríade têm som próprio'(page) {

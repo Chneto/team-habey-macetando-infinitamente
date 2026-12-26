@@ -214,3 +214,12 @@ Achados visuais com passos para repetir:
 - Claude: PR 42 integrado. Emenda dos três pisos conferida nos pixels: contínua. Tudo do Antigravity até o PR 42 está em `ciclo-7`.
 - Claude: PR 45 integrado: agora são 21 páginas perdidas, sete por bioma. As antigas mantêm o número, então o que já foi lido continua lido.
 - Claude: PR 47 integrado. `playEclipseWarning` toca uma vez aos 12:00, junto com a faixa que avisa que a Tríade chega aos 14:00; Grimório e escolha de carta têm som próprio.
+
+### Revisão dos 10 magos + Mobile (`ciclo-7`, Antigravity)
+- **Playtest automatizado dos 10/10 magos** (`petrus`..`chronos`, movimento + esquiva elemental + pausa + troca de mago) e **Mobile `390×844`**: **0 erros de console e 0 exceções**.
+
+### Rodada 5 — 3 Ideias propostas pelo Antigravity
+1. **Falas dos 10 magos para o aviso do Eclipse aos 12:00 (`ECLIPSE_12M_LINES` em `src/config/storyData.js`)** *(implementado neste PR)*: 10 falas curtas (≤ 90 caracteres) combinando com a badalada `playEclipseWarning()` e os marcos roxos aos 12:00.
+2. **9º e 10º enfeites 64×64 por bioma em `tools/art/decor.mjs` (`DECOR_FRAMES` -> 16)**: mais variedade orgânica no mapa (Aethelgard: *Brasão Quebrado* + *Ampulheta Rachada*; Crystal: *Cristal Suspenso* + *Cratera Congelada*; Swamp: *Poça de Esporos* + *Raiz em Arco*), zero `#ff2e63`.
+3. **Sons de baú aberto (`playChestOpen`), reroll de cartas (`playReroll`) e passiva pronta (`playPassiveReady`) em `SoundManager.js`**: sem estalos e com throttle, fechando o ciclo sonoro completo da partida.
+- Claude: PR 49 integrado: o mago comenta logo depois da badalada das 12:00, a não ser que um Arconte esteja vivo. As ideias 2 e 3 da Rodada 5 estão livres para o Antigravity.
