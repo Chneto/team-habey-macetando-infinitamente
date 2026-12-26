@@ -17,7 +17,7 @@ import RunRandom from '../systems/RunRandom.js';
 import StorySystem from '../systems/StorySystem.js';
 import BiomeSystem from '../systems/BiomeSystem.js';
 import { DECOR_FRAMES } from '../config/biomesData.js';
-import { computeScore, getDailyChallenge, getTodayKey } from '../systems/RunResult.js';
+import { computeScore, ECLIPSE_SEC, FINAL_BOSS_SEC, getDailyChallenge, getTodayKey } from '../systems/RunResult.js';
 
 const LOOK_AHEAD = 60;
 const FALL_MS = 1000;
@@ -249,7 +249,7 @@ export class GameScene extends Phaser.Scene {
     }
 
     // Marcos: quem passa por trás aparece através deles; o Eclipse os tinge quando a Tríade se aproxima
-    const omen = Phaser.Math.Clamp((this.runSeconds - 720) / 120, 0, 1);
+    const omen = Phaser.Math.Clamp((this.runSeconds - ECLIPSE_SEC) / (FINAL_BOSS_SEC - ECLIPSE_SEC), 0, 1);
     const pulse = omen * (0.7 + 0.3 * Math.sin(this.gameTimeMs * 0.003));
     const tint = Phaser.Display.Color.GetColor(255 - 75 * pulse, 255 - 120 * pulse, 255);
     for (const node of this.landmarks) {

@@ -66,7 +66,7 @@ export class MenuScene extends Phaser.Scene {
     const grimoireModal = document.getElementById('grimoire-modal');
     if (openGrimoireBtn && grimoireModal) {
       openGrimoireBtn.onclick = () => {
-        soundManager.playButtonClick();
+        soundManager.playGrimoireOpen();
         uiManager.renderGrimoire();
         a11yModalManager.open(grimoireModal, openGrimoireBtn);
       };

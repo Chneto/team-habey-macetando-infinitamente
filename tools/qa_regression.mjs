@@ -1139,6 +1139,28 @@ const tests = {
     assert.deepEqual(out, ['playVictoryFanfare', 'playNewRecord', 'playBossSpawn', 'playEvolution', 'playEvolution:fusao']);
   },
 
+  async 'Som: Grimório, carta e o aviso único do Eclipse aos 12:00'(page) {
+    const out = await page.evaluate(async () => {
+      const { soundManager } = await import('/src/systems/SoundManager.js');
+      const s = window.__HABEY_SCENE__;
+      s.isPausedByDebug = true;
+      s.syncPause();
+      const played = [];
+      for (const name of ['playGrimoireOpen', 'playEclipseWarning', 'playCardSelect']) soundManager[name] = () => played.push(name);
+      s.runSeconds = 719;
+      s.story.update(16, s.player);
+      const early = played.length;
+      s.runSeconds = 720;
+      s.story.update(16, s.player);
+      s.story.update(16, s.player);
+      s.queueLevelUp();
+      s.uiManager.selectLevelUpCard(s.uiManager.currentChoices.find((c) => c.choiceType === 'active' || c.choiceType === 'passive'));
+      document.getElementById('btn-pause-grimoire').click();
+      return { early, played };
+    });
+    assert.deepEqual(out, { early: 0, played: ['playEclipseWarning', 'playCardSelect', 'playGrimoireOpen'] });
+  },
+
   async 'Som: Arconte derrotado e troca de forma da Tríade têm som próprio'(page) {
     const out = await page.evaluate(async () => {
       const { soundManager } = await import('/src/systems/SoundManager.js');

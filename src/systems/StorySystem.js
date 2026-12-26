@@ -1,4 +1,5 @@
 import { BIOME_ENTER_LINES, BIOME_FRAGMENTS, BOSS_LINES, MAGE_LINES, MILESTONE_LINES } from '../config/storyData.js';
+import { ECLIPSE_SEC } from './RunResult.js';
 import saveManager from './SaveManager.js';
 import soundManager from './SoundManager.js';
 
@@ -38,6 +39,13 @@ export class StorySystem {
         const taunt = [BOSS_LINES[id][moment], this.voiceOf(boss)];
         if (moment === 'intro') this.talk(taunt, [this.lines.bosses[id]]);
         else this.talk(taunt);
+      }
+    }
+    if (this.scene.runSeconds >= ECLIPSE_SEC && !this.met.has('eclipse')) {
+      this.met.add('eclipse');
+      if (!this.scene.spawnSystem.finalBossSpawned) {
+        soundManager.playEclipseWarning();
+        this.scene.uiManager?.showBanner('O Eclipse avança: a Tríade chega aos 14:00', '#c4a1ff', { important: true });
       }
     }
     const biomeId = this.scene.biomes.current.id;
