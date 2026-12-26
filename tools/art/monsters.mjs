@@ -1,5 +1,5 @@
 // Inimigos comuns (caixa 64), chefes (caixa 96) e companheiros (caixa 48), todos virados para a direita.
-import { arm, cape, glowEyes, legs, robe, staff, torso } from './mages.mjs';
+import { arm, cape, glowEyes, legs, robe, staff, swing, torso } from './mages.mjs';
 const TAU = Math.PI * 2;
 
 // ------------------------------------------------------------------ inimigos
@@ -25,7 +25,7 @@ const goblin = (g, p) => {
       g.dot(40.5, 28.8, '!#fff3cf', 0.9);
       glowEyes(g, 34.5, 22.5, '#ffe14a', 5);
       const h = p.hand;
-      g.with({ rot: p.cast < 0 ? -1.3 : p.cast > 0 ? 0.4 : -0.35, px: h[0], py: h[1] }, () => {
+      g.with({ rot: swing(p, -0.35, -2, 0.4) + p.down * 0.8, px: h[0], py: h[1] }, () => {
         g.poly([[h[0] + 1, h[1] - 1.8], [h[0] + 12, h[1] - 0.5], [h[0] + 1, h[1] + 1.8]], '#c9d2da', { bevel: 1.5 });
         g.cap(h[0] - 2, h[1], h[0] + 1, h[1], 1.3, 1.3, '#6b4426');
       });
@@ -37,12 +37,13 @@ const goblin = (g, p) => {
 const skeleton = (g, p) => {
   const bone = '#dcd3bd';
   const back = '#a89d88';
+  if (p.down > 0.5) return bones(g, p, bone, back);
   for (const side of [-1, 1]) {
     const s = p.sw * side;
     const lift = p.walk ? Math.max(0, p.cw * side) * 4.5 : 0;
-    const fx = p.walk ? 32 + s * 7.5 : 32 + side * 4.5;
+    const fx = p.walk ? 32 + s * 8 : 32 + side * (4.5 + p.step);
     const m = side < 0 ? back : bone;
-    const knee = [(32 + side * 2.5 + fx) / 2 + 1.5, 50 - lift * 0.4];
+    const knee = [(32 + side * 2.5 + fx) / 2 + 1.5 + Math.max(0, p.bob) * 0.7, 50 - lift * 0.4];
     g.cap(32 + side * 2.5, 45 + p.bob, ...knee, 1.2, 1.1, m);
     g.dot(...knee, m, 1.7);
     g.cap(...knee, fx, 55 - lift, 1.1, 1, m);
@@ -68,7 +69,7 @@ const skeleton = (g, p) => {
     g.halo(37, 20, 7, '#4fd0ff', 0.32);
     g.poly([[26, 15], [29, 10], [40, 10], [42, 15], [34, 13.5]], '#7b6a58', { bevel: 2 });
     const h = p.hand;
-    g.with({ rot: p.cast < 0 ? -1.1 : p.cast > 0 ? 1.1 : 0.35 + p.sw * 0.1, px: h[0], py: h[1] }, () => {
+    g.with({ rot: swing(p, 0.35 + p.sw * 0.1, -1.1, 1.15) + p.down, px: h[0], py: h[1] }, () => {
       g.poly([[h[0] - 1.8, h[1] - 3], [h[0] - 1.6, h[1] - 19], [h[0] + 0.4, h[1] - 23], [h[0] + 2.2, h[1] - 19], [h[0] + 1.8, h[1] - 3]], '#b6c2cc', { bevel: 1.5 });
       g.cap(h[0] - 4, h[1] - 2.5, h[0] + 4, h[1] - 2.5, 1.1, 1.1, '#8a5a2a');
     });
@@ -81,24 +82,47 @@ const skeleton = (g, p) => {
   });
 };
 
+/** O esqueleto desmontado: ossos no chão, o crânio rola para a frente. */
+function bones(g, p, bone, back) {
+  const drop = (1 - p.down) * 26; // no ar no terceiro quadro, no chão no último
+  g.poly([[14, 57], [18, 52 - drop * 0.4], [27, 50 - drop * 0.5], [35, 53 - drop * 0.3], [38, 57]], '#6b2433', { bevel: 3 });
+  for (const [x, y, a, m] of [[15, 55, 0.2, back], [22, 52, -0.5, bone], [44, 56, -0.1, bone], [31, 54, 0.7, back], [40, 53, 0.35, back]]) {
+    const [dx, dy] = [Math.cos(a) * 5, Math.sin(a) * 5];
+    const by = y - drop * (0.3 + (x % 3) * 0.3);
+    g.cap(x - dx, by - dy, x + dx, by + dy, 1.2, 1.2, m);
+    for (const s of [-1, 1]) g.dot(x + dx * s, by + dy * s, m, 1.7);
+  }
+  for (let i = 0; i < 3; i++) g.ring(27 + i * 4, 53 - drop * 0.8, 3, 5, 1.3, bone, { from: Math.PI * 0.9, to: Math.PI * 2 });
+  g.ell(13, 52 - drop * 0.3, 6.6, 5, '#6b4a2a');
+  g.ring(13, 52 - drop * 0.3, 6, 4.4, 1.5, '#8f9aa3');
+  g.line(39, 57, 58, 55 - drop * 0.6, '#b6c2cc', 2.6);
+  g.with({ rot: 0.5 + p.down * 1.1, px: 47, py: 48 - drop, y: -drop }, () => {
+    g.ell(47, 48, 8.2, 7.6, bone);
+    g.poly([[44, 53], [54, 52], [53, 57], [46, 57]], bone, { bevel: 2 });
+    g.ell(48, 49.5, 2.2, 2.4, '#1a1020', { line: false });
+    g.ell(53, 49.3, 1.8, 2.3, '#1a1020', { line: false });
+  });
+}
+
 /** Colosso de rochas soltas; serve de inimigo e de chefe de magma. */
 function rockGiant(g, p, { rock, dark, lava, crown = false }) {
   const step = (side) => (p.walk ? Math.max(0, p.cw * side) * 4 : 0);
   for (const side of [-1, 1]) {
-    const x = 32 + side * 7.5 + p.sw * side * 4;
+    const x = 32 + side * (7.5 + p.down * 5) + p.sw * side * 4;
     const l = step(side);
-    g.cap(32 + side * 6, 44 + p.bob, x, 53 - l, 4.4, 5, side < 0 ? dark : rock);
+    g.cap(32 + side * (6 + p.down * 5), 44 + p.bob + p.down * 6, x, 53 - l, 4.4, 5, side < 0 ? dark : rock);
     g.poly([[x - 6, 57.5 - l], [x - 5, 51 - l], [x + 5, 51 - l], [x + 7.5, 57.5 - l]], side < 0 ? dark : rock, { bevel: 3 });
   }
-  torso(g, p, () => {
-    const up = p.cast < 0 ? -20 : p.cast > 0 ? 8 * p.cast : 0;
+  const heap = p.down ** 1.5; // as peças se soltam e viram um monte
+  torso(g, { ...p, bob: p.bob + heap * 12 }, () => {
+    const up = swing(p, 0, -20, 8);
     const fist = (x, y, m) => {
       g.poly([[x - 7, y - 4], [x - 2, y - 7.5], [x + 5, y - 6.5], [x + 7.5, y], [x + 4, y + 6.5], [x - 4, y + 6.5], [x - 7.5, y + 2]], m, { bevel: 4 });
       g.line(x - 4, y + 1, x + 3, y - 2, `!${lava}`, 1.1);
     };
-    const bx = 13 + p.sw * 3;
+    const bx = 13 + p.sw * 3 - heap * 5;
     g.cap(18, 30, bx, 42 + up * 0.5, 4.5, 4, dark);
-    fist(bx, 46 + up * 0.6 - p.sw, dark);
+    fist(bx, 46 + up * 0.6 - p.sw - heap * 9, dark);
     g.poly([[13, 25], [22, 17], [42, 16], [52, 24], [50, 37], [42, 46], [24, 46], [15, 37]], rock, { bevel: 8 });
     // fissuras incandescentes
     for (const [a, b, c, d] of [[24, 24, 30, 30], [30, 30, 28, 38], [30, 30, 39, 32], [39, 32, 44, 27], [39, 32, 41, 41]]) g.line(a, b, c, d, `!${lava}`, 1.5);
@@ -106,13 +130,15 @@ function rockGiant(g, p, { rock, dark, lava, crown = false }) {
     g.halo(33, 31, 17, lava, 0.3);
     g.poly([[13, 27], [15, 17], [25, 16], [26, 25]], rock, { bevel: 4 });
     g.poly([[41, 24], [42, 15], [52, 17], [54, 27]], rock, { bevel: 4 });
-    g.poly([[28, 20], [28, 10], [34, 6], [43, 9], [44, 19], [37, 22]], rock, { bevel: 4 });
-    if (crown) g.flame(35.5, 9, 7.5, 14, p.ph);
-    glowEyes(g, 35, 14.5, lava, 4.8);
-    g.line(35, 18.6, 41, 18.4, `!${lava}`, 1.1);
-    const fx = 50 + (p.cast > 0 ? 3 * p.cast : -p.sw * 3);
+    g.with({ rot: heap * 1.3, px: 36, py: 15, x: heap * 17, y: heap * 15 }, () => {
+      g.poly([[28, 20], [28, 10], [34, 6], [43, 9], [44, 19], [37, 22]], rock, { bevel: 4 });
+      if (crown && heap < 0.5) g.flame(35.5, 9, 7.5 * (1 - heap), 14 * (1 - heap), p.ph);
+      if (p.down < 1) glowEyes(g, 35, 14.5, lava, 4.8);
+      g.line(35, 18.6, 41, 18.4, `!${lava}`, 1.1);
+    });
+    const fx = 50 + Math.max(0, p.cast) * 5 - p.sw * 3 + heap * 6;
     g.cap(47, 30, fx, 41 + up, 5, 4.4, rock);
-    fist(fx + 1, 45 + up + p.sw, rock);
+    fist(fx + 1, 45 + up + p.sw - heap * 8, rock);
   });
 }
 const golem = (g, p) => rockGiant(g, p, { rock: '#7a6c66', dark: '#524745', lava: '#ff7a1f' });
@@ -132,7 +158,7 @@ const cultist = (g, p) => {
     // três olhos
     for (const [x, y] of [[33, 25], [38.6, 25], [36, 19.6]]) g.ell(x, y, 1.5, 1.1, '!#ff3d5e', { line: false });
     g.halo(36, 23, 9, '#ff3d5e', 0.36);
-    staff(g, p.hand, p.cast < 0 ? -0.7 : p.cast > 0 ? 0.5 * p.cast : 0.08, '#5a4632', (x, y) => {
+    staff(g, p.hand, p.tilt, '#5a4632', (x, y) => {
       g.ell(x, y - 3, 4.2, 4, '#dcd3bd');
       g.poly([[x - 2, y], [x + 3, y], [x + 2.4, y + 2.4], [x - 1.4, y + 2.4]], '#dcd3bd', { bevel: 1 });
       g.dot(x - 0.6, y - 2.6, '!#c77dff', 1.2);
@@ -150,14 +176,14 @@ const stalker = (g, p) => {
   const a = p.ph * TAU;
   const y = 40 + (run ? Math.sin(a * 1) * 2.2 : p.bob);
   const leg = (x, phase, m) => {
-    const s = run ? Math.sin(a + phase) * 8 : 0;
+    const s = run ? Math.sin(a + phase) * 8 : (x < 32 ? swing(p, 0, 4, -8) : swing(p, 0, -3, 9)) * (p.down ? 0 : 1);
     const l = run ? Math.max(0, Math.cos(a + phase)) * 5 : 0;
     g.cap(x, y + 3, x + s * 0.4 - 2, y + 10 - l * 0.5, 3, 1.9, m);
     g.cap(x + s * 0.4 - 2, y + 10 - l * 0.5, x + s, 56 - l, 1.9, 1.4, m, { line: false });
     g.ell(x + s + 1.5, 56.6 - l, 2.6, 1.3, m);
   };
-  const pounce = p.cast < 0 ? 0.2 : p.cast > 0 ? -0.22 : p.hurt ? 0.25 : 0;
-  g.with({ rot: pounce, px: 32, py: 48 }, () => {
+  const pounce = swing(p, -p.lean * 0.8, 0.2, -0.24);
+  g.with({ rot: pounce, px: 32, py: 48, x: swing(p, 0, -4, 5), y: swing(p, 0, 2, -4) }, () => {
     leg(21, 2.4, dark);
     leg(43, 0.6, dark);
     g.chain([[17, y - 1], [10, y - 5 + p.wave * 2], [5, y - 11 + p.wave * 3], [2, y - 9 + p.wave * 4]], 2.6, 0.8, hide);
@@ -166,7 +192,7 @@ const stalker = (g, p) => {
     g.poly([[19, y + 4], [44, y + 4], [38, y + 7], [24, y + 7]], '#7d93d8', { bevel: 2, line: false });
     for (let i = 0; i < 5; i++) {
       const x = 17 + i * 6;
-      const h = 8 + Math.sin(i * 1.3) * 2 + (p.cast ? 3 : 0);
+      const h = 8 + Math.sin(i * 1.3) * 2 + Math.abs(p.cast) * 3;
       g.poly([[x - 2.6, y - 6], [x - 3.6, y - 7 - h], [x + 2.8, y - 7]], '#ffd23d', { bevel: 1.5 });
     }
     leg(18, 0, hide);
@@ -175,7 +201,7 @@ const stalker = (g, p) => {
     g.poly([[43, y - 9], [41, y - 18], [47, y - 12]], dark, { bevel: 1.5 });
     g.ell(47.5, y - 6, 7, 6.2, hide);
     g.poly([[49, y - 9], [61, y - 4.5], [60, y - 1.5], [50, y - 1]], hide, { bevel: 2 });
-    g.poly([[49, y - 0.5], [58, y - 0.5], [55, y + (p.cast ? 4 : 1.8)], [49, y + 2]], dark, { bevel: 1 });
+    g.poly([[49, y - 0.5], [58, y - 0.5], [55, y + 1.8 + Math.abs(p.cast) * 2.6], [49, y + 2]], dark, { bevel: 1 });
     for (const x of [53, 56]) g.poly([[x, y - 1.4], [x + 1.6, y - 1.4], [x + 0.8, y + 1.2]], '!#ffffff', { line: false });
     g.poly([[46, y - 11], [47, y - 20], [51, y - 10]], hide, { bevel: 1.5 });
     glowEyes(g, 50.5, y - 7, '#fff08a', 0.6);
@@ -198,7 +224,7 @@ const assassin = (g, p) => {
       g.cap(x, y - 3, x, y + 3, 1.2, 1.2, '#8a6a3a');
     });
     arm(g, [26, 33], p.off, '#2f2742', '#4a3f63', 2.3);
-    katar(p.off, p.cast ? 0.2 : 2.5);
+    katar(p.off, swing(p, 2.5, 3, 2.8));
     g.poly([[25, 30], [40, 30], [38, 43], [27, 43]], '#3a3052', { bevel: 4 });
     g.line(27, 31, 38, 41, '#d42a3c', 1.7);
     g.cap(26.5, 42, 38.5, 42, 1.3, 1.3, '#d42a3c');
@@ -211,7 +237,7 @@ const assassin = (g, p) => {
     g.cap(33, 25.4, 40, 25, 1.3, 1.1, '#1a0d14', { line: false });
     for (const x of [34, 38.6]) g.poly([[x - 0.9, 26.5], [x, 22.6], [x + 0.9, 26.5]], '!#fff3cf', { line: false });
     arm(g, [39, 33], p.hand, '#3a3052', '#4a3f63', 2.3);
-    katar(p.hand, p.cast < 0 ? -1.2 : p.cast > 0 ? 0 : 0.2 + p.sw * 0.2);
+    katar(p.hand, swing(p, 0.2 + p.sw * 0.2 + p.down, -1.7, 0.05));
   });
 };
 
@@ -220,12 +246,21 @@ export const ENEMIES = {
   enemy_cultist: cultist, enemy_stalker: stalker, enemy_assassin: assassin
 };
 
+/** Jeito de cair de cada um (tabela FALL em mages.mjs); quem não está aqui cai de costas. */
+export const FALLS = {
+  enemy_skeleton: 'crumble', enemy_golem: 'crumble', enemy_stalker: 'flip',
+  boss_magma_colossus: 'crumble', boss_frost_warden: 'slump', boss_plague_alchemist: 'slump',
+  boss_malakor: 'slump', boss_kryos: 'sink', boss_vorath: 'implode', boss_triad: 'implode'
+};
+
 // ------------------------------------------------------------------ chefes (caixa 96, pés em y = 88)
 
 /** Usa um desenho da caixa 64 na caixa 96. */
 const big = (draw) => (g, p) => g.with({ sx: 1.42, sy: 1.42, px: 0, py: 0, x: 2.5, y: 7 }, () => draw(g, p));
 
-const frostWarden = big((g, p) => {
+const frostWarden = big((g, pose) => {
+  // a alabarda é comprida: no golpe a mão fica mais perto do corpo
+  const p = { ...pose, hand: [pose.hand[0] - Math.max(0, pose.cast) * 11, pose.hand[1]] };
   cape(g, p, '#1f4f8a', { len: 57, w: 12, tatter: 3 });
   legs(g, p, '#5f8fc0', '#3f6ea5', 4);
   torso(g, p, () => {
@@ -242,7 +277,7 @@ const frostWarden = big((g, p) => {
     g.poly([[29, 18], [42, 18], [41, 25], [36, 30], [30, 27]], '#12233f', { bevel: 2, bias: -0.2 });
     glowEyes(g, 33.5, 21.5, '#b8f4ff', 4.8);
     for (const [x, h] of [[26, 7], [30, 11], [34.5, 14], [39, 10], [42, 6]]) g.poly([[x - 2.2, 15], [x, 15 - h], [x + 2.2, 15]], '#d5f4ff', { bevel: 1.5 });
-    g.with({ rot: p.cast < 0 ? -0.9 : p.cast > 0 ? 0.95 * p.cast : 0.12 + p.sw * 0.06, px: p.hand[0], py: p.hand[1] }, () => {
+    g.with({ rot: p.tilt + 0.05, px: p.hand[0], py: p.hand[1] }, () => {
       const [x, y] = p.hand;
       g.cap(x, y - 26, x, y + 15, 1.4, 1.4, '#3a4f78');
       g.poly([[x, y - 28], [x + 5, y - 33], [x + 12, y - 25], [x + 9, y - 15], [x + 1, y - 18]], '#c4efff', { bevel: 3 });
@@ -285,7 +320,7 @@ const plagueAlchemist = big((g, p) => {
     g.poly([[24, 14], [20, 5], [30, 10]], '#8a7a4a', { bevel: 1.5 });
     // incensário balançando
     const [x, y] = p.hand;
-    const s = p.cast > 0 ? 9 : p.cast < 0 ? -8 : p.wave * 3;
+    const s = swing(p, p.wave * 3, -8, 10);
     g.line(x, y, x + 3 + s, y + 11, '#c79a3a', 1);
     g.ell(x + 3 + s, y + 13, 4, 3.6, '#c79a3a');
     g.dot(x + 3 + s, y + 13, '!#c8ff3d', 1.8);
@@ -302,14 +337,14 @@ function wing(g, x, y, dir, flap, bone, skin, span = 40) {
   g.poly([[x, y - 3], f[0], mid(f[0], f[1], 0.28), f[1], mid(f[1], f[2], 0.28), f[2], mid(f[2], f[3], 0.28), f[3], [x, y + 9]], skin, { bevel: 5 });
   for (const t of f) g.cap(x, y, ...t, 1.7, 0.6, bone, { line: false });
 }
-const flapOf = (p) => (p.cast < 0 ? 0.45 : p.cast > 0 ? -0.3 : Math.sin(p.ph * TAU) * (p.walk ? 0.24 : 0.12));
+const flapOf = (p) => (p.down ? -0.5 * p.down : swing(p, Math.sin(p.ph * TAU) * (p.walk ? 0.24 : 0.12), 0.5, -0.35));
 
 const malakor = (g, p) => {
   const f = flapOf(p);
   g.halo(48, 40, 44, '#ff4a14', 0.16);
   g.with({ y: p.bob }, () => {
-    wing(g, 38, 40, -1, f, '#3a1a1a', '#a52a14', 40);
-    wing(g, 58, 40, 1, f, '#3a1a1a', '#8a2010', 36);
+    wing(g, 38, 40, -1, f, '#3a1a1a', '#a52a14', 40 - p.down * 12);
+    wing(g, 58, 40, 1, f, '#3a1a1a', '#8a2010', 36 - p.down * 14);
   });
   for (const side of [-1, 1]) {
     const lift = p.walk ? Math.max(0, p.cw * side) * 6 : 0;
@@ -320,7 +355,7 @@ const malakor = (g, p) => {
   }
   g.with({ y: p.bob, rot: p.lean * 0.7, px: 48, py: 64 }, () => {
     g.poly([[37, 58], [60, 58], [62, 74 + p.wave], [54, 70], [49, 79 + p.wave], [43, 70], [35, 75 - p.wave]], '#7a1a12', { bevel: 4 });
-    arm(g, [34, 41], p.cast ? [27, 54] : [28 + p.sw * 3, 60], '#3d2a2e', '#5a3a36', 5);
+    arm(g, [34, 41], [swing(p, 28 + p.sw * 3, 33, 23), swing(p, 60, 52, 54)], '#3d2a2e', '#5a3a36', 5);
     g.poly([[30, 36], [66, 36], [62, 50], [58, 62], [39, 62], [34, 50]], '#4a3236', { bevel: 9 });
     for (const [a, b, c, d] of [[40, 42, 47, 48], [47, 48, 56, 43], [47, 48, 47, 58], [47, 53, 41, 57], [47, 53, 54, 57]]) g.line(a, b, c, d, '!#ff7a1f', 1.6);
     g.dot(47.5, 48, '!#fff0b0', 3);
@@ -337,8 +372,8 @@ const malakor = (g, p) => {
     glowEyes(g, 49, 26, '#ffd23d', 5.6);
     g.poly([[48, 31], [57, 30.5], [55, 35], [50, 35]], '!#ff7a1f', { line: false });
     for (const x of [50, 53, 55.6]) g.line(x, 30.6, x, 32.6, '#2f1f24', 1);
-    const h = p.cast < 0 ? [60, 38] : p.cast > 0 ? [66 + p.cast * 4, 50] : [66 - p.sw * 3, 56];
-    g.with({ rot: p.cast < 0 ? -0.5 : p.cast > 0 ? 1.25 * p.cast : 0.16, px: h[0], py: h[1] }, () => {
+    const h = [swing(p, 66 - p.sw * 3, 58, 62), swing(p, 56, 36, 50) - p.down * 6];
+    g.with({ rot: swing(p, 0.16, -0.6, 0.95), px: h[0], py: h[1] }, () => {
       const [x, y] = h;
       g.cap(x, y - 34, x, y + 26, 1.7, 1.7, '#3a1a1a');
       g.poly([[x - 5, y - 33], [x, y - 53], [x + 5, y - 33], [x, y - 28]], '#ffb347', { bevel: 3 });
@@ -370,7 +405,7 @@ const vorath = (g, p) => {
       const s = Math.sin(p.ph * TAU + i) * 3 - p.flow * 0.5;
       g.poly([[x - 4, 56], [x + 5, 56], [x + 3 + s, 74], [x + s * 1.6, 88 - (i % 2) * 6], [x - 3 + s * 0.6, 73]], i % 2 ? '#3a1f66' : '#2a154d', { bevel: 3 });
     }
-    arm(g, [36, 42], p.cast ? [22, 38] : [27, 57 + p.wave], '#3a1f66', '#b79ad9', 3.6);
+    arm(g, [36, 42], [swing(p, 27, 32, 20), swing(p, 57 + p.wave, 46, 36)], '#3a1f66', '#b79ad9', 3.6);
     g.poly([[33, 36], [63, 36], [60, 52], [64, 62], [32, 62], [36, 52]], '#4a2a80', { bevel: 7 });
     g.poly([[43, 38], [54, 38], [51, 60], [46, 60]], '#1a0c30', { bevel: 2 });
     for (let i = 0; i < 3; i++) g.dot(48.5, 43 + i * 6, '!#e6b8ff', 1.5 - i * 0.2);
@@ -380,8 +415,8 @@ const vorath = (g, p) => {
     g.ell(50, 27, 6.6, 8.4, '#08030f', { bias: -0.4 });
     glowEyes(g, 47.5, 27, '#f0c8ff', 5);
     for (const [x, h] of [[40, 11], [45, 15], [50, 19], [55, 15], [59, 10]]) g.poly([[x - 2, 18], [x, 18 - h], [x + 2, 18]], '#d9b45a', { bevel: 1.2 });
-    const h = p.cast < 0 ? [60, 34] : p.cast > 0 ? [70, 42] : [66, 54 + p.wave];
-    g.with({ rot: p.cast < 0 ? -0.4 : p.cast > 0 ? 0.5 * p.cast : 0.1, px: h[0], py: h[1] }, () => {
+    const h = [swing(p, 66, 58, 73), swing(p, 54 + p.wave, 33, 42)];
+    g.with({ rot: swing(p, 0.1, -0.5, 0.55), px: h[0], py: h[1] }, () => {
       const [x, yy] = h;
       g.cap(x, yy - 22, x, yy + 24, 1.5, 1.2, '#d9b45a');
       const r = 5.4 + Math.max(0, p.cast) * 3;
@@ -420,7 +455,7 @@ const kryos = (g, p) => {
       g.poly([[x - 3, 49 - i * 0.8], [x - 5, 36 - i * 1.4], [x + 4, 47 - i]], '#d5f4ff', { bevel: 1.6 });
     }
     // pescoço e cabeça
-    const r = p.cast < 0 ? [-6, -4] : p.cast > 0 ? [7, 6] : [p.wave, 0];
+    const r = [swing(p, p.wave, -8, 8) + p.down * 8, swing(p, 0, -6, 7) + p.down * 30];
     const hx = 68 + r[0];
     const hy = 28 + r[1];
     g.chain([[58, 52], [64 + r[0] * 0.4, 44], [hx - 3, hy + 6]], 9, 6.4, ice);
@@ -428,13 +463,13 @@ const kryos = (g, p) => {
     g.chain([[hx - 5, hy - 4], [hx - 14, hy - 12], [hx - 17, hy - 22]], 3.2, 0.8, '#eafaff');
     g.chain([[hx, hy - 6], [hx - 6, hy - 16], [hx - 6, hy - 26]], 3.2, 0.8, '#ffffff');
     g.ell(hx, hy, 9, 8, ice);
-    const jaw = p.cast > 0 ? 7 : p.cast < 0 ? 3 : 1;
+    const jaw = swing(p, 1 + p.down * 3, 3, 7);
     g.poly([[hx, hy + 3], [hx + 17, hy + 4 + jaw], [hx + 14, hy + 8 + jaw], [hx - 2, hy + 8]], dark, { bevel: 2 });
     g.poly([[hx + 1, hy - 6], [hx + 14, hy - 3], [hx + 21, hy + 1], [hx + 19, hy + 5], [hx + 2, hy + 5]], ice, { bevel: 3 });
     for (let i = 0; i < 4; i++) g.poly([[hx + 6 + i * 3.6, hy + 4], [hx + 8.6 + i * 3.6, hy + 4], [hx + 7.3 + i * 3.6, hy + 7.6]], '!#ffffff', { line: false });
     glowEyes(g, hx + 5, hy - 1.6, '#fff6b0', 0.8);
-    if (p.cast > 0) {
-      g.poly([[hx + 14, hy + 6], [hx + 32, hy - 1], [hx + 34, hy + 16], [hx + 16, hy + 10]], '!#c4f3ff', { line: false });
+    if (p.cast > 0.5) {
+      g.poly([[hx + 14, hy + 6], [hx + 28, hy], [hx + 30, hy + 15], [hx + 16, hy + 10]], '!#c4f3ff', { line: false });
       g.halo(hx + 22, hy + 7, 16, '#8fe9ff', 0.5);
     }
   });
@@ -462,7 +497,7 @@ const triad = (g, p) => {
     }
     // três pares de mãos
     for (const [s, k] of [[-1, 0], [-1, 1], [1, 0], [1, 1]]) {
-      const lift = p.cast < 0 ? -14 : p.cast > 0 ? 6 : Math.sin(orbit + k + s) * 2;
+      const lift = swing(p, Math.sin(orbit + k + s) * 2, -16, 8);
       arm(g, [48 + s * 13, 42 + k * 7], [48 + s * (30 - k * 4), 36 + k * 18 + lift], '#2a2038', '#e8d9b8', 3);
     }
     g.poly([[30, 38], [66, 38], [62, 52], [66, 62], [30, 62], [34, 52]], '#2a2038', { bevel: 7 });
@@ -484,7 +519,7 @@ const triad = (g, p) => {
     mask(48, 25, '#7a4ac0', '#ffd6ff', 9);
     [['#ff7a1f', '#fff0b0'], ['#5fd0ff', '#ffffff'], ['#b14dff', '#ffd6ff']].forEach(([c, core], i) => {
       const a = orbit / 3 + (i * TAU) / 3 - 0.5;
-      const R = p.cast > 0 ? 40 : 35;
+      const R = swing(p, 35, 24, 41);
       const [x, yy] = [48 + Math.cos(a) * R, 46 + Math.sin(a) * R * 0.55];
       g.dot(x, yy, `!${c}`, 4.6);
       g.dot(x - 0.8, yy - 0.8, `!${core}`, 2.2);
@@ -627,4 +662,11 @@ const jelly = (g, p) => {
   });
 };
 
-export const PETS = { pet_fairy: fairy, pet_wolf: wolf, pet_golem: petGolem, pet_owl: owl, pet_imp: imp, pet_drake: drake, pet_jelly: jelly };
+/** Bichinhos atacam com o corpo todo: encolhem para trás e saltam para a frente. */
+const lunge = (draw) => (g, p) =>
+  g.with({ x: swing(p, 0, -4, 3.5), y: swing(p, 0, 0, -2.5), rot: swing(p, 0, -0.14, 0.12), sx: swing(p, 1, 0.9, 1.07), sy: swing(p, 1, 0.92, 0.97), px: 24, py: 40 }, () => draw(g, p));
+
+export const PETS = Object.fromEntries(
+  Object.entries({ pet_fairy: fairy, pet_wolf: wolf, pet_golem: petGolem, pet_owl: owl, pet_imp: imp, pet_drake: drake, pet_jelly: jelly })
+    .map(([key, draw]) => [key, lunge(draw)])
+);

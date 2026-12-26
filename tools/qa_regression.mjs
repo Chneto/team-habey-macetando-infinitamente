@@ -958,6 +958,144 @@ const tests = {
     assert.equal(r.bossSize, 48);
   },
 
+  async 'Esquiva apertada cedo demais fica guardada por um instante'(page) {
+    const r = await page.evaluate(() => {
+      const s = window.__HABEY_SCENE__;
+      s.isPausedByDebug = true;
+      s.syncPause();
+      const p = s.player;
+      const right = { x: 1, y: 0 };
+      let now = s.gameTimeMs + 5000;
+      const run = (ms) => {
+        for (let t = 0; t < ms; t += 10) p.update((now += 10), 10, right);
+      };
+      p.maxDashCharges = p.dashCharges = 3;
+      const first = p.tryDash(now);
+      const pose = p.sprite.anims.currentAnim.key;
+      run(150);
+      const early = p.tryDash(now);
+      run(100);
+      const chained = [p.isDashing, p.dashCharges];
+      run(400);
+      const once = p.dashCharges;
+      p.dashCharges = 0;
+      p.dashRechargeProgress = 0;
+      p.tryDash(now);
+      run(200);
+      p.dashCharges = 1;
+      run(100);
+      return { first, pose, early, chained, once, expired: p.isDashing };
+    });
+    assert.equal(r.first, true);
+    assert.match(r.pose, /_dash$/, 'a esquiva deve usar a pose própria');
+    assert.equal(r.early, false);
+    assert.deepEqual(r.chained, [true, 1], 'o comando guardado deve sair ao fim da primeira esquiva');
+    assert.equal(r.once, 1, 'o comando guardado vale uma vez só');
+    assert.equal(r.expired, false, 'depois de 140 ms o comando perde a validade');
+  },
+
+  async 'Horda abre espaço sem chegar antes nem depois ao mago'(page) {
+    const r = await page.evaluate(async () => {
+      const { spreadCrowd } = await import('/src/systems/Crowd.js');
+      const { ENEMY_TYPES } = await import('/src/config/enemiesData.js');
+      const s = window.__HABEY_SCENE__;
+      s.isPausedByDebug = true;
+      s.syncPause();
+      const sp = s.spawnSystem;
+      for (const e of [...sp.enemies]) e.destroy();
+      sp.enemies.length = 0;
+      const { x: px, y: py } = s.player.sprite;
+      const golem = ENEMY_TYPES.find((e) => e.id === 'stone_golem');
+      for (let i = 0; i < 12; i++) sp.spawnEnemyAt(px + 600 + (i % 3), py + (i % 4), golem);
+      const foes = sp.enemies;
+      const far = () => foes.reduce((sum, e) => sum + Math.hypot(e.sprite.x - px, e.sprite.y - py), 0) / foes.length;
+      const gap = () =>
+        foes.reduce((sum, a) => sum + Math.min(...foes.filter((b) => b !== a).map((b) => Math.hypot(a.sprite.x - b.sprite.x, a.sprite.y - b.sprite.y))), 0) / foes.length;
+      const before = { far: far(), gap: gap() };
+      let now = s.gameTimeMs;
+      for (let t = 0; t < 3000; t += 20) {
+        now += 20;
+        spreadCrowd(foes, px, py, 20);
+        for (const e of foes) {
+          e.update(now, 20, s.player);
+          e.sprite.x += e.sprite.body.velocity.x * 0.02;
+          e.sprite.y += e.sprite.body.velocity.y * 0.02;
+        }
+      }
+      const walked = before.far - far();
+      const after = gap();
+      const expected = foes[0].baseSpeed * 3;
+      while (foes.length < 220) sp.spawnEnemyAt(px + 300, py, golem);
+      const start = performance.now();
+      for (let i = 0; i < 100; i++) spreadCrowd(foes, px, py, 16);
+      return { before: before.gap, after, walked, expected, cost: (performance.now() - start) / 100 };
+    });
+    assert(r.before < 3 && r.after > 10, `distância ao vizinho mais próximo foi de ${r.before} para ${r.after}`);
+    assert(Math.abs(r.walked / r.expected - 1) < 0.04, `andaram ${r.walked} de ${r.expected}`);
+    assert(r.cost < 3, `220 inimigos no mesmo ponto custam ${r.cost} ms`);
+  },
+
+  async 'Cada um cai do seu jeito, e o mago cai antes da tela de fim'(page) {
+    const r = await page.evaluate(async () => {
+      const { SHEETS, frameCount, frameSize } = await import('/src/config/spriteSheets.js');
+      const s = window.__HABEY_SCENE__;
+      const sheet = (key, spec) => {
+        const { width, height } = s.textures.get(key).source[0];
+        const anims = Object.entries(spec.anims).map(([n, a]) => [n, s.anims.get(`${key}_${n}`)?.frames.length === a.count]);
+        return { width, enough: (width * height) / frameSize(spec) ** 2 >= frameCount(spec), missing: anims.filter(([, ok]) => !ok) };
+      };
+      const sheets = [
+        sheet('char_petrus', SHEETS.mage), sheet('enemy_golem', SHEETS.enemy), sheet('boss_triad', SHEETS.boss), sheet('pet_wolf', SHEETS.pet)
+      ];
+      const foe = s.spawnSystem.spawnEnemyAt(s.player.sprite.x + 300, s.player.sprite.y);
+      s.spawnSystem.onEnemyKilled(foe);
+      const corpse = s.impactFx.corpses[0].anims.currentAnim.key;
+      const p = s.player;
+      p.isGodMode = false;
+      p.barrierCharges = p.fairyShieldHp = p.armor = p.invincibleUntil = 0;
+      p.takeDamage(1e7);
+      return { sheets, corpse, over: s.isGameOver, mage: p.sprite.anims.currentAnim.key };
+    });
+    for (const { width, enough, missing } of r.sheets) {
+      assert(width <= 4096 && enough, 'folha larga demais ou sem quadros');
+      assert.deepEqual(missing, [], 'toda animação da folha deve existir no jogo');
+    }
+    assert.match(r.corpse, /^enemy_\w+_fall$/);
+    assert.equal(r.over, true);
+    assert.equal(r.mage, 'char_petrus_fall');
+    assert.equal(await isHidden(page, 'gameover-modal'), true, 'a tela de fim espera a queda');
+    await page.waitForFunction(() => !document.getElementById('gameover-modal').classList.contains('hidden'), null, { timeout: 15000 });
+    const last = await page.evaluate(() => {
+      const { currentFrame, currentAnim, isPlaying } = window.__HABEY_SCENE__.player.sprite.anims;
+      return [currentFrame.index, currentAnim.frames.length, isPlaying];
+    });
+    assert.deepEqual(last, [5, 5, false], 'o mago termina deitado, no último quadro');
+  },
+
+  async 'Câmera olha para onde o mago anda, igual em 30 e 120 quadros por segundo'(page) {
+    const look = () =>
+      page.evaluate(() => {
+        const s = window.__HABEY_SCENE__;
+        s.isPausedByDebug = true;
+        s.syncPause();
+        const { followOffset } = s.cameras.main;
+        const after = (ms, step) => {
+          followOffset.set(0, 0);
+          s.player.moveVel = { x: s.player.moveSpeed, y: 0 };
+          for (let t = 0; t < ms; t += step) s.updateCamera(step);
+          return followOffset.x;
+        };
+        return { slow: after(600, 30), fast: after(600, 7.5), full: after(6000, 15) };
+      });
+    const r = await look();
+    assert(Math.abs(r.slow - r.fast) < 0.5, `30 fps: ${r.slow}, 120 fps: ${r.fast}`);
+    assert(Math.abs(r.full + 60) < 1, `deslocou ${r.full}`);
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.evaluate(() => window.dispatchEvent(new CustomEvent('habey:start-run')));
+    await page.waitForFunction(() => window.__HABEY_SCENE__.runSeconds > 0 && !window.__HABEY_SCENE__.isPausedByDebug, null, { timeout: 15000 });
+    assert.equal(Math.abs((await look()).full), 0, 'com movimento reduzido a câmera não se adianta');
+  },
+
   async 'ESC abre e fecha a pausa'(page) {
     await page.keyboard.press('Escape');
     await sleep(150);

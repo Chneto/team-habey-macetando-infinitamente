@@ -10,11 +10,15 @@ import saveManager from '../systems/SaveManager.js';
 import soundManager from '../systems/SoundManager.js';
 import LightingSystem from '../systems/LightingSystem.js';
 import FloatingTextSystem from '../systems/FloatingTextSystem.js';
-import ImpactFx from '../vfx/ImpactFx.js';
+import ImpactFx, { reducedMotion } from '../vfx/ImpactFx.js';
+import AnimationSystem from '../systems/AnimationSystem.js';
 import AreaFx from '../vfx/AreaFx.js';
 import RunRandom from '../systems/RunRandom.js';
 import BiomeSystem from '../systems/BiomeSystem.js';
 import { computeScore, getDailyChallenge, getTodayKey } from '../systems/RunResult.js';
+
+const LOOK_AHEAD = 60;
+const FALL_MS = 1000;
 
 export class GameScene extends Phaser.Scene {
   constructor() {
@@ -82,6 +86,7 @@ export class GameScene extends Phaser.Scene {
     this.spawnSystem.initStarterPets(this.player);
 
     this.cameras.main.startFollow(this.player.sprite, true, 0.12, 0.12);
+    this.lookAhead = reducedMotion() ? 0 : LOOK_AHEAD;
     this.fitCamera();
 
     // Systems & Effects
@@ -153,6 +158,17 @@ export class GameScene extends Phaser.Scene {
   fitCamera() {
     const { width, height } = this.scale;
     this.cameras.main.setZoom(1.18 * Math.max(1, Math.min(width / 1280, height / 720)));
+  }
+
+  /** Mostra um pouco mais do lado para onde o mago vai, no mesmo ritmo em qualquer taxa de quadros. */
+  updateCamera(deltaMs) {
+    const cam = this.cameras.main;
+    cam.setLerp(1 - Math.exp(-deltaMs / 130));
+    const { moveVel, moveSpeed } = this.player;
+    const ease = 1 - Math.exp(-deltaMs / 420);
+    const reach = this.lookAhead / Math.max(moveSpeed, Math.hypot(moveVel.x, moveVel.y));
+    const { x, y } = cam.followOffset;
+    cam.setFollowOffset(x + (-moveVel.x * reach - x) * ease, y + (-moveVel.y * reach - y) * ease);
   }
 
   initEmittersAndDecalPool() {
@@ -329,8 +345,9 @@ export class GameScene extends Phaser.Scene {
           this.player.tryDash(this.gameTimeMs);
         }
       };
-      dashBtn.onclick = () => {
-        if (!this.isPaused) {
+      // toque e mouse já esquivaram no pointerdown; aqui só o acionamento por teclado
+      dashBtn.onclick = (e) => {
+        if (e.detail === 0 && !this.isPaused) {
           this.player.tryDash(this.gameTimeMs);
         }
       };
@@ -493,8 +510,17 @@ export class GameScene extends Phaser.Scene {
 
     this.result = this.buildResult();
     const isRecord = saveManager.recordResult(this.result);
-    uiManager.showGameOverAnalytics();
-    this.events.emit('run:ended', { result: this.result, isRecord, isZoeira: this.isZoeira });
+    const showEnd = () => {
+      uiManager.showGameOverAnalytics();
+      this.events.emit('run:ended', { result: this.result, isRecord, isZoeira: this.isZoeira });
+    };
+    if (victory || !this.player.isDead) {
+      showEnd();
+      return;
+    }
+    uiManager.updateHud();
+    AnimationSystem.fall(this, this.player);
+    this.time.delayedCall(FALL_MS, showEnd);
   }
 
   buildResult() {
@@ -537,6 +563,7 @@ export class GameScene extends Phaser.Scene {
 
     const inputVec = this.getMovementInputVector();
     this.player.update(now, clampedDelta, inputVec);
+    this.updateCamera(clampedDelta);
     this.updateGroundPropsAndWeather(clampedDelta);
     this.spawnSystem.update(now, clampedDelta, this.player, this.runSeconds);
     this.biomes.update(clampedDelta, this.player, this.runSeconds);
