@@ -255,13 +255,13 @@ export const CHARACTERS_DATA = [
     stats: {
       hp: 95,
       speedMult: 1.05,
-      damageMult: 1.00,
+      damageMult: 0.90,
       armor: 0,
       knockbackMult: 1.00,
       critChance: 0.05,
       attackSpeedMult: 1.00,
       areaMult: 1.00,
-      pickupRadiusMult: 1.50,
+      pickupRadiusMult: 1.30,
       regenPerSec: 0,
       luckMult: 1.00,
       cooldownReduction: 0,
@@ -272,7 +272,7 @@ export const CHARACTERS_DATA = [
     innatePassive: {
       id: 'horizon_hunger',
       name: 'Fome do Horizonte',
-      description: 'Todas as gemas de XP concedem +15% de experiência extra e cada 25 gemas coletadas geram uma barreira que bloqueia 1 instância de dano (no máximo uma a cada 12 s).'
+      description: 'Todas as gemas de XP concedem +15% de experiência extra e cada 25 gemas coletadas geram uma barreira que bloqueia 1 instância de dano (no máximo uma a cada 18 s).'
     },
     visualDescription: 'Bruxa astral flutuante cercada por anéis gravitacionais violeta-escuros.'
   },

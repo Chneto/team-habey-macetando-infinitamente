@@ -322,6 +322,7 @@ class SoundManager {
     }
     if (id.includes('still') || id.includes('zona') || id.includes('parada') || id.includes('stasis')) {
       this.playTone({ freq: 480, endFreq: 180, duration: 0.24, type: 'sine', volume: 0.09 });
+      this.playTone({ freq: 240, endFreq: 120, duration: 0.26, type: 'triangle', volume: 0.07, delay: 0.04 });
       return;
     }
     this.playTone({ freq: 390, endFreq: 520, duration: 0.1, type: 'triangle', volume: 0.065 });

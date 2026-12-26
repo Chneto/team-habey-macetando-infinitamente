@@ -195,7 +195,7 @@ const tests = {
     assert.equal(blasts, 1);
   },
 
-  async 'Barreira da Nyx: 25 gemas, no máximo uma a cada 12 s'(page) {
+  async 'Barreira da Nyx: 25 gemas, no máximo uma a cada 18 s'(page) {
     const out = await page.evaluate(() => {
       const s = window.__HABEY_SCENE__;
       s.isPausedByDebug = true;
@@ -207,7 +207,7 @@ const tests = {
         return p.barrierCharges;
       };
       const seen = [collect(24), collect(1), collect(200)];
-      s.gameTimeMs += 12000;
+      s.gameTimeMs += 18000;
       return [...seen, collect(1)];
     });
     assert.deepEqual(out, [0, 1, 1, 2]);
