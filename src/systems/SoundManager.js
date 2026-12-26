@@ -356,6 +356,41 @@ class SoundManager {
     this.playTone({ freq: 480, endFreq: 320, duration: 0.05, type: 'sine', volume: 0.09 });
   }
 
+  playMenuMove() {
+    const now = performance.now();
+    if (now - (this.lastMenuMoveTime || 0) < 70) return;
+    this.lastMenuMoveTime = now;
+    this.playTone({ freq: 520, endFreq: 620, duration: 0.035, type: 'sine', volume: 0.038, attack: 0.006 });
+  }
+
+  playTalentBuy() {
+    this.playTone({ freq: 523.25, endFreq: 659.25, duration: 0.12, type: 'triangle', volume: 0.1, attack: 0.01 });
+    this.playTone({ freq: 783.99, endFreq: 1046.5, duration: 0.18, type: 'sine', volume: 0.09, delay: 0.06, attack: 0.01 });
+  }
+
+  playMageUnlock() {
+    const notes = [440, 554.37, 659.25, 880, 1108.73];
+    notes.forEach((freq, idx) => {
+      this.playTone({ freq, endFreq: freq * 1.01, duration: 0.22, type: 'triangle', volume: 0.11, delay: idx * 0.065, attack: 0.012 });
+    });
+  }
+
+  playLowHpPulse() {
+    const now = performance.now();
+    if (now - (this.lastLowHpTime || 0) < 2200) return;
+    this.lastLowHpTime = now;
+    this.playTone({ freq: 92, endFreq: 72, duration: 0.18, type: 'sine', volume: 0.075, attack: 0.02 });
+    this.playTone({ freq: 86, endFreq: 66, duration: 0.2, type: 'sine', volume: 0.055, delay: 0.18, attack: 0.02 });
+  }
+
+  playRewind() {
+    // Efeito sonoro reverso/ascendente para a passiva Rebobinar do Chronos
+    const notes = [330, 440, 587.33, 880, 1174.66];
+    notes.forEach((freq, idx) => {
+      this.playTone({ freq: freq * 0.85, endFreq: freq * 1.15, duration: 0.14, type: 'sine', volume: 0.095, delay: idx * 0.05, attack: 0.01 });
+    });
+  }
+
   playVictoryFanfare() {
     const notes = [523.25, 659.25, 783.99, 1046.5, 1318.5, 1567.98];
     notes.forEach((n, idx) => {
