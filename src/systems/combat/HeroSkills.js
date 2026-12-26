@@ -479,7 +479,6 @@ export class HeroSkills {
         this.combat.pullEnemiesToward(a.x, a.y, reach * 2.2, 70 * dt);
       },
       tick: () => {
-        this.combat.blockEnemyProjectilesNear(a.x, a.y, reach);
         for (const e of this.living(this.near(a.x, a.y, reach).filter((e) => !gone.has(e)).slice(0, 4))) {
           gone.add(e);
           if (!e.isBoss && !e.isMiniBoss) {
