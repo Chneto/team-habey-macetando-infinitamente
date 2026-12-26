@@ -104,8 +104,8 @@ graph TD
 ### Agente 06: Spritesheet Slicer & Atlas Packager (`spritesheet-slicer`)
 - **Proprietário**: Engenheiro de Pipeline de Assets
 - **Escopo**: Remoção de fundo (canal alfa puro), recorte de frames, geração de atlas de texturas compatíveis com Phaser 3 e **centralização canônica única em `public/assets/sprites`**, eliminando redundância em `assets/sprites`.
-- **Entrada**: Saídas brutas de `flux-art-director`, script `tools/process_sprites.mjs`.
-- **Saída**: Spritesheets padronizados (64x64, 96x96, 128x128) e metadados JSON em `public/assets/sprites`.
+- **Entrada**: Saídas brutas de `flux-art-director`, gerador `tools/art/build.mjs`.
+- **Saída**: Spritesheets padronizados (64x64, 96x96, 128x128) em `public/assets/sprites`, descritos em `src/config/spriteSheets.js`.
 - **Portão de Aceite**: Execução de `npm run sprites` gravando diretamente em `public/assets/sprites` e validado por carregamento no Phaser.
 
 ---

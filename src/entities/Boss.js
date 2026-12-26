@@ -121,7 +121,7 @@ export class Boss extends Enemy {
 
     this.scene.events.emit('boss:phase', { bossId: this.typeData.id, phase: index + 1, formId: form.id });
     if (index === 0) return;
-    this.scene.uiManager?.showBanner(`🌘 A TRÍADE ASSUME A FORMA DE ${form.name.split(',')[0].toUpperCase()}!`, '#c084fc');
+    this.scene.uiManager?.showBanner(`A Tríade assume a forma de ${form.name.split(',')[0]}`, '#c084fc');
     this.fireRadial(this.sprite.x, this.sprite.y, 16, 220, Math.round(this.damage * 0.5), form.tint);
   }
 

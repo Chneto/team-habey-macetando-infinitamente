@@ -192,7 +192,7 @@ def main():
     if not online:
         print("[FLUX Client] O WebUI Forge não está aberto no momento.")
         print("  Dica: Execute 'D:\\AI_Art\\run.bat' para iniciar o Forge com FLUX Schnell na porta 7860.")
-        print("  O gerador nativo JavaScript (tools/process_sprites.mjs) continua garantindo 100% dos assets operacionais.")
+        print("  O gerador nativo JavaScript (tools/art/build.mjs) continua garantindo 100% dos assets operacionais.")
         return 0
 
     print(f"[FLUX Client] Modelos carregados: {models[:3]}...")

@@ -4,6 +4,7 @@ import GemManager from '../entities/GemManager.js';
 import CombatSystem from '../systems/CombatSystem.js';
 import SpawnSystem from '../systems/SpawnSystem.js';
 import uiManager from '../ui/UIManager.js';
+import inputNavigator from '../ui/InputNavigator.js';
 import DebugPanel from '../ui/DebugPanel.js';
 import saveManager from '../systems/SaveManager.js';
 import soundManager from '../systems/SoundManager.js';
@@ -102,7 +103,7 @@ export class GameScene extends Phaser.Scene {
     this.setBossAtmosphere(false, false);
     uiManager.updateHud();
     if (this.daily) {
-      uiManager.showBanner(`📅 DESAFIO DO DIA: ${this.player.characterData.name.toUpperCase()}, SEM TALENTOS!`, '#38bdf8');
+      uiManager.showBanner(`Desafio do Dia com ${this.player.characterData.name.split(',')[0]}, sem talentos`, '#38bdf8');
     }
 
     // Global Restart / Return to Menu listeners
@@ -288,6 +289,9 @@ export class GameScene extends Phaser.Scene {
 
   setupInputs() {
     this.cleanupListeners();
+    document.activeElement?.blur();
+    this.input.keyboard.enableGlobalCapture();
+    this.events.once('shutdown', () => this.input.keyboard?.disableGlobalCapture());
 
     this.cursors = this.input.keyboard.createCursorKeys();
     this.keys = this.input.keyboard.addKeys({
@@ -379,8 +383,8 @@ export class GameScene extends Phaser.Scene {
   }
 
   getMovementInputVector() {
-    let ix = this.joystickVec.x;
-    let iy = this.joystickVec.y;
+    let ix = this.joystickVec.x + inputNavigator.stick.x;
+    let iy = this.joystickVec.y + inputNavigator.stick.y;
 
     if (this.cursors.left.isDown || this.keys.A.isDown) ix -= 1;
     if (this.cursors.right.isDown || this.keys.D.isDown) ix += 1;
@@ -400,6 +404,10 @@ export class GameScene extends Phaser.Scene {
     else this.physics.resume();
 
     // No game over os efeitos visuais terminam normalmente; nas pausas tudo congela
+    // Nas janelas o teclado é da interface: espaço aciona botão e dá para digitar
+    if (this.isPaused) this.input.keyboard.disableGlobalCapture();
+    else this.input.keyboard.enableGlobalCapture();
+
     const freezeEffects = this.isPaused && !this.isGameOver;
     this.tweens.paused = freezeEffects;
     this.time.paused = freezeEffects;
@@ -481,7 +489,7 @@ export class GameScene extends Phaser.Scene {
 
     this.result = this.buildResult();
     const isRecord = saveManager.recordResult(this.result);
-    uiManager.showGameOverAnalytics(isRecord);
+    uiManager.showGameOverAnalytics();
     this.events.emit('run:ended', { result: this.result, isRecord, isZoeira: this.isZoeira });
   }
 

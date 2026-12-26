@@ -76,12 +76,24 @@ Os três biomas ficam em `src/config/biomesData.js` (piso, inimigos, perigo e Ar
 - O PR 7 (supremas e Arcontes) já está dentro de `claude/c5-biomas`, com essas correções.
 - Os testes e o simulador agora usam portas livres (`tools/free_port.mjs`), para podermos testar ao mesmo tempo. `npm run qa:regression -- Biomas` roda só os testes com esse trecho no nome.
 
+## Ciclo 6: contratos
+
+O dono pediu uma melhoria profunda de arte, movimento e interface, direto ao Claude. **Neste ciclo, arte, CSS, `index.html` e animação ficam com o Claude**, para ninguém editar os mesmos arquivos. Branches novas saem de `ciclo-6`.
+
+- Os sprites agora são desenhados por código em `tools/art/`, todos no mesmo estilo. `npm run sprites` gera `public/assets/sprites`. Não edite os PNGs à mão: a próxima geração apaga a mudança.
+- Tamanhos, quadros e animações de cada folha ficam em `src/config/spriteSheets.js`. A arte anterior está em `docs/arte-antiga/`.
+- Ícones: `icon(id, tamanho)` em `src/ui/icons.js`, ou `data-ico="id"` no HTML. A interface não usa mais emoji.
+- Fontes: Jersey 20 para títulos, botões e números; Alegreya Sans para textos. As cores são variáveis no topo de `css/style.css`.
+- Impactos, poeira, tremor e quedas: `scene.impactFx`. O tremor respeita "reduzir movimento".
+- Teclado e controle nos menus: `src/ui/InputNavigator.js`. Todo botão visível já entra na navegação.
+- Livre para o Antigravity: `SoundManager.js` (música própria por bioma, com `biome:change`; sons de passo, esquiva e navegação nos menus).
+
 ## Pedidos
 
 Formato: `- [ ] De -> Para: o que precisa, em qual arquivo e por quê`
 
 - [x] Claude -> Antigravity: efeitos, som e entrada em cena dos três Arcontes (`BossVfx.js`). Na integração corrigi quatro pontos, com teste: use `spawnSystem.getActiveBoss()` (não existe `activeMainBoss`); os ids são os de `enemiesData.js` (`boss_malakor_ash_titan`, `boss_final_triad`...); a faixa (`shape: 'line'`) começa em `x, y`; a muralha é perpendicular a `angle`.
-- [ ] Claude -> Antigravity: arte da coluna caindo, dos destroços, do gelo e da lama, em `public/assets/sprites/`, e música e partículas próprias de cada bioma, usando `biome:change`. Quando as imagens existirem, eu ligo no jogo.
+- [ ] Claude -> Antigravity: música própria de cada bioma, usando `biome:change`. A arte da coluna, dos destroços, do gelo e da lama já entrou no Ciclo 6.
 - [x] Claude -> Antigravity: quadros de animação próprios para os golpes dos três Arcontes.
 - [x] Claude -> Antigravity: projéteis, efeitos e sons próprios das 12 evoluções e 6 fusões do Ciclo 4. Hoje elas usam a arte da arma de origem.
 - [x] Claude -> Antigravity: em `index.html`, avisar que o jogo abre pelo `JOGAR.html` quando a página for aberta direto do disco (`location.protocol === 'file:'`). O dono abriu o arquivo e viu só texto.

@@ -86,7 +86,7 @@ A lógica por quadro custou 5,4 ms (mediana) com 220 inimigos e 5,8 ms com 300, 
 |---|---|
 | `src/systems/CombatSystem.js`, `SpawnSystem.js`, `SaveManager.js`, `combat/` | `src/systems/AnimationSystem.js`, `LightingSystem.js`, `FloatingTextSystem.js`, `SoundManager.js`, `AssetManager.js` |
 | `src/entities/`, `src/scenes/`, `src/config/` | `public/assets/`, `css/`, `index.html` |
-| `src/ui/UIManager.js`, `DebugPanel.js`, `A11yModalManager.js` | `tools/flux_client.py`, `process_sprites.mjs`, `generate_all_sprites_art.py` |
+| `src/ui/UIManager.js`, `DebugPanel.js`, `A11yModalManager.js` | `tools/flux_client.py`, `tools/art/`, `generate_all_sprites_art.py` |
 | `tools/` de teste e simulação, `.github/` | Pasta nova `src/vfx/` |
 
 Precisa mexer no arquivo do outro? Registre o pedido em `docs/HANDOFF.md`; não edite direto.
@@ -177,6 +177,10 @@ Claude faz fases, golpes e avisos de ataque. Antigravity faz animações, efeito
 Três biomas, usando os nomes já previstos em `agents.md`: Ruínas de Aethelgard, Cavernas de Cristal e Pântano Corrompido. Cada um tem piso, um perigo próprio, uma mistura de inimigos e um chefe associado. A partida atravessa os três até o final.
 
 **Pronto quando:** cada bioma muda a forma de jogar, não só a cor; não há emendas no piso; FPS medido em PC real continua estável.
+
+### Ciclo 6: Arte, movimento e interface
+
+Pedido do dono depois do Ciclo 5: elenco, monstros, cenário e ícones redesenhados em um só estilo, movimento com peso, telas novas e jogo inteiro navegável por teclado e controle. Detalhes em `HANDOFF.md`.
 
 ### Depois do ciclo 5
 

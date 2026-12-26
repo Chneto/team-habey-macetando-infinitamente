@@ -6,6 +6,7 @@ import { MAGES, pose } from './mages.mjs';
 import { ENEMIES, BOSSES, PETS } from './monsters.mjs';
 import { PROPS, DECOR, patch, torch } from './props.mjs';
 import { FLOORS, renderFloor } from './floors.mjs';
+import { ICONS } from './icons.mjs';
 import { ANIMS, SHEETS, frameSize } from '../../src/config/spriteSheets.js';
 
 const OUT = process.argv[2] || path.join(path.dirname(fileURLToPath(import.meta.url)), '../../public/assets/sprites');
@@ -52,5 +53,10 @@ for (const [biome, list] of Object.entries(DECOR)) {
     return g.finish();
   })));
 }
+save('ui_icons', sheet(ICONS.map((fn) => {
+  const g = new Pixel(32, 32);
+  fn(g);
+  return g.finish();
+})));
 for (const [key, fn] of Object.entries(FLOORS)) save(key, renderFloor(fn));
 console.log(`Arte gerada em ${OUT}`);

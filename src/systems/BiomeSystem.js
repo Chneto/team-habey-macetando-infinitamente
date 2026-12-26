@@ -45,7 +45,7 @@ export class BiomeSystem {
         }
       });
     }
-    scene.uiManager?.showBanner(`🗺️ ${name.toUpperCase()}: ${tip}`, hexColor);
+    scene.uiManager?.showBanner(`${name}: ${tip}`, hexColor);
     scene.events.emit('biome:change', { biomeId: id, index });
   }
 

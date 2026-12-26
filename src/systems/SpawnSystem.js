@@ -222,7 +222,7 @@ export class SpawnSystem {
   }
 
   triggerHordeEvent(eventData, player, minuteT, killsK) {
-    this.scene.uiManager?.showBanner(`⚠️ EVENTO DE HORDA: ${eventData.name.toUpperCase()}!`, eventData.bannerColor);
+    this.scene.uiManager?.showBanner(`Horda chegando: ${eventData.name}`, eventData.bannerColor);
     const px = player.sprite.x;
     const py = player.sprite.y;
     const enemyType = ENEMY_TYPES.find((e) => e.id === eventData.enemyId) || ENEMY_TYPES[0];
@@ -308,7 +308,7 @@ export class SpawnSystem {
     this.enemies.push(miniBoss);
     soundManager.playBossSpawn();
     this.scene.setBossAtmosphere(true, false);
-    this.scene.uiManager?.showBanner(`👹 MINI-BOSS: ${template.name}!`, '#f97316');
+    this.scene.uiManager?.showBanner(`Mini-chefe: ${template.name}`, '#f97316');
     return miniBoss;
   }
 
@@ -334,7 +334,7 @@ export class SpawnSystem {
     this.scene.isTimerLockedByBoss = true;
     this.scene.setBossAtmosphere(true, true);
     soundManager.playBossSpawn();
-    this.scene.uiManager?.showBanner(`💀 BOSS PRINCIPAL: ${template.name}! (RELÓGIO TRAVADO)`, '#ef4444');
+    this.scene.uiManager?.showBanner(`${template.name} chegou. O relógio parou.`, '#ef4444');
     return boss;
   }
 
@@ -386,7 +386,7 @@ export class SpawnSystem {
     this.scene.isTimerLockedByBoss = true;
     this.scene.setBossAtmosphere(true, true);
     soundManager.playBossSpawn();
-    this.scene.uiManager?.showBanner(`👑 TITÃ DO MARCO DECENAL: NÍVEL ${milestoneLevel}! (DESAFIO SUPREMO)`, '#f59e0b');
+    this.scene.uiManager?.showBanner(`Um Titã veio testar seu nível ${milestoneLevel}`, '#f59e0b');
     return boss;
   }
 
@@ -584,7 +584,7 @@ export class SpawnSystem {
     if (!player) return;
 
     this.scene.combatSystem?.spawnFloatingText(x, y - 24, `${drop.icon} ${drop.name}!`, drop.color);
-    this.scene.uiManager?.showBanner(`${drop.icon} BAÚ ABERTO: ${drop.name}!`, drop.color);
+    this.scene.uiManager?.showBanner(`No baú: ${drop.name}`, drop.color);
 
     switch (drop.id) {
       case 'global_magnet':
@@ -632,7 +632,7 @@ export class SpawnSystem {
     const pet = new Pet(this.scene, player, cage.petData, this.pets.length);
     this.pets.push(pet);
     saveManager.unlockAchievement('pack_rescuer');
-    this.scene.uiManager?.showBanner(`🐾 PET RESGATADO: ${cage.petData.name}!`, '#10b981');
+    this.scene.uiManager?.showBanner(`${cage.petData.name} agora luta com você`, '#10b981');
   }
 
   detonateHazard(index) {
@@ -697,11 +697,11 @@ export class SpawnSystem {
       }
       if (enemy.isMilestoneBoss) {
         saveManager.unlockAchievement('boss_slayer');
-        this.scene.uiManager?.showBanner(`🏆 TITÃ DE ASCENSÃO DERROTADO! +${goldReward} OURO!`, '#fbbf24');
+        this.scene.uiManager?.showBanner(`Titã derrotado: ${goldReward} de ouro`, '#fbbf24');
       } else if (wasMainBoss && player) {
         // A luta é dura; vencê-la devolve fôlego para a onda seguinte
         player.heal(Math.round(player.maxHp * 0.4));
-        this.scene.uiManager?.showBanner(`🏆 ${enemy.template.name.split(',')[0].toUpperCase()} DERROTADO! +40% DE VIDA!`, '#4ade80');
+        this.scene.uiManager?.showBanner(`${enemy.template.name.split(',')[0]} caiu! Você recuperou 40% da vida`, '#4ade80');
       }
       // Check if any Boss/Mini-Boss remains alive
       const stillHasMainBoss = this.enemies.some((e) => !e.isDead && e.isBoss);

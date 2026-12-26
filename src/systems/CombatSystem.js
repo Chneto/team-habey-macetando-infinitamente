@@ -523,7 +523,8 @@ export class CombatSystem {
     const startY = my - 150;
     const meteor = this.scene.add.image(startX, startY, 'proj_meteor').setDepth(18);
     meteor.setAlpha(this.getVfxAlpha(0.95));
-    meteor.setRotation(Math.atan2(my - startY, mx - startX));
+    // O desenho já aponta para baixo e para a esquerda (135 graus)
+    meteor.setRotation(Math.atan2(my - startY, mx - startX) - Math.PI * 0.75);
 
     // Subtle target shadow ring before impact
     const shadow = this.scene.add.circle(mx, my, radius * 0.35, 0xf97316, this.getVfxAlpha(0.25)).setDepth(4);
@@ -1163,7 +1164,7 @@ export class CombatSystem {
     const scatterX = (Math.random() - 0.5) * 20;
     const scatterY = (Math.random() - 0.5) * 10;
     const color = isCrit ? '#fde047' : '#ffffff';
-    const textStr = isCrit ? `💥${amount}` : `${amount}`;
+    const textStr = isCrit ? `${amount}!` : `${amount}`;
     const fontSize = isCrit ? '15px' : '12px';
     const txt = this.scene.add
       .text(x + scatterX, y - 14 + scatterY, textStr, {

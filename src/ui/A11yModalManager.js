@@ -37,12 +37,9 @@ export class A11yModalManager {
       const focusable = this.getFocusableElements(modal);
       if (focusable.length > 0) {
         const preferred =
-          focusable.find(
-            (el) =>
-              el.classList.contains('btn-close') ||
-              el.classList.contains('btn-primary-glow') ||
-              el.classList.contains('card-btn')
-          ) || focusable[0];
+          focusable.find((el) => el.classList.contains('btn-primary-glow')) ||
+          focusable.find((el) => el.classList.contains('btn-close')) ||
+          focusable[0];
         preferred.focus();
       }
     }, 50);
@@ -94,6 +91,7 @@ export class A11yModalManager {
       if (
         this.activeModal.id === 'shop-modal' ||
         this.activeModal.id === 'grimoire-modal' ||
+        this.activeModal.id === 'records-modal' ||
         this.activeModal.id === 'debug-modal' ||
         this.activeModal.id === 'pause-modal'
       ) {

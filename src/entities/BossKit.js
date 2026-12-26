@@ -59,7 +59,7 @@ export class BossKit {
       this.enraged = true;
       this.attackIndex = 0;
       this.scene.events.emit('boss:phase', { bossId: this.boss.typeData.id, phase: 2 });
-      this.scene.uiManager?.showBanner(`🔥 ${this.boss.template.name.split(',')[0]} ENTRA EM FÚRIA!`, '#f97316');
+      this.scene.uiManager?.showBanner(`${this.boss.template.name.split(',')[0]} entrou em fúria!`, '#f97316');
     }
 
     this.updateEffects(deltaMs);
