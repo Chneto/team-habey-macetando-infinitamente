@@ -353,6 +353,23 @@ export const BIOME_LANDMARKS = {
       g.halo(64, 94, 16, '#9b82d6', 0.16);
       tuft(g, 28, 30, '#567438', 6, 10);
       tuft(g, 96, 108, '#4c6932', 6, 11);
+    },
+    // 5. Torre de Relógio Tombada (marca das 14:00)
+    (g) => {
+      g.ell(64, 104, 54, 16, '#2b2630', { line: false });
+      g.with({ rot: -0.18, px: 64, py: 76 }, () => {
+        // Corpo da torre deitada
+        g.poly([[18, 96], [22, 46], [94, 46], [98, 96]], '#847968', { bevel: 6 });
+        // Telhado pontudo à direita
+        g.poly([[94, 42], [118, 70], [94, 98]], '#5e5566', { bevel: 4 });
+        // Mostrador do relógio parado às 14:00
+        g.ell(58, 70, 17, 17, '#423b47');
+        g.ring(58, 70, 15, 15, 2, '!#c9b072');
+        g.line(58, 70, 58, 59, '!#d8c080', 2);
+        g.line(58, 70, 68, 65, '!#d8c080', 1.8);
+      });
+      tuft(g, 28, 102, '#516f33', 6, 11);
+      tuft(g, 82, 104, '#4c6932', 6, 10);
     }
   ],
   crystal: [
@@ -406,6 +423,21 @@ export const BIOME_LANDMARKS = {
       g.halo(64, 80, 22, '#72c8f5', 0.16);
       stone(g, 22, 102, 14, 8, '#3a4868');
       stone(g, 106, 102, 14, 8, '#3a4868');
+    },
+    // 5. Trono de Gelo Vazio (antigo assento de Kryos)
+    (g) => {
+      g.ell(64, 108, 48, 14, '#1b2640', { line: false });
+      g.halo(64, 62, 38, '#58b2e5', 0.16);
+      // Base de pedra e degraus
+      g.poly([[24, 108], [30, 92], [98, 92], [104, 108]], '#3a4868', { bevel: 4 });
+      // Encosto alto com pontas de gelo
+      g.poly([[38, 92], [34, 34], [50, 20], [64, 32], [78, 20], [94, 34], [90, 92]], '#4d8bc2', { bevel: 6 });
+      g.poly([[44, 92], [44, 68], [84, 68], [84, 92]], '#64a8db', { bevel: 4 });
+      // Braços do trono
+      g.poly([[32, 92], [32, 60], [44, 60], [44, 92]], '#5a99cc', { bevel: 3 });
+      g.poly([[84, 92], [84, 60], [96, 60], [96, 92]], '#5a99cc', { bevel: 3 });
+      g.line(50, 26, 50, 62, '!#d8f5ff', 1.6);
+      g.line(78, 26, 78, 62, '!#d8f5ff', 1.6);
     }
   ],
   swamp: [
@@ -471,6 +503,21 @@ export const BIOME_LANDMARKS = {
       g.ring(98, 66, 6, 8, 2.2, '#5a665e');
       tuft(g, 34, 100, '#4e702a', 6, 13);
       tuft(g, 92, 98, '#5a7c32', 5, 11);
+    },
+    // 5. Monólito do Eclipse Afundado
+    (g) => {
+      g.ell(64, 98, 52, 18, '#1e281a', { line: false });
+      g.ell(64, 96, 42, 13, '#2b422e', { line: false });
+      g.with({ rot: 0.14, px: 64, py: 72 }, () => {
+        g.poly([[44, 98], [46, 28], [64, 14], [82, 28], [84, 98]], '#4c5942', { bevel: 6 });
+        g.ring(64, 48, 10, 10, 2, '!#b8e86b');
+        g.line(64, 62, 64, 84, '!#9cd454', 1.8);
+      });
+      g.halo(66, 48, 26, '#88c948', 0.18);
+      g.dot(40, 64, '!#d8f57a', 2.4);
+      g.dot(88, 56, '!#d8f57a', 2.2);
+      tuft(g, 32, 98, '#4e702a', 6, 14);
+      tuft(g, 92, 98, '#4e702a', 5, 12);
     }
   ]
 };
