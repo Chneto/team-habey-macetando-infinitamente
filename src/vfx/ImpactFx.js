@@ -1,10 +1,10 @@
-import { ANIMS } from '../config/spriteSheets.js';
+import AnimationSystem from '../systems/AnimationSystem.js';
 import { LAYER } from '../config/layers.js';
 import saveManager from '../systems/SaveManager.js';
 
 const MAX_CORPSES = 36;
 const SPARKS_PER_TICK = 26; // faíscas a cada 100 ms, somando todos os golpes
-const reducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+export const reducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
 /**
  * Tudo que dá peso aos golpes: faíscas, poeira, inimigos tombando, tremor de câmera.
@@ -68,13 +68,13 @@ export class ImpactFx {
     this.scene.cameras.main.shake(ms, amount * this.strength);
   }
 
-  /** O inimigo é jogado para trás, achata e some, no lugar de simplesmente desaparecer. */
+  /** O inimigo é jogado para trás, cai do seu jeito e some, no lugar de simplesmente desaparecer. */
   fall(enemy) {
     const { sprite } = enemy;
     const big = enemy.isBoss || enemy.isMiniBoss;
     let body = this.corpses[this.nextCorpse];
     if (!body) {
-      body = this.scene.add.image(0, 0, sprite.texture.key).setDepth(8);
+      body = this.scene.add.sprite(0, 0, sprite.texture.key).setDepth(8);
       this.corpses[this.nextCorpse] = body;
     }
     this.nextCorpse = (this.nextCorpse + 1) % MAX_CORPSES;
@@ -85,21 +85,20 @@ export class ImpactFx {
     const push = big ? 26 : Math.min(60, 16 + Math.abs(enemy.kbVx) * 0.16);
     this.scene.tweens.killTweensOf(body);
     body
-      .setTexture(sprite.texture.key, ANIMS.hurt.from)
+      .setTexture(sprite.texture.key)
       .setPosition(x, y).setScale(scale).setFlipX(flipX).setAngle(0).setAlpha(1).setVisible(true).setTint(0xb9a6c9);
+    AnimationSystem.play(body, 'fall');
+    body.anims.timeScale = big ? 0.5 : 1;
     this.scene.tweens.add({
       targets: body,
       x: x + away * push,
-      y: y + (big ? 30 : 12) * enemy.baseScale,
-      angle: away * (big ? 24 : 78),
-      scaleY: scale * 0.72,
-      duration: big ? 620 : 230,
+      duration: big ? 620 : 260,
       ease: 'Quad.easeOut'
     });
     this.scene.tweens.add({
       targets: body,
       alpha: 0,
-      delay: big ? 700 : 190,
+      delay: big ? 900 : 330,
       duration: big ? 600 : 240,
       onComplete: () => body.setVisible(false)
     });

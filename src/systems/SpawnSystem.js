@@ -13,6 +13,7 @@ import Enemy from '../entities/Enemy.js';
 import Boss from '../entities/Boss.js';
 import Pet from '../entities/Pet.js';
 import AnimationSystem from './AnimationSystem.js';
+import { spreadCrowd } from './Crowd.js';
 import saveManager from './SaveManager.js';
 import soundManager from './SoundManager.js';
 import { FINAL_BOSS_SEC } from './RunResult.js';
@@ -171,6 +172,7 @@ export class SpawnSystem {
     // 6. Update Enemies & Contact Damage
     const px = player.sprite.x;
     const py = player.sprite.y;
+    spreadCrowd(this.enemies, px, py, deltaMs);
     for (let i = this.enemies.length - 1; i >= 0; i--) {
       const e = this.enemies[i];
       if (!e || e.isDead || !e.sprite?.active) {

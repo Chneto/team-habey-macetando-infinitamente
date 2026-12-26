@@ -118,6 +118,7 @@ export class Pet {
 
     switch (this.petData.id) {
       case 'light_fairy': {
+        AnimationSystem.playCastAnimation(this.sprite);
         this.player.heal(Math.round(this.player.maxHp * (0.07 + 0.01 * this.level) + 6));
         if (this.player.fairyShieldHp > 0) {
           cs.triggerFairyShieldExplosion(this.player.sprite.x, this.player.sprite.y, this);
@@ -156,6 +157,7 @@ export class Pet {
         const target = cs.findNearestEnemy(this.sprite.x, this.sprite.y, 180);
         if (target) {
           this.hitCounter += 1;
+          AnimationSystem.playCastAnimation(this.sprite);
           cs.dealDamageToEnemy(target, baseDmg, {
             element: 'earth',
             knockback: 180,
@@ -185,6 +187,7 @@ export class Pet {
       case 'collector_imp': {
         const target = cs.findNearestEnemy(this.sprite.x, this.sprite.y, 380);
         if (target) {
+          AnimationSystem.playCastAnimation(this.sprite);
           cs.firePetProjectile(this, target.sprite.x, target.sprite.y, baseDmg, 'poison', 0);
         }
         break;
@@ -193,6 +196,7 @@ export class Pet {
       case 'spirit_wolf': {
         const target = cs.findNearestEnemy(this.sprite.x, this.sprite.y, 400);
         if (target) {
+          AnimationSystem.playCastAnimation(this.sprite);
           this.scene.areaFx.bolt([{ ...this.at }, { x: target.sprite.x, y: target.sprite.y }], 0x10b981, 2);
           cs.dealDamageToEnemy(target, baseDmg, {
             element: 'wind',

@@ -10,6 +10,8 @@ import AnimationSystem from '../systems/AnimationSystem.js';
 import saveManager from '../systems/SaveManager.js';
 import soundManager from '../systems/SoundManager.js';
 
+const DASH_MEMORY_MS = 140;
+
 export class Player {
   constructor(scene, x, y, characterId = 'petrus') {
     this.scene = scene;
@@ -69,6 +71,7 @@ export class Player {
     this.baseDashCooldownMs = 2800 * (this.characterData.stats.dashCooldownMult || 1.0);
     this.isDashing = false;
     this.dashUntil = 0;
+    this.dashQueuedUntil = 0;
     this.dashVx = 0;
     this.dashVy = 0;
     this.lastMoveDir = { x: 1, y: 0 };
@@ -345,9 +348,18 @@ export class Player {
     return null;
   }
 
-  tryDash(timeMs) {
-    if (this.isDead || this.isDashing || this.dashCharges < 1) return false;
+  get canDash() {
+    return !this.isDead && !this.isDashing && this.dashCharges >= 1;
+  }
 
+  /** Apertou cedo demais? O comando fica guardado um instante e sai assim que der. */
+  tryDash(timeMs) {
+    if (!this.canDash) {
+      this.dashQueuedUntil = timeMs + DASH_MEMORY_MS;
+      return false;
+    }
+
+    this.dashQueuedUntil = 0;
     this.dashCharges -= 1;
     this.isDashing = true;
     this.dashUntil = timeMs + 230;
@@ -363,9 +375,12 @@ export class Player {
     this.ghostTimer = 0;
     this.scene.impactFx?.puff(this.sprite.x, this.sprite.y + 24, 7);
     if (this.sprite.pose) {
-      this.sprite.pose.stretch = 0.26;
+      this.sprite.pose.stretch = 0.16;
       this.scene.tweens.add({ targets: this.sprite.pose, stretch: 0, duration: 260, ease: 'Quad.easeOut' });
     }
+
+    AnimationSystem.play(this.sprite, 'dash');
+    for (const clone of this.clones) AnimationSystem.play(clone.sprite, 'dash');
 
     // Volt's Innate Passive: Passo Relâmpago
     if (this.characterData.id === 'volt' && this.scene.combatSystem) {
@@ -525,42 +540,39 @@ export class Player {
 
     let vx = 0;
     let vy = 0;
+    const len = Math.hypot(inputVec.x, inputVec.y);
+    if (len > 0.05) {
+      this.lastMoveDir.x = inputVec.x / len;
+      this.lastMoveDir.y = inputVec.y / len;
+    }
+
+    if (timeMs >= this.dashUntil) this.isDashing = false;
+    if (timeMs < this.dashQueuedUntil && this.canDash) this.tryDash(timeMs);
 
     if (this.isDashing) {
-      if (timeMs >= this.dashUntil) {
-        this.isDashing = false;
-      } else {
-        vx = this.dashVx;
-        vy = this.dashVy;
-        this.ghostTimer -= deltaMs;
-        if (this.ghostTimer <= 0) {
-          this.ghostTimer = 34;
-          const ghost = this.scene.add.sprite(this.sprite.x, this.sprite.y, this.characterData.spriteKey, this.sprite.frame.name);
-          ghost.setDepth(13);
-          ghost.setAlpha(0.45 * saveManager.getVfxOpacity());
-          ghost.setTintFill(this.characterData.accentColor);
-          ghost.setFlipX(this.sprite.flipX);
-          this.scene.tweens.add({
-            targets: ghost,
-            alpha: 0,
-            duration: 240,
-            onComplete: () => ghost.destroy()
-          });
-        }
+      vx = this.dashVx;
+      vy = this.dashVy;
+      this.ghostTimer -= deltaMs;
+      if (this.ghostTimer <= 0) {
+        this.ghostTimer = 34;
+        const ghost = this.scene.add.sprite(this.sprite.x, this.sprite.y, this.characterData.spriteKey, this.sprite.frame.name);
+        ghost.setDepth(13);
+        ghost.setAlpha(0.45 * saveManager.getVfxOpacity());
+        ghost.setTintFill(this.characterData.accentColor);
+        ghost.setFlipX(this.sprite.flipX);
+        this.scene.tweens.add({
+          targets: ghost,
+          alpha: 0,
+          duration: 240,
+          onComplete: () => ghost.destroy()
+        });
       }
-    } else {
-      const len = Math.hypot(inputVec.x, inputVec.y);
-      if (len > 0.05) {
-        const nx = inputVec.x / len;
-        const ny = inputVec.y / len;
-        this.lastMoveDir.x = nx;
-        this.lastMoveDir.y = ny;
-        vx = nx * this.moveSpeed;
-        vy = ny * this.moveSpeed;
+    } else if (len > 0.05) {
+      vx = this.lastMoveDir.x * this.moveSpeed;
+      vy = this.lastMoveDir.y * this.moveSpeed;
 
-        if (this.characterData.id === 'volt') {
-          this.voltWalkCharge = Math.min(100, this.voltWalkCharge + dtSec * 25);
-        }
+      if (this.characterData.id === 'volt') {
+        this.voltWalkCharge = Math.min(100, this.voltWalkCharge + dtSec * 25);
       }
     }
 
