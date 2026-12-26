@@ -12,100 +12,120 @@ export const STORY_OVERVIEW = {
 export const MAGE_LINES = {
   petrus: {
     opening: 'Quatro braços de pedra e zero paciência. Bora abrir caminho.',
+    dailyOpening: 'Desafio do Dia sem talentos? Ótimo, só eu e meus quatro punhos.',
     bosses: {
       boss_malakor_ash_titan: 'Malakor! Essa sua forja já passou da validade, grandão.',
       boss_vorath_void_sovereign: 'Pode apagar a luz, Vorath. Eu acerto pedra até no escuro.',
-      boss_kryos_eternal_winter: 'Gelo quebra fácil quando leva quatro punhos na cara, Kryos.'
+      boss_kryos_eternal_winter: 'Gelo quebra fácil quando leva quatro punhos na cara, Kryos.',
+      boss_final_triad: 'Três formas num chefe só? Perfeito, eu tenho quatro braços.'
     },
     victory: 'Eclipse encerrado. Agora quero duas semanas de descanso na pedreira.',
     defeat: 'Virei brita... mas deixei a horda cheia de galo.'
   },
   ignis: {
     opening: 'Alguém pediu aquecimento? Porque eu só sei trabalhar no máximo.',
+    dailyOpening: 'Sem talentos hoje? Relaxa, fogo bom não precisa de muleta.',
     bosses: {
       boss_malakor_ash_titan: 'Fogo contra fogo, Malakor? Que bom, eu odeio passar frio.',
       boss_vorath_void_sovereign: 'O vazio é escuro demais, Vorath. Vou acender sua sala.',
-      boss_kryos_eternal_winter: 'Kryos, vim aqui derreter seu castelo e fazer um cafezinho.'
+      boss_kryos_eternal_winter: 'Kryos, vim aqui derreter seu castelo e fazer um cafezinho.',
+      boss_final_triad: 'A Tríade desceu! Hora de transformar esse eclipse em churrasco.'
     },
     victory: 'Tríade torrada no ponto. A Academia ainda vai me pedir desculpas.',
     defeat: 'Apaguei... alguém joga uma faísca aqui por favor.'
   },
   crya: {
     opening: 'Calma, horda. Vou congelar todo mundo por ordem de chegada.',
+    dailyOpening: 'Mesmo mapa para todos. Vamos ver quem aguenta o frio melhor.',
     bosses: {
       boss_malakor_ash_titan: 'Muita fumaça e pouca elegância, Malakor. Esfria a cabeça.',
       boss_vorath_void_sovereign: 'Até o abismo treme quando a temperatura cai, Vorath.',
-      boss_kryos_eternal_winter: 'Inverno eterno, Kryos? Amador. Observe quem manda no gelo.'
+      boss_kryos_eternal_winter: 'Inverno eterno, Kryos? Amador. Observe quem manda no gelo.',
+      boss_final_triad: 'Tríade do Eclipse? Pode trocar de forma, eu congelo as três.'
     },
     victory: 'Céu limpo e ar geladinho. Trabalho impecável como sempre.',
     defeat: 'Rachou meu cristal... da próxima vez trago um casaco maior.'
   },
   volt: {
     opening: 'Piscou, levou choque. Vamos resolver esse Eclipse correndo.',
+    dailyOpening: 'Desafio do Dia! Quem fizer menos pontos paga o café do grupo.',
     bosses: {
       boss_malakor_ash_titan: 'Lento demais para um titã, Malakor. Tenta me acompanhar.',
       boss_vorath_void_sovereign: 'Vorath, seu eclipse não bloqueia um relâmpago na testa.',
-      boss_kryos_eternal_winter: 'Gelo conduz super bem, Kryos. Obrigado pela força.'
+      boss_kryos_eternal_winter: 'Gelo conduz super bem, Kryos. Obrigado pela força.',
+      boss_final_triad: 'Finalmente a Tríade! Vai tomar tanto raio que o céu clareia.'
     },
     victory: 'Recorde de velocidade! Deu tempo de vencer e voltar pro almoço.',
     defeat: 'Acabou a bateria... preciso de uma tomada urgente.'
   },
   sylas: {
     opening: 'A matilha já farejou a horda. Tentem não pisar nas minhas plantas.',
+    dailyOpening: 'Sem talentos na loja, mas a matilha veio completa mesmo assim.',
     bosses: {
       boss_malakor_ash_titan: 'Queimar floresta dá azar, Malakor. Meus lobos estão com fome.',
       boss_vorath_void_sovereign: 'Nem sua sombra espanta a matilha, Vorath. Pega ele!',
-      boss_kryos_eternal_winter: 'Raiz boa fura até o gelo mais grosso, Kryos.'
+      boss_kryos_eternal_winter: 'Raiz boa fura até o gelo mais grosso, Kryos.',
+      boss_final_triad: 'Chefe final, matilha! Hoje a caçada vale por três!'
     },
     victory: 'A floresta agradece e os bichos ganharam petisco extra hoje.',
     defeat: 'Recuar pro mato... a matilha volta mais brava na próxima.'
   },
   zephyr: {
     opening: 'Se eles não conseguem me encostar, eu já ganhei metade da luta.',
+    dailyOpening: 'Todo mundo na mesma ventania hoje. Boa sorte tentando me alcançar.',
     bosses: {
       boss_malakor_ash_titan: 'Lança pesada, Malakor. Vai acertar só a minha ventania.',
       boss_vorath_void_sovereign: 'Puxa à vontade, Vorath. Eu passo direto rindo.',
-      boss_kryos_eternal_winter: 'Muralha de gelo, Kryos? Minhas lâminas adoram fazer curva.'
+      boss_kryos_eternal_winter: 'Muralha de gelo, Kryos? Minhas lâminas adoram fazer curva.',
+      boss_final_triad: 'Três formas e nenhum freio. Vamos dançar, Tríade!'
     },
     victory: 'Sem um arranhão no cachecol. Próximo Eclipse, chamem o vento.',
     defeat: 'Vento contra... ok, essa doeu um pouquinho.'
   },
   nyx: {
     opening: 'O vazio olha de volta. E hoje ele está de mau humor.',
+    dailyOpening: 'Sem talentos, só o vazio puro e a mesma sorte para todo mundo.',
     bosses: {
       boss_malakor_ash_titan: 'Toda essa brasa cabe certinho dentro de uma singularidade.',
       boss_vorath_void_sovereign: 'Vorath, você copiou meu estilo e ainda fez mal feito.',
-      boss_kryos_eternal_winter: 'No espaço não faz frio, Kryos. Só silêncio.'
+      boss_kryos_eternal_winter: 'No espaço não faz frio, Kryos. Só silêncio.',
+      boss_final_triad: 'A Tríade inteira num lugar só? Economia de espaço pro vazio.'
     },
     victory: 'A Tríade virou poeira estelar. Quem diria que o vazio salva o dia.',
     defeat: 'Dobrei o espaço pro lado errado... acontece.'
   },
   solarius: {
     opening: 'Pelo sol, pelo escudo e pelo café forte da guarda astral!',
+    dailyOpening: 'Desafio justo, sem talentos extras! Que vença o brilho mais forte.',
     bosses: {
       boss_malakor_ash_titan: 'Sua chama é cinza, Malakor. A minha é pura aurora!',
       boss_vorath_void_sovereign: 'Chega de escuridão, Vorath. Hora de abrir as janelas!',
-      boss_kryos_eternal_winter: 'Nenhum inverno resiste a um martelo solar bem dado!'
+      boss_kryos_eternal_winter: 'Nenhum inverno resiste a um martelo solar bem dado!',
+      boss_final_triad: 'A Tríade do Eclipse! Hoje o sol retoma o próprio céu!'
     },
     victory: 'O sol voltou a brilhar! Quem duvidou do Team Habey pode aplaudir.',
     defeat: 'Meu escudo cedeu... mas a luz não apaga fácil.'
   },
   alchemius: {
     opening: 'Poção nova, efeito surpresa! Se borbulhar roxo, corre.',
+    dailyOpening: 'Mesma receita para o grupo inteiro! Vamos ver quem mistura melhor.',
     bosses: {
       boss_malakor_ash_titan: 'Malakor, tenho um ácido especial pra essa armadura de cinza.',
       boss_vorath_void_sovereign: 'Será que o vazio tem azia, Vorath? Vamos testar!',
-      boss_kryos_eternal_winter: 'Anticongelante alquímico na cara do dragão, Kryos!'
+      boss_kryos_eternal_winter: 'Anticongelante alquímico na cara do dragão, Kryos!',
+      boss_final_triad: 'Três formas da Tríade? Que bom, trouxe três frascos novos!'
     },
     victory: 'Fórmula aprovada em campo! Só falta registrar a patente.',
     defeat: 'Misturei o frasco errado... anota aí: não repetir essa dose.'
   },
   chronos: {
     opening: 'Já vi esse futuro três vezes. Nesta aqui eu não tropeço.',
+    dailyOpening: 'Mesma linha do tempo para todos. Quero ver quem acerta o relógio.',
     bosses: {
       boss_malakor_ash_titan: 'Malakor, seu prazo acabou há dois séculos. Devolve o selo.',
       boss_vorath_void_sovereign: 'Vorath, você não rouba tempo de quem inventou o relógio.',
-      boss_kryos_eternal_winter: 'Congelar o tempo é trabalho meu, Kryos. Sai da fila.'
+      boss_kryos_eternal_winter: 'Congelar o tempo é trabalho meu, Kryos. Sai da fila.',
+      boss_final_triad: '14:00 em ponto, Tríade. Hora de assinar o recibo vencido.'
     },
     victory: 'Relógio acertado, Tríade arquivada. Enfim posso tirar um cochilo.',
     defeat: 'Voltar dez segundos... opa, acabou a corda da ampulheta.'
