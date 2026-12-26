@@ -177,4 +177,47 @@ export const BOSS_LINES = {
   }
 };
 
-export default { STORY_OVERVIEW, MAGE_LINES, BIOME_FRAGMENTS, BOSS_LINES };
+export const BIOME_ENTER_LINES = {
+  petrus: {
+    crystal: 'Piso escorregadio? Quatro braços ajudam a não cair de cara no gelo.',
+    swamp: 'Lama até o joelho... pelo menos pedra não pega resfriado.'
+  },
+  ignis: {
+    crystal: 'Caverna de gelo? Ótimo, vou derreter tudo até virar piscina morna.',
+    swamp: 'Esse pântano fede a enxofre... cheirinho de casa!'
+  },
+  crya: {
+    crystal: 'Finalmente uma temperatura decente. Quase me sinto de férias.',
+    swamp: 'Umidade e barro... que lugar sem educação.'
+  },
+  volt: {
+    crystal: 'Patinando no gelo em alta voltagem! Segurem os chapéus!',
+    swamp: 'Lama molhada conduz eletricidade? Vamos descobrir agora!'
+  },
+  sylas: {
+    crystal: 'Frio demais pros lobos, mas cristal também tem raiz embaixo.',
+    swamp: 'Pântano vivo! Só cuidado pra matilha não beber dessa água.'
+  },
+  zephyr: {
+    crystal: 'Escorregar no gelo? Só quem precisa pisar no chão passa por isso.',
+    swamp: 'Lama pesada... boa sorte tentando segurar o vento.'
+  },
+  nyx: {
+    crystal: 'Cristais bonitos. Pena que o vazio prefere tudo escuro.',
+    swamp: 'Nébula de pântano... parece a bagunça do laboratório do Alchemius.'
+  },
+  solarius: {
+    crystal: 'A luz solar reflete nesses cristais como uma catedral!',
+    swamp: 'Nem o nevoeiro desse pântano esconde o brilho da aurora!'
+  },
+  alchemius: {
+    crystal: 'Quartzo puro! Se eu coletar uma lasca, minha poção fica azul neon!',
+    swamp: 'Pântano Corrompido! Ingredientes grátis por toda parte!'
+  },
+  chronos: {
+    crystal: 'Gelo conserva o tempo... mas atrasa minha agenda em dois minutos.',
+    swamp: 'Pântano de novo? Já pisei nessa poça semana que vem.'
+  }
+};
+
+export default { STORY_OVERVIEW, MAGE_LINES, BIOME_FRAGMENTS, BOSS_LINES, BIOME_ENTER_LINES };

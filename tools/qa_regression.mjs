@@ -543,6 +543,28 @@ const tests = {
     assert.deepEqual(out, { daily: true, intro: true, reply: true, defeat: true, triad: true, phase2: true, all: true });
   },
 
+  async 'História: o mago comenta cada bioma novo, depois de terminar a fala anterior'(page) {
+    assert(await greet(page), 'a fala de abertura não apareceu');
+    const out = await page.evaluate(async () => {
+      const { BIOME_ENTER_LINES, MAGE_LINES } = await import('/src/config/storyData.js');
+      const { BIOMES } = await import('/src/config/biomesData.js');
+      const s = window.__HABEY_SCENE__;
+      s.isPausedByDebug = true;
+      s.syncPause();
+      s.spawnSystem.killAllEnemiesOnScreen(false);
+      const said = () => document.querySelector('#speech p').textContent;
+      const id = s.player.characterData.id;
+      s.biomes.enter(BIOMES.findIndex((b) => b.id === 'crystal'));
+      s.story.update(16, s.player);
+      const waits = said() === MAGE_LINES[id].opening;
+      s.story.update(5000, s.player);
+      const crystal = said() === BIOME_ENTER_LINES[id].crystal;
+      const all = Object.keys(MAGE_LINES).every((m) => BIOMES.slice(1).every((b) => BIOME_ENTER_LINES[m]?.[b.id]));
+      return { waits, crystal, all };
+    });
+    assert.deepEqual(out, { waits: true, crystal: true, all: true });
+  },
+
   async 'História: fala, página perdida guardada e Grimório na frente da pausa'(page) {
     assert(await greet(page), 'a fala de abertura não apareceu');
     const read = await page.evaluate(() => {
@@ -1633,6 +1655,8 @@ try {
       const page = await context.newPage();
       const pageErrors = [];
       page.on('pageerror', (err) => pageErrors.push(err.message));
+      const lost = [];
+      page.on('requestfailed', (r) => lost.push(`${r.url().replace(URL, '')} (${r.failure()?.errorText})`));
       try {
         await page.goto(URL);
         await page.waitForSelector('#char-grid .char-card');
@@ -1643,7 +1667,7 @@ try {
         console.log(`✔ ${name}`);
       } catch (err) {
         failures += 1;
-        console.error(`✖ ${name}: ${err.message}`);
+        console.error(`✖ ${name}: ${err.message}${lost.length ? `\narquivos que não carregaram: ${lost.slice(0, 5).join(', ')}` : ''}`);
       } finally {
         await context.close();
       }
