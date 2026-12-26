@@ -213,7 +213,7 @@ export const ACTIVE_SKILLS = [
     element: 'arcane',
     targeting: 'vortex',
     icon: '🔮',
-    baseDamage: 30,
+    baseDamage: 25,
     cooldown: 1450,
     projectiles: 1,
     speed: 260,

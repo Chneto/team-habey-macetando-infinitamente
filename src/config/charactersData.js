@@ -261,7 +261,7 @@ export const CHARACTERS_DATA = [
       critChance: 0.05,
       attackSpeedMult: 1.00,
       areaMult: 1.00,
-      pickupRadiusMult: 1.50,
+      pickupRadiusMult: 1.30,
       regenPerSec: 0,
       luckMult: 1.00,
       cooldownReduction: 0,
