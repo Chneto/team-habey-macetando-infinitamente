@@ -617,10 +617,6 @@ kbd {
   margin: 7px 3px 0;
 }
 
-.hud-trait[hidden] {
-  display: none;
-}
-
 .hud-trait span {
   width: 73px;
   height: 7px;

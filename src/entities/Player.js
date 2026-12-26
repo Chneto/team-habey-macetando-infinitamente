@@ -12,7 +12,7 @@ import soundManager from '../systems/SoundManager.js';
 
 const DASH_MEMORY_MS = 140;
 
-const BARRIER_MS = 9000;
+const BARRIER_MS = 12000;
 
 export class Player {
   constructor(scene, x, y, characterId = 'petrus') {
@@ -507,6 +507,11 @@ export class Player {
   }
 
   /** Quanto falta para a passiva do mago disparar, para quem tem uma que enche. */
+  get traitMeters() {
+    const own = this.traitMeter;
+    return [...(own ? [own] : []), ...(this.scene.combatSystem?.heroSkills.meters || [])];
+  }
+
   get traitMeter() {
     switch (this.characterData.id) {
       case 'volt':
@@ -524,11 +529,11 @@ export class Player {
 
   onGemCollected() {
     this.gemsCollectedCount += 1;
-    // Nyx: 25 gemas dão uma barreira, no máximo uma a cada 9 s (sem isso, o fim da partida vira imunidade)
+    // Nyx: 25 gemas dão uma barreira, no máximo uma a cada 12 s (sem isso, o fim da partida vira imunidade)
     if (this.characterData.id === 'nyx' && this.gemsCollectedCount >= 25 && this.scene.gameTimeMs >= this.nextBarrierAt) {
       this.gemsCollectedCount = 0;
       this.nextBarrierAt = this.scene.gameTimeMs + BARRIER_MS;
-      this.barrierCharges = Math.min(3, this.barrierCharges + 1);
+      this.barrierCharges = Math.min(2, this.barrierCharges + 1);
       this.scene.combatSystem?.spawnFloatingText(this.sprite.x, this.sprite.y - 28, '+ESCUDOS DO VAZIO', '#a855f7');
     }
   }
@@ -542,9 +547,7 @@ export class Player {
     const dtSec = deltaMs / 1000;
 
     // HP Regeneration
-    if (this.regenPerSec > 0 && this.hp < this.maxHp) {
-      this.hp = Math.min(this.maxHp, this.hp + this.regenPerSec * dtSec);
-    }
+    if (this.regenPerSec > 0) this.heal(this.regenPerSec * dtSec);
 
     // Stamina / Dash Charge Recovery
     if (this.dashCharges < this.maxDashCharges) {

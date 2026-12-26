@@ -14,6 +14,8 @@ const GRENADE_EFFECTS = ['fire', 'ice', 'poison', 'vacuum', 'gold'];
  * Armas e passivas exclusivas. Cada arma cria "atores": objetos com vida própria
  * que `update` move até `life` acabar. O dano passa sempre pelo CombatSystem.
  */
+const rewindCooldown = (level) => 130000 - level * 10000;
+
 export class HeroSkills {
   constructor(combat) {
     this.combat = combat;
@@ -226,6 +228,7 @@ export class HeroSkills {
         },
         tick: (me) => {
           this.scene.impactFx?.burst(sprite.x, sprite.y, c.color, 1);
+          this.scene.spawnSystem.damageInteractablesNear(sprite.x, sprite.y, 52 * c.area, c.damage);
           for (const e of this.living(this.near(sprite.x, sprite.y, 52 * c.area))) {
             if (me.age - (hits.get(e) ?? -999) < 320) continue;
             hits.set(e, me.age);
@@ -254,7 +257,7 @@ export class HeroSkills {
         tick: (me) => {
           if (me.age < 200 || !this.near(x, y, 34).length) return;
           this.blast(x, y, 66 * c.area, c.damage, c, { stunMs: 700 });
-          if (c.top) for (const e of this.living(this.near(x, y, 170).slice(0, 4))) this.combat.fireBeamStrike(x, y, e.sprite.x, e.sprite.y, Math.round(c.damage * 0.4), 'ice');
+          if (c.top) for (const e of this.living(this.near(x, y, 170).slice(0, 4))) this.combat.fireBeamStrike(x, y, e.sprite.x, e.sprite.y, Math.round(c.damage * 0.4), 'ice', { slotRef: c.slot });
           me.life = 0;
         }
       });
@@ -273,6 +276,7 @@ export class HeroSkills {
         life: 340,
         move: (_dt, t) => sprite.setPosition(this.player.sprite.x, this.player.sprite.y).setAlpha(this.combat.getVfxAlpha(0.55 * Math.sin(Math.PI * t)))
       });
+      this.scene.spawnSystem.damageInteractablesNear(c.x + Math.cos(angle) * reach * 0.55, c.y + Math.sin(angle) * reach * 0.55, reach * 0.4, c.damage);
       for (const e of this.living(this.near(c.x, c.y, reach))) {
         const off = Math.atan2(e.sprite.y - c.y, e.sprite.x - c.x) - angle;
         if (Math.abs(Math.atan2(Math.sin(off), Math.cos(off))) > 0.5) continue;
@@ -369,6 +373,7 @@ export class HeroSkills {
             sprite.setAlpha(this.combat.getVfxAlpha(0.75 * Math.min(1, t * 6, (1 - t) * 6)));
           },
           tick: () => {
+            this.scene.spawnSystem.damageInteractablesNear(sprite.x, sprite.y, 42, c.damage);
             for (const e of this.living(this.near(sprite.x, sprite.y, 42))) {
               if (bitten.has(e)) continue;
               bitten.add(e);
@@ -440,6 +445,7 @@ export class HeroSkills {
         every: Math.max(260, 560 - c.level * 50),
         move: (_dt, t, me) => sprite.setScale(Math.min(1, me.age / 200, (1 - t) * 10)).setY(y + Math.sin(me.age * 0.004) * 5),
         tick: () => {
+          this.scene.spawnSystem.damageInteractablesNear(x, y, 120, c.damage);
           const foes = this.near(x, y, 290 * c.area).sort((p, q) => Math.hypot(p.sprite.x - x, p.sprite.y - y) - Math.hypot(q.sprite.x - x, q.sprite.y - y));
           for (const e of this.living(foes.slice(0, 1 + c.extra))) {
             this.scene.areaFx.bolt([{ x, y: sprite.y }, { x: e.sprite.x, y: e.sprite.y }], c.color, 4);
@@ -469,8 +475,7 @@ export class HeroSkills {
       },
       tick: () => {
         this.combat.blockEnemyProjectilesNear(a.x, a.y, reach);
-        for (const e of this.living(this.near(a.x, a.y, reach).slice(0, 4))) {
-          if (gone.has(e)) continue;
+        for (const e of this.living(this.near(a.x, a.y, reach).filter((e) => !gone.has(e)).slice(0, 4))) {
           gone.add(e);
           if (!e.isBoss && !e.isMiniBoss) {
             const r = Math.random() * TAU;
@@ -527,7 +532,7 @@ export class HeroSkills {
         this.combat.blockEnemyProjectilesNear(x, y, radius);
         for (let i = before - this.combat.enemyProjectiles.length; i > 0; i--) {
           const foe = this.combat.findNearestEnemy(x, y, 640);
-          if (foe) this.combat.fireBeamStrike(x, y, foe.sprite.x, foe.sprite.y, c.damage * 2, 'fire');
+          if (foe) this.combat.fireBeamStrike(x, y, foe.sprite.x, foe.sprite.y, c.damage * 2, 'fire', { slotRef: c.slot });
         }
         if (me.age % 400 < 50) this.hit(x, y, radius, Math.round(c.damage * 0.6), c, { knockback: 120 });
       },
@@ -639,8 +644,11 @@ export class HeroSkills {
       every: 300,
       move: (dt, t, me) => {
         sprite.setRotation(me.age * 0.0004).setAlpha(this.combat.getVfxAlpha(0.6 * Math.min(1, t * 10, (1 - t) * 8)));
+        const now = this.scene.gameTimeMs;
+        if (now < (this.scene.enemiesFrozenUntil || 0)) return;
         for (const p of this.combat.enemyProjectiles) {
-          if (Math.hypot(p.x - x, p.y - y) > radius) continue;
+          if (p.slowedAt === now || Math.hypot(p.x - x, p.y - y) > radius) continue; // duas bolhas não somam
+          p.slowedAt = now;
           p.x -= p.vx * dt * 0.9;
           p.y -= p.vy * dt * 0.9;
         }
@@ -659,7 +667,7 @@ export class HeroSkills {
   updatePassives(timeMs, deltaMs) {
     const { player } = this;
     const speed = Math.hypot(player.moveVel.x, player.moveVel.y);
-    this.stillMs = speed < 20 ? this.stillMs + deltaMs : Math.max(0, this.stillMs - deltaMs * 3);
+    this.stillMs = speed < 20 ? Math.min(2000, this.stillMs + deltaMs) : Math.max(0, this.stillMs - deltaMs * 3);
 
     if (this.level('overcharge') && timeMs >= this.surgeUntil && speed > 60) {
       this.charge += deltaMs / (9500 - this.level('overcharge') * 1000);
@@ -725,13 +733,34 @@ export class HeroSkills {
     }
   }
 
+  /** Barras das passivas que carregam, para a HUD. */
+  get meters() {
+    const now = this.scene.gameTimeMs;
+    const list = [];
+    if (this.level('overcharge')) list.push({ label: 'Sobrecarga', fill: now < this.surgeUntil ? 1 : this.charge });
+    const rewind = this.level('rewind');
+    if (rewind) list.push({ label: 'Rebobinar', fill: 1 - Math.max(0, this.nextRewindAt - now) / rewindCooldown(rewind) });
+    return list;
+  }
+
   /** O ouro é guardado de 10 em 10, porque salvar a cada moeda travaria a partida. */
   earn(amount) {
     this.player.goldEarned += amount;
     this.gold += amount;
     if (this.gold < 10) return;
-    saveManager.addGold(this.gold);
+    this.flushGold();
+  }
+
+  /** Precisa rodar antes de sair do modo zoeira, senão o resto cairia no progresso de verdade. */
+  flushGold() {
+    if (this.gold) saveManager.addGold(this.gold);
     this.gold = 0;
+  }
+
+  /** Fim de partida: o que ainda estava no ar some junto com a queda. */
+  fadeOut() {
+    const targets = this.actors.map((a) => a.sprite).filter(Boolean);
+    if (targets.length) this.scene.tweens.add({ targets, alpha: 0, duration: 450 });
   }
 
   /** Devolve true quando a morte foi desfeita. */
@@ -740,7 +769,7 @@ export class HeroSkills {
     if (!level || timeMs < this.nextRewindAt) return false;
     const { player } = this;
     const then = this.past[0] || { x: player.sprite.x, y: player.sprite.y, hp: 0 };
-    this.nextRewindAt = timeMs + 130000 - level * 10000;
+    this.nextRewindAt = timeMs + rewindCooldown(level);
     player.hp = Math.max(Math.round(player.maxHp * 0.45), Math.min(player.maxHp, then.hp));
     player.sprite.setPosition(then.x, then.y);
     player.invincibleUntil = timeMs + 2200;
@@ -757,8 +786,6 @@ export class HeroSkills {
   destroy() {
     for (const actor of this.actors) actor.sprite?.destroy();
     this.actors = [];
-    if (this.gold) saveManager.addGold(this.gold);
-    this.gold = 0;
   }
 }
 

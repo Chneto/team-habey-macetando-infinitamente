@@ -610,14 +610,9 @@ export class UIManager {
       return `<span><b style="width:${Math.round(fill * 100)}%"></b></span>`;
     }).join('');
 
-    const meter = player.traitMeter;
-    const trait = $('hud-trait');
-    trait.hidden = !meter;
-    if (meter) {
-      trait.querySelector('b').style.width = `${Math.round(meter.fill * 100)}%`;
-      trait.querySelector('em').textContent = meter.label;
-      trait.classList.toggle('is-full', meter.fill >= 1);
-    }
+    $('hud-traits').innerHTML = player.traitMeters
+      .map(({ label, fill }) => `<div class="hud-trait ${fill >= 1 ? 'is-full' : ''}"><span><b style="width:${Math.round(fill * 100)}%"></b></span><em>${label}</em></div>`)
+      .join('');
 
     this.renderSkillSlotsHud(player);
     this.updateBossHud();
@@ -768,12 +763,16 @@ export class UIManager {
     el.lastElementChild.textContent = text;
     el.hidden = false;
     replay(el, 'show');
-    clearTimeout(this.speechTimeout);
-    this.speechTimeout = setTimeout(() => { el.hidden = true; }, mage ? 5000 : 7000);
+    this.speechLeft = mage ? 5000 : 7000;
+  }
+
+  /** Conta no relógio da partida: pausa e escolha de cartas não comem o tempo de leitura. */
+  tickSpeech(deltaMs) {
+    if (this.speechLeft > 0 && (this.speechLeft -= deltaMs) <= 0) $('speech').hidden = true;
   }
 
   clearBanners() {
-    clearTimeout(this.speechTimeout);
+    this.speechLeft = 0;
     $('speech').hidden = true;
     clearTimeout(this.bannerTimeout);
     this.bannerTimeout = null;

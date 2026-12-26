@@ -148,7 +148,7 @@ export class Pet {
           const focusBonus = 1 + this.focusDurationSec * 0.02;
           const owlDmg = Math.round(baseDmg * focusBonus);
           AnimationSystem.playCastAnimation(this.sprite);
-          cs.fireBeamStrike(this.sprite.x, this.sprite.y, target.sprite.x, target.sprite.y, owlDmg, 'ice', this);
+          cs.fireBeamStrike(this.sprite.x, this.sprite.y, target.sprite.x, target.sprite.y, owlDmg, 'ice', { petRef: this });
         }
         break;
       }

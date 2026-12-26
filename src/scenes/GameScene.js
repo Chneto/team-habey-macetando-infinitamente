@@ -123,11 +123,13 @@ export class GameScene extends Phaser.Scene {
     // Global Restart / Return to Menu listeners
     this.onRestartBound = () => {
       this.cleanupListeners();
+      this.combatSystem?.heroSkills.flushGold();
       saveManager.endSandbox();
       this.scene.restart({ characterId: saveManager.getSelectedCharacterId(), daily: Boolean(this.daily) });
     };
     this.onReturnMenuBound = () => {
       this.cleanupListeners();
+      this.combatSystem?.heroSkills.flushGold();
       if (saveManager.endSandbox()) uiManager.renderMainMenu();
       this.scene.start('MenuScene');
     };
@@ -526,6 +528,8 @@ export class GameScene extends Phaser.Scene {
     this.isVictory = victory;
     this.isGameOver = true;
     this.syncPause();
+    this.combatSystem.heroSkills.flushGold();
+    this.combatSystem.heroSkills.fadeOut();
 
     saveManager.recordRunEnd({
       timeSeconds: this.runSeconds,

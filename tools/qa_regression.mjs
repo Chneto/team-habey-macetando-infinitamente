@@ -195,7 +195,7 @@ const tests = {
     assert.equal(blasts, 1);
   },
 
-  async 'Barreira da Nyx: 25 gemas, no máximo uma a cada 9 s'(page) {
+  async 'Barreira da Nyx: 25 gemas, no máximo uma a cada 12 s'(page) {
     const out = await page.evaluate(() => {
       const s = window.__HABEY_SCENE__;
       s.isPausedByDebug = true;
@@ -207,7 +207,7 @@ const tests = {
         return p.barrierCharges;
       };
       const seen = [collect(24), collect(1), collect(200)];
-      s.gameTimeMs += 9000;
+      s.gameTimeMs += 12000;
       return [...seen, collect(1)];
     });
     assert.deepEqual(out, [0, 1, 1, 2]);
@@ -369,6 +369,45 @@ const tests = {
     }
   },
 
+  async 'Exclusivas: maldição respeita o Rebobinar, bolhas não invertem tiros e o basalto cansa'(page) {
+    const out = await page.evaluate(() => {
+      const s = window.__HABEY_SCENE__;
+      s.isPausedByDebug = true;
+      s.syncPause();
+      const { player: p, combatSystem: c } = s;
+      const h = c.heroSkills;
+      s.spawnSystem.killAllEnemiesOnScreen(false);
+      p.addOrUpgradePassiveSkill('basalt_skin', 1);
+      p.moveVel = { x: 0, y: 0 };
+      for (let i = 0; i < 600; i++) h.updatePassives(s.gameTimeMs, 100);
+      const still = h.stillMs;
+
+      // duas bolhas sobre o mesmo tiro: ele segue adiante, só que devagar
+      const { x, y } = p.sprite;
+      c.spawnEnemyProjectile(x + 60, y, x + 400, y, 200, 1);
+      const shot = c.enemyProjectiles.at(-1);
+      const cast = { slot: null, element: 'arcane', x, y, tx: x + 100, ty: y, area: 1, time: 1, damage: 0, top: false };
+      h.still_zone(cast);
+      h.still_zone(cast);
+      const from = shot.x;
+      for (let i = 0; i < 10; i++) c.update((s.gameTimeMs += 16), 16, p);
+      const moved = shot.x - from;
+
+      p.addOrUpgradePassiveSkill('rewind', 1);
+      s.spawnSystem.spawnFinalBossNow();
+      const boss = s.spawnSystem.enemies.find((e) => e.isFinalBoss);
+      return { still, slow: moved > 0 && moved < 12, meters: h.meters.map((m) => m.label), hasBoss: Boolean(boss), hp: (() => {
+        boss.suddenDeathRemainingSec = 0;
+        boss.bloodCurseTickAccum = 0;
+        p.hp = 1;
+        p.isGodMode = false;
+        boss.update((s.gameTimeMs += 1000), 1000, p);
+        return !p.isDead && p.hp > 1;
+      })() };
+    });
+    assert.deepEqual(out, { still: 2000, slow: true, meters: ['Rebobinar'], hasBoss: true, hp: true });
+  },
+
   async 'Exclusivas: horda que morre em cadeia não derruba o jogo'(page) {
     const ids = await page.evaluate(async () => (await import('/src/config/heroSkills.js')).HERO_ACTIVES.map((s) => s.id));
     const crowd = Array.from({ length: 60 }, (_, i) => ({ d: 40 + (i % 12) * 18, a: i * 2.4 }));
@@ -508,8 +547,8 @@ const tests = {
         s.player.characterData = { ...s.player.characterData, id };
         Object.assign(s.player, set);
         s.uiManager.updateHud();
-        const el = document.getElementById('hud-trait');
-        return el.hidden ? null : [el.querySelector('b').style.width, el.classList.contains('is-full')];
+        const el = document.querySelector('.hud-trait');
+        return el && [el.querySelector('b').style.width, el.classList.contains('is-full')];
       };
       return {
         near,

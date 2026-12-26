@@ -311,7 +311,7 @@ class SoundManager {
       this.playTone({ freq: 660, endFreq: 493.88, duration: 0.12, type: 'sine', volume: 0.045, delay: 0.09 });
       return;
     }
-    if (id.includes('zona') || id.includes('parada') || id.includes('stasis')) {
+    if (id.includes('still') || id.includes('zona') || id.includes('parada') || id.includes('stasis')) {
       this.playTone({ freq: 480, endFreq: 180, duration: 0.24, type: 'sine', volume: 0.09 });
       return;
     }

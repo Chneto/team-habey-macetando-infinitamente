@@ -21,6 +21,7 @@ export class StorySystem {
   }
 
   update(deltaMs, player) {
+    this.scene.uiManager?.tickSpeech(deltaMs);
     if (!this.greeted && this.scene.gameTimeMs > 1500) {
       this.greeted = true;
       this.say(this.lines.opening);
@@ -68,7 +69,8 @@ export class StorySystem {
     soundManager.playLoreFound();
     this.scene.areaFx.ring(x, y, 80, 0xfcd34d, 500);
     this.scene.uiManager?.speak(text);
-    player.gainXp(Math.round(player.xpToNext * 0.2));
+    // No Desafio do Dia todos têm o mesmo caminho, tenham lido a página antes ou não
+    if (!this.scene.daily) player.gainXp(Math.round(player.xpToNext * 0.2));
   }
 
   removePage() {

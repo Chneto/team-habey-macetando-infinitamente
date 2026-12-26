@@ -1054,10 +1054,10 @@ export class CombatSystem {
     });
   }
 
-  fireBeamStrike(ox, oy, tx, ty, damage, element, petRef = null, visualOnly = false) {
+  fireBeamStrike(ox, oy, tx, ty, damage, element, { petRef = null, slotRef = null, visualOnly = false } = {}) {
     const color = ELEMENTS[element]?.color || 0x38bdf8;
     this.scene.areaFx.bolt([{ x: ox, y: oy }, { x: tx, y: ty }], color);
-    if (!visualOnly) this.damageEnemiesInRadius(tx, ty, 38, damage, { element, petRef });
+    if (!visualOnly) this.damageEnemiesInRadius(tx, ty, 38, damage, { element, petRef, slotRef });
   }
 
   /** Todo tiro inimigo tem a mesma cor e fica acima de qualquer efeito. */
