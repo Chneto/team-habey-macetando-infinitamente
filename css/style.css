@@ -770,6 +770,13 @@ kbd {
   animation: unroll 0.22s ease-out;
 }
 
+/* abaixo disso a fala encostaria nas armas do rodapé */
+@media (max-width: 1500px) {
+  .speech {
+    bottom: 96px;
+  }
+}
+
 .speech[hidden] {
   display: none;
 }
