@@ -1089,6 +1089,32 @@ const tests = {
     assert.equal(await page.evaluate(() => Boolean(window.__HABEY_SCENE__.daily)), true, 'jogar novamente deve repetir o Desafio');
   },
 
+  async 'Som: cada fim de partida toca um som só, e evolução e fusão são diferentes'(page) {
+    const out = await page.evaluate(async () => {
+      const { soundManager } = await import('/src/systems/SoundManager.js');
+      const s = window.__HABEY_SCENE__;
+      s.isPausedByDebug = true;
+      s.syncPause();
+      let played = [];
+      for (const name of ['playVictoryFanfare', 'playNewRecord', 'playBossSpawn', 'playEvolution']) soundManager[name] = (arg) => played.push(arg === true ? name + ':fusao' : name);
+      const end = (victory, isRecord) => {
+        played = [];
+        s.isVictory = victory;
+        s.result = s.buildResult();
+        s.uiManager.showGameOverAnalytics();
+        s.events.emit('run:ended', { result: { ...s.result, victory }, isRecord, isZoeira: false });
+        return played.join();
+      };
+      const ends = [end(true, true), end(false, true), end(false, false)];
+      const { SYNERGY_EVOLUTIONS, DUAL_FUSIONS } = await import('/src/config/skillsData.js');
+      played = [];
+      s.player.applyEvolutionOrFusion(SYNERGY_EVOLUTIONS[0]);
+      s.player.applyEvolutionOrFusion(DUAL_FUSIONS[0]);
+      return [...ends, ...played];
+    });
+    assert.deepEqual(out, ['playVictoryFanfare', 'playNewRecord', 'playBossSpawn', 'playEvolution', 'playEvolution:fusao']);
+  },
+
   async 'Som: Arconte derrotado e troca de forma da Tríade têm som próprio'(page) {
     const out = await page.evaluate(async () => {
       const { soundManager } = await import('/src/systems/SoundManager.js');

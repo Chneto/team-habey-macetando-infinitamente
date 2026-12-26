@@ -335,13 +335,6 @@ class SoundManager {
     });
   }
 
-  playEvolution() {
-    const notes = [440, 554.37, 659.25, 880, 1108.73];
-    notes.forEach((n, idx) => {
-      this.playTone({ freq: n, endFreq: n * 1.05, duration: 0.24, type: 'sawtooth', volume: 0.15, delay: idx * 0.08 });
-    });
-  }
-
   playBossSpawn() {
     this.playTone({ freq: 140, endFreq: 65, duration: 0.65, type: 'sawtooth', volume: 0.20 });
     this.playTone({ freq: 98, endFreq: 49, duration: 0.75, type: 'square', volume: 0.15, delay: 0.15 });

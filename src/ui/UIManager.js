@@ -1093,8 +1093,6 @@ export class UIManager {
         .join('');
     }
 
-    if (this.scene.isVictory) soundManager.playEvolution();
-    else soundManager.playBossSpawn();
     a11yModalManager.open(modal);
   }
 }

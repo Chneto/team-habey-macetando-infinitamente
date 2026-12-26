@@ -758,6 +758,7 @@ export class SpawnSystem {
       } else if (wasMainBoss && player) {
         // A luta é dura; vencê-la devolve fôlego para a onda seguinte
         soundManager.playBossDefeated();
+        this.scene.time.delayedCall(550, () => soundManager.playShrineHeal());
         this.scene.story?.bossDefeated(enemy);
         player.heal(Math.round(player.maxHp * 0.4));
         this.scene.uiManager?.showBanner(`${enemy.template.name.split(',')[0]} caiu! Você recuperou 40% da vida`, '#4ade80');

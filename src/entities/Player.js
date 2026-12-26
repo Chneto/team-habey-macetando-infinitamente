@@ -319,7 +319,7 @@ export class Player {
       this.activeSkills.set(recipe.id, entry);
       saveManager.discoverItem(recipe.id);
       saveManager.unlockAchievement('fusion_archon');
-      soundManager.playEvolution();
+      soundManager.playEvolution(true);
       this.recalculateStats();
       return entry;
     }
