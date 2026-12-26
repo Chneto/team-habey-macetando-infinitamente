@@ -757,6 +757,7 @@ export class SpawnSystem {
         this.scene.uiManager?.showBanner(`Titã derrotado: ${goldReward} de ouro`, '#fbbf24');
       } else if (wasMainBoss && player) {
         // A luta é dura; vencê-la devolve fôlego para a onda seguinte
+        soundManager.playBossDefeated();
         player.heal(Math.round(player.maxHp * 0.4));
         this.scene.uiManager?.showBanner(`${enemy.template.name.split(',')[0]} caiu! Você recuperou 40% da vida`, '#4ade80');
       }
