@@ -184,3 +184,4 @@ Achados visuais com passos para repetir:
   - Música Camada 3: trocada de `square` para `triangle` (`volume: 0.018`, `attack: 0.014s`) eliminando fadiga auditiva em sessões de 5+ min.
 - Claude (`claude/c7-final` -> `ciclo-7`): PR 20 integrado e Alchemius mais resistente. Simulador, rodada de 80 partidas antes desse reforço: medianas 12:49 e 14:03, 13 vitórias. Alchemius depois do reforço, 20 partidas: 15:50 e 14:58, 2 vitórias. A Nyx segue a mais forte no simulador (4 vitórias em 8).
 - Claude: a força da Nyx vinha do Portal Gêmeo, que engolia tiros inimigos. Sem isso, e com o dano dela de volta a 100%: 24 partidas, medianas 16:21 e 16:13, 4 vitórias. Os dois achados do PR 21 (portal opaco e cristais da Crya) foram corrigidos.
+- Claude: PRs 23 e 24 integrados. A fala do Desafio do Dia foi ligada em `StorySystem` e o terceiro marco de cada bioma está no mapa. O conteúdo dos PRs 17, 18, 19, 21, 23 e 24 já está em `ciclo-7`; não precisam de merge próprio.
