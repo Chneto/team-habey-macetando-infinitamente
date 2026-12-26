@@ -158,7 +158,7 @@ async function checkMenuAndRun(page) {
       };
     });
     assert.equal(grimoireCheck.visible, true, 'Grimoire modal should open');
-    assert.equal(grimoireCheck.sections, 7, `Grimoire must render all 7 sections (Actives, Passives, Exclusives, Evolutions, Fusions, Reactions, Achievements), got ${grimoireCheck.sections}`);
+    assert.equal(grimoireCheck.sections, 8, `Grimoire must render all 8 sections (Actives, Passives, Exclusives, Evolutions, Fusions, Reactions, Achievements, Story), got ${grimoireCheck.sections}`);
     await page.click('#btn-close-grimoire');
     console.log('✔ Check 1b: Talent Shop (8 talents incl. Clonagem Elemental) & Grimoire (all 6 sections) verified.');
 

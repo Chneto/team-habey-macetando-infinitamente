@@ -720,6 +720,41 @@ kbd {
   opacity: 0.85;
 }
 
+.speech {
+  position: absolute;
+  bottom: 18px;
+  left: 18px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: min(400px, 30vw);
+  padding: 8px 14px 8px 8px;
+  background: rgba(12, 13, 21, 0.62);
+  box-shadow: inset 4px 0 var(--mage, var(--gold));
+  animation: unroll 0.22s ease-out;
+}
+
+.speech[hidden] {
+  display: none;
+}
+
+.speech p {
+  font-size: 17px;
+  line-height: 1.3;
+}
+
+.speech-face {
+  flex: none;
+  width: 60px;
+  height: 60px;
+}
+
+.gameover-quote {
+  margin-bottom: 12px;
+  font: 400 22px/1.25 var(--display);
+  color: var(--gold);
+}
+
 .edge-indicators-layer {
   position: absolute;
   inset: 0;
@@ -1664,6 +1699,39 @@ kbd {
   }
 
   /* embaixo ficam o direcional e a esquiva */
+  .tabs {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+  }
+
+  .tab {
+    flex: none;
+  }
+
+  .speech {
+    z-index: 1;
+    top: 268px;
+    right: 8px;
+    bottom: auto;
+    left: 8px;
+    width: auto;
+    padding: 5px 10px 5px 5px;
+    background: rgba(12, 13, 21, 0.86);
+  }
+
+  .speech p {
+    font-size: 15px;
+  }
+
+  .speech-face {
+    width: 42px;
+    height: 42px;
+  }
+
+  .speech-face .ico {
+    --s: 42px !important;
+  }
+
   .minimap {
     top: 118px;
     right: 8px;

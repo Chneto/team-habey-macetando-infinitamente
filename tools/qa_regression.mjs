@@ -369,6 +369,29 @@ const tests = {
     }
   },
 
+  async 'Exclusivas: horda que morre em cadeia não derruba o jogo'(page) {
+    const ids = await page.evaluate(async () => (await import('/src/config/heroSkills.js')).HERO_ACTIVES.map((s) => s.id));
+    const crowd = Array.from({ length: 60 }, (_, i) => ({ d: 40 + (i % 12) * 18, a: i * 2.4 }));
+    for (const id of ids) {
+      const left = await withHeroSkill(page, id, 5, crowd, ({ s, p, foes, tick }) => {
+        p.addOrUpgradePassiveSkill('shatter', 5);
+        p.addOrUpgradePassiveSkill('transmutation', 5);
+        // metade em chamas e metade gelada: explosões do Ignis e lascas da Crya se misturam
+        p.characterData = { ...p.characterData, id: 'ignis' };
+        foes.forEach((e, i) => {
+          e.hp = 1;
+          e.maxHp = 400;
+          e.activeElement = i % 2 ? 'fire' : 'ice';
+          e.elementExpiresAt = Infinity;
+        });
+        s.gemManager.spawnGem = () => {};
+        tick(6000);
+        return foes.filter((e) => !e.isDead).length;
+      });
+      assert(left < 60, `${id} não derrubou ninguém`);
+    }
+  },
+
   async 'Exclusivas: passivas defendem, fortalecem e desfazem a morte'(page) {
     const near = [{ d: 60 }];
     const armor = await withHeroSkill(page, 'basalt_skin', 5, [], ({ p, tick }) => {
@@ -438,6 +461,31 @@ const tests = {
     assert.deepEqual(out.bad, []);
     assert(out.own > 90, `exclusivas aparecem pouco: ${out.own} de 300`);
     assert(out.marked, 'a exclusiva mostra o retrato do dono');
+  },
+
+  async 'História: fala, página perdida guardada e Grimório na frente da pausa'(page) {
+    await page.waitForFunction(() => !document.getElementById('speech').hidden, null, { timeout: 15000 });
+    const read = await page.evaluate(() => {
+      const s = window.__HABEY_SCENE__;
+      s.isPausedByDebug = true;
+      s.syncPause();
+      s.story.dropPage(s.player);
+      const { id, x, y, text } = s.story.page;
+      s.player.sprite.setPosition(x, y);
+      s.story.update(16, s.player);
+      const said = document.querySelector('#speech p').textContent === text;
+      s.story.dropPage(s.player);
+      const next = s.story.page.id;
+      s.isPausedByDebug = false;
+      s.syncPause();
+      return { id, said, next };
+    });
+    assert(read.said && read.next !== read.id, 'a página lida não volta a aparecer');
+    assert((await readSave(page)).grimoireDiscovered.includes(read.id));
+    await page.click('#btn-pause-game');
+    await page.click('#btn-pause-grimoire');
+    await page.locator('#grimoire-content .tab', { hasText: 'História' }).click({ timeout: 5000 });
+    assert.equal(await page.locator('.grimoire-section:not([hidden]) .grimoire-item:not(.undiscovered)').count(), 1);
   },
 
   async 'Pets: seis vagas, repetido sobe de nível e jaula cheia nunca trava'(page) {

@@ -11,7 +11,7 @@ const IMAGES = [
   'particle_spark', 'particle_dust', 'decal_splat', 'hazard_crystal', 'hazard_mana_geyser',
   'biome_column', 'biome_rubble', 'biome_ice', 'biome_mud',
   'hero_stone', 'hero_crack', 'hero_ember', 'hero_phoenix', 'hero_crystal', 'hero_snow', 'hero_rod', 'hero_fist', 'hero_roots',
-  'hero_tornado', 'hero_slash', 'hero_eye', 'hero_portal', 'hero_beam', 'hero_shield', 'hero_grenade', 'hero_mist', 'hero_clock'
+  'hero_tornado', 'hero_slash', 'hero_eye', 'hero_portal', 'hero_beam', 'hero_shield', 'hero_grenade', 'hero_mist', 'hero_clock', 'lore_page'
 ];
 
 export class AssetManager {

@@ -21,6 +21,14 @@ const swirl = (g, cx, cy, arms, from, to, twist, color, width) => {
 };
 
 export const HERO_PROPS = {
+  lore_page: [40, 44, (g) => {
+    g.halo(20, 22, 20, '#ffcf4a', 0.42);
+    g.poly([[7, 6], [30, 3], [34, 36], [11, 40]], '#e2cf9e', { bevel: 3 });
+    g.poly([[24, 4], [30, 3], [31, 10]], '#b59a62', { bevel: 1 });
+    for (const y of [13, 18, 23]) g.line(12, y, 27, y - 2, '#7a5a34', 1.3);
+    g.ell(25, 31, 4.6, 4.6, '#c23b2e');
+    g.dot(24, 30, '!#ffb0a0', 1.4);
+  }],
   hero_stone: [46, 56, (g) => {
     g.poly([[5, 53], [4, 28], [10, 11], [21, 3], [34, 9], [41, 27], [42, 53]], '#8d8478', { bevel: 10 });
     g.poly([[2, 54], [6, 45], [14, 48], [13, 55]], '#6b625c', { bevel: 3 });

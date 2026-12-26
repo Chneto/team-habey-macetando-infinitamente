@@ -16,6 +16,9 @@ import soundManager from '../systems/SoundManager.js';
 import a11yModalManager from './A11yModalManager.js';
 import { buildShareText, getDailyChallenge } from '../systems/RunResult.js';
 import { icon, portrait } from './icons.js';
+import { BIOME_FRAGMENTS, MAGE_LINES, STORY_OVERVIEW } from '../config/storyData.js';
+import { BIOMES } from '../config/biomesData.js';
+import { isPageFound, pageId } from '../systems/StorySystem.js';
 import Minimap from './Minimap.js';
 import './InputNavigator.js';
 
@@ -520,6 +523,11 @@ export class UIManager {
         })).join('')],
       ['Conquistas', 'Conquistas', `${achievements.length} de ${ACHIEVEMENTS_DATA.length} conquistadas.`,
         ACHIEVEMENTS_DATA.map((a) => item(a.id, a.name, a.description, { known: achievements.includes(a.id) })).join('')],
+      ['História', 'História', Object.values(STORY_OVERVIEW).join(' '),
+        BIOMES.flatMap(({ id, name }) => BIOME_FRAGMENTS[id].map((text, n) => {
+          const known = isPageFound(pageId(id, n));
+          return item('book', `${name}, página ${n + 1}`, known ? text : 'Perdida. Procure o papel que brilha no mapa e no radar.', { known });
+        })).join('')],
       ['Bestiário', null, 'Quem você vai encontrar pela frente.',
         [...ENEMY_TYPES, ...MINI_BOSS_TEMPLATES, ...MAIN_BOSS_TEMPLATES].map((m) => `
           <div class="grimoire-item bestiary-item">
@@ -741,7 +749,23 @@ export class UIManager {
     }, this.bannerQueue.length ? 1600 : 2600);
   }
 
+  /** Fala com retrato no canto. Sem mago, é uma página da história. */
+  speak(text, mage = null) {
+    const el = $('speech');
+    const face = el.firstElementChild;
+    face.className = `speech-face ${mage ? 'strip' : ''}`;
+    face.innerHTML = mage ? '' : icon('book', 60);
+    face.style.backgroundImage = mage ? portrait(mage.spriteKey) : '';
+    el.lastElementChild.textContent = text;
+    el.hidden = false;
+    replay(el, 'show');
+    clearTimeout(this.speechTimeout);
+    this.speechTimeout = setTimeout(() => { el.hidden = true; }, mage ? 5000 : 7000);
+  }
+
   clearBanners() {
+    clearTimeout(this.speechTimeout);
+    $('speech').hidden = true;
     clearTimeout(this.bannerTimeout);
     this.bannerTimeout = null;
     this.bannerQueue = [];
@@ -987,6 +1011,7 @@ export class UIManager {
     const titleEl = document.getElementById('gameover-modal-title');
     if (titleEl) titleEl.textContent = this.scene.isVictory ? 'Vitória! A Tríade caiu' : 'Você caiu, mas levou um monte junto';
     this.renderShareButton();
+    $('gameover-quote').textContent = `“${MAGE_LINES[player.characterData.id][this.scene.isVictory ? 'victory' : 'defeat']}”`;
 
     const summaryEl = document.getElementById('gameover-summary');
     if (summaryEl) {

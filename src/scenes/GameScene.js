@@ -14,7 +14,9 @@ import ImpactFx, { reducedMotion } from '../vfx/ImpactFx.js';
 import AnimationSystem from '../systems/AnimationSystem.js';
 import AreaFx from '../vfx/AreaFx.js';
 import RunRandom from '../systems/RunRandom.js';
+import StorySystem from '../systems/StorySystem.js';
 import BiomeSystem from '../systems/BiomeSystem.js';
+import { DECOR_FRAMES } from '../config/biomesData.js';
 import { computeScore, getDailyChallenge, getTodayKey } from '../systems/RunResult.js';
 
 const LOOK_AHEAD = 60;
@@ -71,6 +73,8 @@ export class GameScene extends Phaser.Scene {
 
     // Non-colliding background props (ancient runes, fissures, low vegetation)
     this.groundProps = [];
+    this.plants = [];
+    this.weather = {};
     this.initGroundProps();
     this.bossAtmosphereActive = false;
     this.bossWeatherParticles = [];
@@ -99,6 +103,7 @@ export class GameScene extends Phaser.Scene {
     uiManager.clearBanners();
     this.debugPanel = new DebugPanel(this);
     this.biomes = new BiomeSystem(this);
+    this.story = new StorySystem(this);
 
     // Spawn 1 initial Chest & 1 Pet Cage at moderate distance so edge arrows are immediately visible
     this.spawnSystem.createTreasureChest(520, -340);
@@ -135,22 +140,28 @@ export class GameScene extends Phaser.Scene {
   initGroundProps() {
     this.initEmittersAndDecalPool();
     this.torches = [];
-    for (let i = 0; i < 44; i++) {
+    for (let i = 0; i < 60; i++) {
       const px = (Math.random() - 0.5) * 2200;
       const py = (Math.random() - 0.5) * 1800;
       const isTorch = i % 5 === 0;
       const node = isTorch
         ? this.add.sprite(px, py, 'biome_torch').play({ key: 'torch_burn', startFrame: i % 4 })
-        : this.add.image(px, py, 'decor_aethelgard', i % 6).setFlipX(i % 2 === 0);
+        : this.add.image(px, py, 'decor_aethelgard', i % DECOR_FRAMES).setOrigin(0.5, 0.9).setFlipX(i % 2 === 0);
       if (isTorch) this.torches.push({ x: px, y: py, node, seed: Math.random() * 10 });
       this.groundProps.push(node.setDepth(1));
     }
   }
 
-  /** Cada bioma tem os próprios enfeites de chão. */
-  setDecor(key) {
+  /** Cada bioma tem os próprios enfeites de chão, plantas que balançam e clima. */
+  setDecor({ id, decorKey, sway }) {
+    this.plants = [];
     for (const node of this.groundProps) {
-      if (node.texture.key.startsWith('decor_')) node.setTexture(key, node.frame.name);
+      if (!node.texture.key.startsWith('decor_')) continue;
+      node.setTexture(decorKey, node.frame.name).setRotation(0);
+      if (sway.includes(Number(node.frame.name))) this.plants.push(node);
+    }
+    for (const [biome, emitter] of Object.entries(this.weather)) {
+      emitter.startFollow(this.player.sprite).emitting = biome === id;
     }
   }
 
@@ -183,17 +194,17 @@ export class GameScene extends Phaser.Scene {
     // 2. Persistent GPU Particle Emitters for zero Garbage Collection (GC) pauses
     if (this.add.particles) {
       try {
-        this.ambientMoteEmitter = this.add.particles(0, 0, 'particle_spark', {
-          speed: { min: 10, max: 25 },
-          angle: { min: 250, max: 290 },
-          scale: { start: 0.45, end: 0.1 },
-          alpha: { start: 0.35, end: 0 },
-          lifespan: { min: 1400, max: 2200 },
-          frequency: 240,
-          tint: [0x8b5cf6, 0x38bdf8],
-          emitting: true,
-          depth: 18
-        });
+        // Cinza que sobe, neve que cai, vaga-lumes que vagam: nascem em volta do mago e ficam no mundo
+        const drift = (config) => this.add.particles(0, 0, 'particle_spark', {
+          emitZone: { type: 'random', source: new Phaser.Geom.Rectangle(-620, -400, 1240, 800) },
+          emitting: false,
+          ...config
+        }).setDepth(26);
+        this.weather = {
+          aethelgard: drift({ speedX: { min: 6, max: 26 }, speedY: { min: -34, max: -12 }, scale: { start: 0.95, end: 0.25 }, alpha: { start: 0.6, end: 0 }, lifespan: 2800, frequency: 95, tint: [0xffb347, 0xff7a3c, 0x9c8f80] }),
+          crystal: drift({ speedX: { min: -26, max: -6 }, speedY: { min: 26, max: 58 }, scale: { min: 0.3, max: 0.85 }, alpha: { start: 0.7, end: 0 }, lifespan: 3600, frequency: 55, tint: [0xffffff, 0xbfe8ff] }),
+          swamp: drift({ speed: { min: 5, max: 20 }, scale: { min: 0.7, max: 1.25 }, alpha: { values: [0, 0.95, 0.2, 0.95, 0] }, lifespan: 3400, frequency: 120, blendMode: 'ADD', tint: [0xd9ff6a, 0x8dffb0] })
+        };
 
         this.bossAtmosphereEmitter = this.add.particles(0, 0, 'particle_spark', {
           speedY: { min: 380, max: 620 },
@@ -233,12 +244,12 @@ export class GameScene extends Phaser.Scene {
       }
     }
 
-    // Persistent Emitter Position Sync (Zero allocations per frame)
-    if (this.ambientMoteEmitter) {
-      this.ambientMoteEmitter.setPosition(
-        px + (Math.random() - 0.5) * 800,
-        py + (Math.random() - 0.5) * 600
-      );
+    // Plantas balançam com o vento e tremem quando o mago passa por elas
+    const t = this.gameTimeMs * 0.0016;
+    for (const plant of this.plants) {
+      const touched = Math.hypot(plant.x - px, plant.y - py) < 58;
+      const target = Math.sin(t + plant.x * 0.02) * 0.045 + (touched ? Math.sin(t * 9) * 0.1 : 0);
+      plant.rotation += (target - plant.rotation) * 0.2;
     }
 
     if (this.bossAtmosphereEmitter) {
@@ -568,6 +579,7 @@ export class GameScene extends Phaser.Scene {
     this.updateGroundPropsAndWeather(clampedDelta);
     this.spawnSystem.update(now, clampedDelta, this.player, this.runSeconds);
     this.biomes.update(clampedDelta, this.player, this.runSeconds);
+    this.story.update(clampedDelta, this.player);
     this.combatSystem.update(now, clampedDelta, this.player);
     this.areaFx.update(clampedDelta);
     this.gemManager.update(now, clampedDelta, this.player);

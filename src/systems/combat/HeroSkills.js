@@ -69,6 +69,11 @@ export class HeroSkills {
     return this.foes.filter((e) => !e.isDead && e.sprite?.active && Math.hypot(e.sprite.x - x, e.sprite.y - y) <= radius);
   }
 
+  /** Um golpe pode derrubar outros da mesma lista (explosões em cadeia): pula quem já caiu. */
+  *living(list) {
+    for (const e of list) if (!e.isDead) yield e;
+  }
+
   // ------------------------------------------------------------- ciclo
 
   cast(slot, timeMs) {
@@ -147,7 +152,7 @@ export class HeroSkills {
         },
         tick: () => {
           combat.blockEnemyProjectilesNear(x, y, 30);
-          for (const e of this.near(x, y, 38)) if (!e.isBoss) e.applyKnockback(c.x, c.y, 150);
+          for (const e of this.living(this.near(x, y, 38))) if (!e.isBoss) e.applyKnockback(c.x, c.y, 150);
         },
         end: () => this.blast(x, y, 62 * c.area, c.damage, c, { stunMs: 400, silent: i % 2 === 1 })
       });
@@ -221,7 +226,7 @@ export class HeroSkills {
         },
         tick: (me) => {
           this.scene.impactFx?.burst(sprite.x, sprite.y, c.color, 1);
-          for (const e of this.near(sprite.x, sprite.y, 52 * c.area)) {
+          for (const e of this.living(this.near(sprite.x, sprite.y, 52 * c.area))) {
             if (me.age - (hits.get(e) ?? -999) < 320) continue;
             hits.set(e, me.age);
             this.combat.dealDamageToEnemy(e, c.damage, { element: 'fire', slotRef: c.slot, knockback: 60, fromX: sprite.x, fromY: sprite.y });
@@ -249,7 +254,7 @@ export class HeroSkills {
         tick: (me) => {
           if (me.age < 200 || !this.near(x, y, 34).length) return;
           this.blast(x, y, 66 * c.area, c.damage, c, { stunMs: 700 });
-          if (c.top) for (const e of this.near(x, y, 170).slice(0, 4)) this.combat.fireBeamStrike(x, y, e.sprite.x, e.sprite.y, Math.round(c.damage * 0.4), 'ice');
+          if (c.top) for (const e of this.living(this.near(x, y, 170).slice(0, 4))) this.combat.fireBeamStrike(x, y, e.sprite.x, e.sprite.y, Math.round(c.damage * 0.4), 'ice');
           me.life = 0;
         }
       });
@@ -268,7 +273,7 @@ export class HeroSkills {
         life: 340,
         move: (_dt, t) => sprite.setPosition(this.player.sprite.x, this.player.sprite.y).setAlpha(this.combat.getVfxAlpha(0.55 * Math.sin(Math.PI * t)))
       });
-      for (const e of this.near(c.x, c.y, reach)) {
+      for (const e of this.living(this.near(c.x, c.y, reach))) {
         const off = Math.atan2(e.sprite.y - c.y, e.sprite.x - c.x) - angle;
         if (Math.abs(Math.atan2(Math.sin(off), Math.cos(off))) > 0.5) continue;
         this.combat.dealDamageToEnemy(e, c.damage, { element: 'ice', slotRef: c.slot, knockback: 24, fromX: c.x, fromY: c.y });
@@ -307,7 +312,7 @@ export class HeroSkills {
     });
     this.scene.areaFx.bolt([{ x: c.x, y: c.y }, { x: c.x + Math.cos(angle) * length, y: c.y + Math.sin(angle) * length }], c.color, 9);
     let ends = { x: c.x, y: c.y };
-    for (const e of this.near(c.x, c.y, length + 30)) {
+    for (const e of this.living(this.near(c.x, c.y, length + 30))) {
       const dx = e.sprite.x - c.x;
       const dy = e.sprite.y - c.y;
       const along = dx * Math.cos(angle) + dy * Math.sin(angle);
@@ -364,7 +369,7 @@ export class HeroSkills {
             sprite.setAlpha(this.combat.getVfxAlpha(0.75 * Math.min(1, t * 6, (1 - t) * 6)));
           },
           tick: () => {
-            for (const e of this.near(sprite.x, sprite.y, 42)) {
+            for (const e of this.living(this.near(sprite.x, sprite.y, 42))) {
               if (bitten.has(e)) continue;
               bitten.add(e);
               this.combat.dealDamageToEnemy(e, c.damage, { element: 'wind', slotRef: c.slot, knockback: 110, fromX: sprite.x, fromY: sprite.y });
@@ -436,7 +441,7 @@ export class HeroSkills {
         move: (_dt, t, me) => sprite.setScale(Math.min(1, me.age / 200, (1 - t) * 10)).setY(y + Math.sin(me.age * 0.004) * 5),
         tick: () => {
           const foes = this.near(x, y, 290 * c.area).sort((p, q) => Math.hypot(p.sprite.x - x, p.sprite.y - y) - Math.hypot(q.sprite.x - x, q.sprite.y - y));
-          for (const e of foes.slice(0, 1 + c.extra)) {
+          for (const e of this.living(foes.slice(0, 1 + c.extra))) {
             this.scene.areaFx.bolt([{ x, y: sprite.y }, { x: e.sprite.x, y: e.sprite.y }], c.color, 4);
             this.combat.dealDamageToEnemy(e, c.damage, { element: 'arcane', slotRef: c.slot, knockback: 70, fromX: x, fromY: y });
           }
@@ -464,7 +469,7 @@ export class HeroSkills {
       },
       tick: () => {
         this.combat.blockEnemyProjectilesNear(a.x, a.y, reach);
-        for (const e of this.near(a.x, a.y, reach).slice(0, 4)) {
+        for (const e of this.living(this.near(a.x, a.y, reach).slice(0, 4))) {
           if (gone.has(e)) continue;
           gone.add(e);
           if (!e.isBoss && !e.isMiniBoss) {
@@ -496,7 +501,7 @@ export class HeroSkills {
       tick: (me) => {
         const angle = from + sweep * Math.min(1, me.age / me.life);
         const { x, y } = this.player.sprite;
-        for (const e of this.near(x, y, length)) {
+        for (const e of this.living(this.near(x, y, length))) {
           if (burned.has(e)) continue;
           const off = Math.atan2(e.sprite.y - y, e.sprite.x - x) - angle;
           if (Math.abs(Math.atan2(Math.sin(off), Math.cos(off))) > 0.15) continue;
@@ -740,7 +745,7 @@ export class HeroSkills {
     player.sprite.setPosition(then.x, then.y);
     player.invincibleUntil = timeMs + 2200;
     this.past = [];
-    for (const e of this.near(then.x, then.y, 260)) {
+    for (const e of this.living(this.near(then.x, then.y, 260))) {
       e.applyStun(1500, timeMs);
       e.applyKnockback(then.x, then.y, 320);
     }

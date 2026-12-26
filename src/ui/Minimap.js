@@ -69,6 +69,8 @@ export class Minimap {
     for (const hazard of spawnSystem.hazards) this.dot(hazard.x - px, hazard.y - py, 3.5, '#c084fc');
     for (const chest of spawnSystem.chests) this.sprite(scene, 'treasure_chest', chest.x - px, chest.y - py, '#f4c95d');
     for (const cage of spawnSystem.cages) this.sprite(scene, 'pet_cage', cage.x - px, cage.y - py, '#7fe3a8');
+    const page = scene.story?.page;
+    if (page) this.sprite(scene, 'lore_page', page.x - px, page.y - py, '#ffe9a0');
     for (const boss of bosses) this.dot(boss.sprite.x - px, boss.sprite.y - py, boss.isBoss ? 6.5 : 4.5, '#ff2e63');
 
     this.dot(0, 0, 3.5, '#ffffff');

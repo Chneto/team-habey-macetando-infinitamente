@@ -21,7 +21,6 @@ export class BossVfx {
     this.scene = scene;
     this.activeTheme = 'normal';
     this.activeBiome = scene.biomes?.current?.id || 'aethelgard';
-    this.ambientTick = 0;
     this.marks = new Set(); // desenhos de perigo no chão: somem junto com o chefe
 
     this.onBossFinal = (payload = {}) => this.handleBossFinal(payload);
@@ -78,23 +77,6 @@ export class BossVfx {
       soundManager.setBossTheme('normal');
     }
 
-    // Subtle biome ambient particles (throttled, zero setTimeout)
-    this.ambientTick += 1;
-    if (this.ambientTick % 24 === 0 && this.scene.player?.sprite?.active && this.scene.add && this.scene.tweens) {
-      const px = this.scene.player.sprite.x + (Math.random() - 0.5) * 640;
-      const py = this.scene.player.sprite.y + (Math.random() - 0.5) * 420;
-      const col = this.activeBiome === 'crystal' ? 0x7dd3fc : (this.activeBiome === 'swamp' ? 0x84cc16 : 0xfbbf24);
-      const alpha = this.scene.combatSystem?.getVfxAlpha?.(0.32) ?? 0.32;
-      const mote = this.scene.add.circle(px, py, this.activeBiome === 'crystal' ? 2.5 : 3, col, alpha).setDepth(7);
-      this.scene.tweens.add({
-        targets: mote,
-        y: py - (this.activeBiome === 'swamp' ? 26 : 16),
-        x: px + (Math.random() - 0.5) * 20,
-        alpha: 0,
-        duration: 950,
-        onComplete: () => mote.destroy()
-      });
-    }
   }
 
   handleBiomeChange({ biomeId = 'aethelgard' }) {
