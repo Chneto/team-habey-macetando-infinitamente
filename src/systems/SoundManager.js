@@ -546,6 +546,32 @@ class SoundManager {
     this.playTone({ freq: 1046.5, endFreq: 1174.66, duration: 0.09, type: 'triangle', volume: 0.055, delay: 0.045, attack: 0.008 });
   }
 
+  playSuperGem() {
+    const now = performance.now();
+    if (now - (this.lastSuperGemTime || 0) < 220) return;
+    this.lastSuperGemTime = now;
+    [659.25, 880.0, 1174.66, 1567.98].forEach((freq, idx) => {
+      this.playTone({ freq, endFreq: freq * 1.03, duration: 0.13, type: 'sine', volume: 0.085, delay: idx * 0.036, attack: 0.01 });
+    });
+  }
+
+  playGoldBurst() {
+    const now = performance.now();
+    if (now - (this.lastGoldBurstTime || 0) < 250) return;
+    this.lastGoldBurstTime = now;
+    [987.77, 1318.5, 1567.98].forEach((freq, idx) => {
+      this.playTone({
+        freq,
+        endFreq: freq * 1.02,
+        duration: 0.11,
+        type: idx === 1 ? 'triangle' : 'sine',
+        volume: 0.08,
+        delay: idx * 0.04,
+        attack: 0.008
+      });
+    });
+  }
+
   playBossPhaseShift() {
     this.playTone({ freq: 110, endFreq: 220, duration: 0.35, type: 'sawtooth', volume: 0.14, attack: 0.015 });
     this.playTone({ freq: 220, endFreq: 82.41, duration: 0.5, type: 'triangle', volume: 0.12, delay: 0.18, attack: 0.015 });
