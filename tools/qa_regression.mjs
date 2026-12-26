@@ -502,6 +502,26 @@ const tests = {
     assert(out.marked, 'a exclusiva mostra o retrato do dono');
   },
 
+  async 'História: Desafio do Dia e Tríade têm fala própria'(page) {
+    await startDaily(page);
+    await page.waitForFunction(() => window.__HABEY_SCENE__.story.greeted, null, { timeout: 15000 });
+    const out = await page.evaluate(async () => {
+      const { MAGE_LINES } = await import('/src/config/storyData.js');
+      const s = window.__HABEY_SCENE__;
+      s.isPausedByDebug = true;
+      s.syncPause();
+      const said = () => document.querySelector('#speech p').textContent;
+      const lines = MAGE_LINES[s.player.characterData.id];
+      const daily = said() === lines.dailyOpening;
+      s.spawnSystem.killAllEnemiesOnScreen(false);
+      s.spawnSystem.spawnFinalBossNow();
+      s.story.update(16, s.player);
+      const all = Object.values(MAGE_LINES).every((l) => l.dailyOpening && Object.keys(l.bosses).length === 4);
+      return { daily, triad: said() === lines.bosses.boss_final_triad, all };
+    });
+    assert.deepEqual(out, { daily: true, triad: true, all: true });
+  },
+
   async 'História: fala, página perdida guardada e Grimório na frente da pausa'(page) {
     await page.waitForFunction(() => !document.getElementById('speech').hidden, null, { timeout: 15000 });
     const read = await page.evaluate(() => {
