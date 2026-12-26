@@ -282,4 +282,56 @@ export const ECLIPSE_12M_LINES = {
   chronos: 'Faltam exatamente dois minutos para as 14:00. A Tríade odeia atrasos.'
 };
 
-export default { STORY_OVERVIEW, MAGE_LINES, BIOME_FRAGMENTS, BOSS_LINES, BIOME_ENTER_LINES, MILESTONE_LINES, ECLIPSE_12M_LINES };
+export const HORDE_AND_LORE_LINES = {
+  petrus: {
+    horde: 'Horda vindo dos quatro lados? Ótimo, eu tenho um punho pra cada!',
+    biomeLoreComplete: 'Todas as páginas daqui! Até o Reitor ia me dar nota dez.'
+  },
+  ignis: {
+    horde: 'Olha o tamanho dessa horda! Vai dar uma fogueira linda!',
+    biomeLoreComplete: 'Li todas as páginas antes que pegassem fogo. Novo recorde pessoal!'
+  },
+  crya: {
+    horde: 'Multidão sem educação... vou congelar todo mundo em fila indiana.',
+    biomeLoreComplete: 'Arquivo completo deste bioma. Organização é tudo.'
+  },
+  volt: {
+    horde: 'Horda gigante! Quanto mais alvos juntos, mais bonito o raio salta!',
+    biomeLoreComplete: 'Sete páginas lidas em tempo recorde! Cadê o próximo bioma?'
+  },
+  sylas: {
+    horde: 'Eles vieram em bando, matilha! Mostrem quem manda nesse terreno!',
+    biomeLoreComplete: 'Cada página deste bioma guardada. A mata nunca esquece.'
+  },
+  zephyr: {
+    horde: 'Tentando me cercar? Boa sorte tentando prender uma rajada de vento!',
+    biomeLoreComplete: 'Todas as folhas perdidas recolhidas. O vento sempre acha tudo.'
+  },
+  nyx: {
+    horde: 'Mais alvos reunidos significa menos trabalho pro vazio.',
+    biomeLoreComplete: 'História deste bioma completa. Os Arcontes deixaram rastros demais.'
+  },
+  solarius: {
+    horde: 'Horda à vista! Firme o escudo e que a aurora limpe o horizonte!',
+    biomeLoreComplete: 'Todas as páginas recuperadas! A verdade brilha como o sol!'
+  },
+  alchemius: {
+    horde: 'Horda inteira no alcance do frasco! Experimento em larga escala!',
+    biomeLoreComplete: 'Sete páginas catalogadas! Isso vai render um artigo premiado!'
+  },
+  chronos: {
+    horde: 'Horda pontual como sempre. Hora de desacelerar essa turma.',
+    biomeLoreComplete: 'Cronologia deste bioma fechada. Nenhuma página escapou.'
+  }
+};
+
+export default {
+  STORY_OVERVIEW,
+  MAGE_LINES,
+  BIOME_FRAGMENTS,
+  BOSS_LINES,
+  BIOME_ENTER_LINES,
+  MILESTONE_LINES,
+  ECLIPSE_12M_LINES,
+  HORDE_AND_LORE_LINES
+};
