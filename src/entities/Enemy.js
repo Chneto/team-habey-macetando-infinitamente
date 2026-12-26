@@ -1,5 +1,5 @@
 import { ELEMENTS } from '../config/elementsData.js';
-import { getScaledEnemyHp, getScaledXpDrop } from '../config/enemiesData.js';
+import { getDamageScaling, getScaledEnemyHp, getScaledXpDrop } from '../config/enemiesData.js';
 import { SHEETS, setBody } from '../config/spriteSheets.js';
 import { DANGER } from '../config/layers.js';
 import AnimationSystem from '../systems/AnimationSystem.js';
@@ -36,7 +36,7 @@ export class Enemy {
     this.maxHp = getScaledEnemyHp(typeData.hp, minuteT, killsK) * (extraConfig.hpMult || 1.0);
     this.hp = this.maxHp;
     this.baseSpeed = typeData.speed * (extraConfig.speedMult || 1.0);
-    this.damage = Math.round(typeData.damage * (1 + minuteT * 0.14));
+    this.damage = Math.round(typeData.damage * getDamageScaling(minuteT));
     this.weight = typeData.weight || 1.0;
     this.xpValue = getScaledXpDrop(typeData.xp, minuteT, killsK);
     this.baseScale = typeData.scale || 1.0;

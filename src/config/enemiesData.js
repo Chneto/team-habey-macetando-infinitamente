@@ -7,8 +7,13 @@ export function getBonusKills(minuteT, killsK) {
 export function getForceMultiplier(minuteT, killsK) {
   const T = Math.max(0, minuteT);
   // Depois dos 6 minutos o poder do jogador dispara; os inimigos aceleram junto
-  const lateGame = 0.14 * Math.max(0, T - 6) ** 2;
+  const lateGame = 0.155 * Math.max(0, T - 6) ** 2;
   return 1 + T * 0.30 + getBonusKills(T, killsK) + lateGame;
+}
+
+/** Igual até os 6 minutos; depois os golpes pesam cada vez mais, para compensar a matilha e os baús. */
+export function getDamageScaling(minuteT) {
+  return 1 + minuteT * 0.14 + 0.014 * Math.max(0, minuteT - 6) ** 2;
 }
 
 export function getScaledEnemyHp(baseHp, minuteT, killsK) {

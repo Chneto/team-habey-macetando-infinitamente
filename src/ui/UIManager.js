@@ -600,6 +600,7 @@ export class UIManager {
   }
 
   onHordeWarning(payload) {
+    soundManager.playHordeWarning();
     this.minimap?.warn(payload);
   }
 
