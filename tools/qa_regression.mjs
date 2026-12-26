@@ -565,6 +565,30 @@ const tests = {
     assert.deepEqual(out, { waits: true, crystal: true, all: true });
   },
 
+  async 'História: evolução e primeiro pet rendem um comentário por partida'(page) {
+    assert(await greet(page), 'a fala de abertura não apareceu');
+    const out = await page.evaluate(async () => {
+      const { MAGE_LINES, MILESTONE_LINES } = await import('/src/config/storyData.js');
+      const { DUAL_FUSIONS, SYNERGY_EVOLUTIONS } = await import('/src/config/skillsData.js');
+      const s = window.__HABEY_SCENE__;
+      s.isPausedByDebug = true;
+      s.syncPause();
+      s.spawnSystem.killAllEnemiesOnScreen(false);
+      const said = () => document.querySelector('#speech p').textContent;
+      const mine = MILESTONE_LINES[s.player.characterData.id];
+      s.player.applyEvolutionOrFusion(SYNERGY_EVOLUTIONS[0]);
+      s.player.applyEvolutionOrFusion(DUAL_FUSIONS[0]);
+      s.story.remark('petRescue');
+      s.story.update(5000, s.player);
+      const evolution = said() === mine.evolution;
+      s.story.update(5000, s.player);
+      const pet = said() === mine.petRescue;
+      s.story.remark('petRescue');
+      return { evolution, pet, left: s.story.queue.length, all: Object.keys(MAGE_LINES).every((m) => MILESTONE_LINES[m]?.evolution && MILESTONE_LINES[m].petRescue) };
+    });
+    assert.deepEqual(out, { evolution: true, pet: true, left: 0, all: true });
+  },
+
   async 'História: fala, página perdida guardada e Grimório na frente da pausa'(page) {
     assert(await greet(page), 'a fala de abertura não apareceu');
     const read = await page.evaluate(() => {

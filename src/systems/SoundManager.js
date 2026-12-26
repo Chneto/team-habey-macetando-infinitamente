@@ -166,9 +166,45 @@ class SoundManager {
     });
   }
 
-  playDash() {
-    this.playTone({ freq: 440, endFreq: 145, duration: 0.14, type: 'sine', volume: 0.11, attack: 0.006 });
-    this.playTone({ freq: 880, endFreq: 310, duration: 0.1, type: 'triangle', volume: 0.05, delay: 0.02 });
+  playDash(element = null) {
+    const now = performance.now();
+    if (now - (this.lastDashTime || 0) < 180) return;
+    this.lastDashTime = now;
+
+    switch (element) {
+      case 'earth':
+        this.playTone({ freq: 165, endFreq: 68, duration: 0.15, type: 'sine', volume: 0.12, attack: 0.008 });
+        this.playTone({ freq: 310, endFreq: 135, duration: 0.11, type: 'triangle', volume: 0.06, delay: 0.015, attack: 0.008 });
+        break;
+      case 'fire':
+        this.playTone({ freq: 520, endFreq: 175, duration: 0.14, type: 'triangle', volume: 0.1, attack: 0.008 });
+        this.playTone({ freq: 270, endFreq: 115, duration: 0.12, type: 'sawtooth', volume: 0.045, delay: 0.018, attack: 0.01 });
+        break;
+      case 'ice':
+        this.playTone({ freq: 960, endFreq: 520, duration: 0.13, type: 'sine', volume: 0.09, attack: 0.008 });
+        this.playTone({ freq: 1460, endFreq: 860, duration: 0.1, type: 'sine', volume: 0.045, delay: 0.02, attack: 0.008 });
+        break;
+      case 'lightning':
+        this.playTone({ freq: 1180, endFreq: 340, duration: 0.11, type: 'triangle', volume: 0.095, attack: 0.007 });
+        this.playTone({ freq: 640, endFreq: 1280, duration: 0.08, type: 'sine', volume: 0.05, delay: 0.018, attack: 0.007 });
+        break;
+      case 'poison':
+        this.playTone({ freq: 340, endFreq: 185, duration: 0.14, type: 'sine', volume: 0.1, attack: 0.009 });
+        this.playTone({ freq: 520, endFreq: 275, duration: 0.1, type: 'triangle', volume: 0.05, delay: 0.02, attack: 0.009 });
+        break;
+      case 'wind':
+        this.playTone({ freq: 640, endFreq: 240, duration: 0.14, type: 'sine', volume: 0.1, attack: 0.008 });
+        this.playTone({ freq: 1020, endFreq: 420, duration: 0.11, type: 'sine', volume: 0.05, delay: 0.018, attack: 0.008 });
+        break;
+      case 'arcane':
+        this.playTone({ freq: 380, endFreq: 620, duration: 0.13, type: 'sine', volume: 0.095, attack: 0.009 });
+        this.playTone({ freq: 760, endFreq: 310, duration: 0.12, type: 'triangle', volume: 0.055, delay: 0.02, attack: 0.009 });
+        break;
+      default:
+        this.playTone({ freq: 440, endFreq: 145, duration: 0.14, type: 'sine', volume: 0.11, attack: 0.008 });
+        this.playTone({ freq: 880, endFreq: 310, duration: 0.1, type: 'triangle', volume: 0.05, delay: 0.02, attack: 0.008 });
+        break;
+    }
   }
 
   playFootstep(biomeId = 'aethelgard') {

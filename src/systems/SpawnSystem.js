@@ -689,6 +689,7 @@ export class SpawnSystem {
     }
     this.pets.push(new Pet(this.scene, player, cage.petData, this.pets.length));
     saveManager.unlockAchievement('pack_rescuer');
+    this.scene.story?.remark('petRescue');
     this.scene.uiManager?.showBanner(`${name} agora luta com você`, '#10b981');
   }
 

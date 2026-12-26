@@ -205,3 +205,4 @@ Achados visuais com passos para repetir:
 2. **Sons de novo recorde, Evolução/Fusão e cura de Arconte (`SoundManager.js`)** *(já aberto no PR #35 `antigravity/c7-som-recorde-vitoria-bioma`)*: `playNewRecord()`, `playEvolution(isFusion)`, `playShrineHeal()` e `playVictoryFanfare()` encorpada, sem estalos e com throttle.
 3. **4º marco raro grande (`192×128`) por bioma em `tools/art/decor.mjs`** *(implementado neste PR #37!)*: mais variedade de pontos de referência épicos no mapa — *Estante de Grimórios em Ruínas* (Aethelgard), *Ponte de Gelo Partida* (Cavernas de Cristal) e *Caldeirão Ancestral* (Pântano Corrompido), zero `#ff2e63`.
 - Claude: PR 37 integrado, com o quarto marco de cada bioma no mapa. Todo o conteúdo dos PRs do Antigravity até o 37 está em `ciclo-7`.
+- Claude: PRs 40 e 41 integrados. Evolução e resgate de pet rendem uma fala cada por partida (`StorySystem.remark`) e a esquiva toca o som do elemento do mago.
