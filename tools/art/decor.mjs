@@ -206,6 +206,21 @@ export const BIOME_LANDMARKS = {
       g.line(40, 70, 56, 84, '#363038', 2);
       stone(g, 92, 92, 12, 10, '#7c7160');
       tuft(g, 28, 92, '#557337', 6, 11);
+    },
+    // 3. Estátua Caída do Reitor da Academia
+    (g) => {
+      g.ell(64, 102, 54, 16, '#2b2630', { line: false });
+      // Pedestal tombado à esquerda
+      g.poly([[16, 102], [20, 62], [48, 62], [52, 102]], '#7c7262', { bevel: 5 });
+      g.poly([[12, 98], [56, 98], [58, 108], [10, 108]], '#685f52', { bevel: 3 });
+      // Estátua de pedra deitada à direita (chapéu pontudo + cajado quebrado)
+      g.poly([[52, 92], [86, 80], [96, 96], [60, 104]], '#998e7c', { bevel: 6 });
+      g.ell(96, 86, 10, 9, '#a69a87');
+      g.poly([[102, 82], [118, 72], [106, 92]], '#7d7262', { bevel: 3 });
+      g.cap(56, 90, 86, 82, 2.6, 2.2, '#6d6253');
+      g.dot(55, 90, '!#c9b072', 3.4);
+      tuft(g, 34, 62, '#567438', 6, 10);
+      tuft(g, 74, 104, '#4c6932', 7, 11);
     }
   ],
   crystal: [
@@ -230,6 +245,18 @@ export const BIOME_LANDMARKS = {
       g.halo(64, 58, 28, '#89dcff', 0.16);
       g.line(42, 82, 58, 80, '!#d8f5ff', 1.6);
       g.line(70, 86, 88, 84, '!#d8f5ff', 1.4);
+    },
+    // 3. Obelisco de Gelo Rúnico
+    (g) => {
+      g.ell(64, 108, 44, 14, '#1b2640', { line: false });
+      g.poly([[30, 108], [38, 92], [90, 92], [98, 108]], '#3d4f72', { bevel: 4 });
+      g.poly([[44, 94], [48, 28], [64, 14], [80, 28], [84, 94]], '#5a8ab8', { bevel: 7 });
+      g.line(64, 28, 64, 78, '!#bceeff', 2.2);
+      g.line(54, 44, 74, 44, '!#bceeff', 1.8);
+      g.line(56, 62, 72, 62, '!#9cdcf5', 1.5);
+      g.halo(64, 52, 34, '#6ec8f0', 0.18);
+      crystalSpike(g, 34, 106, 7, 26, '#7ecbf0', -0.22);
+      crystalSpike(g, 94, 106, 7, 24, '#7ecbf0', 0.24);
     }
   ],
   swamp: [
@@ -259,6 +286,22 @@ export const BIOME_LANDMARKS = {
       g.halo(64, 62, 18, '#88c948', 0.16);
       tuft(g, 30, 88, '#4e702c', 6, 14);
       tuft(g, 96, 86, '#4e702c', 6, 12);
+    },
+    // 3. Barco Afundado do Pântano
+    (g) => {
+      g.ell(64, 92, 56, 22, '#233425', { line: false });
+      g.ell(64, 90, 48, 16, '#2e4531', { line: false });
+      // Casco inclinado meio submerso
+      g.with({ rot: -0.14, px: 64, py: 78 }, () => {
+        g.poly([[18, 74], [108, 72], [96, 94], [30, 96]], '#5c4832', { bevel: 5 });
+        g.poly([[26, 76], [98, 75], [90, 86], [34, 87]], '#3a2d1f', { line: false });
+        for (const x of [44, 64, 84]) g.cap(x, 76, x, 86, 2, 2, '#6b553c');
+      });
+      // Remo quebrado e vitórias-régias
+      g.cap(76, 82, 108, 60, 2, 1.6, '#6e573e');
+      g.ell(36, 98, 9, 4, '#567c32');
+      g.ell(94, 96, 8, 3.6, '#4d702c');
+      tuft(g, 24, 94, '#4e702a', 6, 15);
     }
   ]
 };
