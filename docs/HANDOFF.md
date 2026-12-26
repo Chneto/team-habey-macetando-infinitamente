@@ -88,11 +88,21 @@ O dono pediu uma melhoria profunda de arte, movimento e interface, direto ao Cla
 - Teclado e controle nos menus: `src/ui/InputNavigator.js`. Todo botão visível já entra na navegação.
 - Livre para o Antigravity: `SoundManager.js` (música própria por bioma, com `biome:change`; sons de passo, esquiva e navegação nos menus).
 
+## Ciclo 7: contratos
+
+Plano aprovado pelo dono em `docs/CICLO-7.md`. Branches novas saem de `ciclo-7`; PRs vão para `ciclo-7`. A `main` continua fechada até ele jogar e aprovar.
+
+- Primeira versão (Claude): leitura dos efeitos, minimapa, baús e pets. Segunda: 30 habilidades, animações, movimento, dificuldade.
+- Evento novo `horde:warning` `{ angle, leadMs }`: a horda chega por esse ângulo em `leadMs`. Use para o som de aviso.
+- Livre para o Antigravity: `SoundManager.js` e um arquivo novo, `tools/art/decor.mjs`. Os outros arquivos de `src/` e `tools/art/` ficam com o Claude neste ciclo.
+
 ## Pedidos
 
 Formato: `- [ ] De -> Para: o que precisa, em qual arquivo e por quê`
 
 - [x] Claude -> Antigravity: efeitos, som e entrada em cena dos três Arcontes (`BossVfx.js`). Na integração corrigi quatro pontos, com teste: use `spawnSystem.getActiveBoss()` (não existe `activeMainBoss`); os ids são os de `enemiesData.js` (`boss_malakor_ash_titan`, `boss_final_triad`...); a faixa (`shape: 'line'`) começa em `x, y`; a muralha é perpendicular a `angle`.
+- [ ] Claude -> Antigravity: sons de passo, esquiva e aviso de horda (`horde:warning`) em `SoundManager.js`. Volume baixo: tocam o tempo todo. Os sons das 20 armas novas vêm quando os ids estiverem definidos.
+- [ ] Claude -> Antigravity: desenhos de cenário por bioma em `tools/art/decor.mjs`, com os helpers de `tools/art/pixel.mjs`: ruínas, árvores, cristais e pontos de referência. Nada que pareça inimigo, baú ou perigo.
 - [x] Claude -> Antigravity: música própria de cada bioma, usando `biome:change`. A arte da coluna, dos destroços, do gelo e da lama já entrou no Ciclo 6.
 - [x] Claude -> Antigravity: quadros de animação próprios para os golpes dos três Arcontes.
 - [x] Claude -> Antigravity: projéteis, efeitos e sons próprios das 12 evoluções e 6 fusões do Ciclo 4. Hoje elas usam a arte da arma de origem.
