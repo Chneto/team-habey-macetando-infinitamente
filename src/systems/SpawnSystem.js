@@ -12,6 +12,7 @@ import { ELEMENTS } from '../config/elementsData.js';
 import Enemy from '../entities/Enemy.js';
 import Boss from '../entities/Boss.js';
 import Pet from '../entities/Pet.js';
+import AnimationSystem from './AnimationSystem.js';
 import saveManager from './SaveManager.js';
 import soundManager from './SoundManager.js';
 import { FINAL_BOSS_SEC } from './RunResult.js';
@@ -174,7 +175,16 @@ export class SpawnSystem {
       const dist = Math.hypot(e.sprite.x - px, e.sprite.y - py);
       const hitDist = e.isBoss ? 38 : e.isMiniBoss ? 32 : 24;
       if (dist < hitDist) {
-        player.takeDamage(e.damage, timeMs);
+        if (player.takeDamage(e.damage, timeMs) > 0) AnimationSystem.playCastAnimation(e.sprite);
+      }
+    }
+
+    // Quem está mais embaixo na tela passa na frente
+    this.sortTimer = (this.sortTimer || 0) - deltaMs;
+    if (this.sortTimer <= 0) {
+      this.sortTimer = 100;
+      for (const { sprite, isBoss, isMiniBoss } of this.enemies) {
+        if (sprite?.active && !isBoss && !isMiniBoss) sprite.depth = 10 + Math.max(0, Math.min(0.99, 0.5 + (sprite.y - py) / 2400));
       }
     }
 
@@ -448,8 +458,9 @@ export class SpawnSystem {
     const petData = rescuablePool[Math.floor(this.scene.rng.next('pets') * rescuablePool.length)];
 
     const glow = this.scene.add.circle(x, y, 36, 0x10b981, 0.22).setDepth(5);
-    const petPreview = this.scene.add.sprite(x, y, petData.spriteKey, 0).setDepth(8).setScale(0.85);
+    const petPreview = this.scene.add.sprite(x, y, petData.spriteKey, 0).setDepth(8).setScale(0.78);
     const sprite = this.scene.add.image(x, y, 'pet_cage').setDepth(9);
+    petPreview.play(`${petData.spriteKey}_idle`);
 
     const cage = {
       id: `cage_${Date.now()}_${this.cages.length}`,
@@ -653,6 +664,7 @@ export class SpawnSystem {
     const wasMiniBoss = enemy.isMiniBoss;
     const goldReward = enemy.template?.gold || 0;
 
+    this.scene.impactFx?.fall(enemy);
     enemy.destroy();
     const idx = this.enemies.indexOf(enemy);
     if (idx !== -1) this.enemies.splice(idx, 1);

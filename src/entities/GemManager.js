@@ -14,6 +14,7 @@ export class GemManager {
     if (gem) {
       gem.sprite.setTexture(key);
       gem.sprite.setPosition(x, y);
+      gem.pull = 0;
       gem.sprite.setActive(true).setVisible(true);
       gem.sprite.setScale(isSuper ? 1.2 : 1.0);
       gem.x = x;
@@ -155,7 +156,7 @@ export class GemManager {
     }
   }
 
-  update(_timeMs, deltaMs, player) {
+  update(timeMs, deltaMs, player) {
     if (!player || player.isDead) return;
     const px = player.sprite.x;
     const py = player.sprite.y;
@@ -166,6 +167,7 @@ export class GemManager {
     for (let i = this.gems.length - 1; i >= 0; i--) {
       const g = this.gems[i];
       if (!g.active) continue;
+      if (!g.magnetized) g.sprite.y = g.y + Math.sin(timeMs * 0.004 + g.x) * 2.5;
 
       const dx = px - g.x;
       const dy = py - g.y;
@@ -181,7 +183,9 @@ export class GemManager {
           this.collectGem(g);
           continue;
         }
-        const pullSpeed = 520;
+        // dispara devagar e acelera: a gema "salta" para o mago
+        g.pull = Math.min(860, (g.pull || 180) + 1500 * dtSec);
+        const pullSpeed = g.pull;
         g.x += (dx / dist) * pullSpeed * dtSec;
         g.y += (dy / dist) * pullSpeed * dtSec;
         g.sprite.setPosition(g.x, g.y);

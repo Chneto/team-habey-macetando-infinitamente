@@ -165,7 +165,10 @@ export class BossVfx {
     soundManager.playBossTelegraph();
     const boss = this.scene?.spawnSystem?.getActiveBoss();
     if (boss?.sprite?.active) {
-      AnimationSystem.playCastAnimation(boss.sprite);
+      AnimationSystem.holdWindup(boss.sprite, this.scene.gameTimeMs + durationMs - 60);
+      this.scene.time.delayedCall(Math.max(0, durationMs - 80), () => {
+        if (boss.sprite?.active) AnimationSystem.playCastAnimation(boss.sprite);
+      });
     }
     if (!this.scene?.add || !this.scene?.tweens || typeof x !== 'number' || typeof y !== 'number') return;
 

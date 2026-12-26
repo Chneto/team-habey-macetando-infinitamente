@@ -292,7 +292,7 @@ export class BossKit {
     for (let i = -2; i <= 2; i++) {
       const x = cx - Math.sin(angle) * i * 58;
       const y = cy + Math.cos(angle) * i * 58;
-      const node = this.scene.add.star(x, y, 6, 22, 34, 0x7dd3fc, 0.8).setStrokeStyle(2, 0xe0f2fe, 0.95).setDepth(11);
+      const node = this.scene.add.image(x, y - 14, 'decor_crystal', 0).setScale(1.5).setDepth(11);
       this.walls.push({ x, y, radius: 32, left: 7000, node });
     }
     this.scene.events.emit('boss:wall', { bossId: this.boss.typeData.id, x: cx, y: cy, angle, durationMs: 7000 });

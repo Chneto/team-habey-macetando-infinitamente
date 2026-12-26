@@ -1,78 +1,77 @@
 import { CHARACTERS_DATA } from '../config/charactersData.js';
 import { BIOMES } from '../config/biomesData.js';
+import { FRAME_COUNT, SHEETS, frameSize } from '../config/spriteSheets.js';
 import { ENEMY_TYPES, MINI_BOSS_TEMPLATES, MAIN_BOSS_TEMPLATES, FINAL_BOSS_TEMPLATE, PETS_DATA } from '../config/enemiesData.js';
 
+/** Imagens soltas que o gerador de arte entrega; sem o arquivo, vale o desenho reserva daqui. */
+const IMAGES = [
+  'petrus_rock_arm', 'treasure_chest', 'pet_cage', 'arcane_floor', 'xp_gem', 'super_xp_gem',
+  'proj_rock', 'proj_fireball', 'proj_icelance', 'proj_thorn', 'proj_chakram', 'proj_void_orb', 'proj_solar_hammer',
+  'proj_temporal_needle', 'proj_acid_flask', 'proj_meteor', 'proj_totem', 'enemy_proj_bolt',
+  'particle_spark', 'particle_dust', 'decal_splat', 'hazard_crystal', 'hazard_mana_geyser',
+  'biome_column', 'biome_rubble', 'biome_ice', 'biome_mud'
+];
+
 export class AssetManager {
+  static loadSheet(scene, key, spec) {
+    const size = frameSize(spec);
+    scene.load.spritesheet(key, `assets/sprites/${key}.png`, { frameWidth: size, frameHeight: size });
+  }
+
   static preload(scene) {
     // Suppress default file missing crash; fallback generator handles any failed file seamlessly
     scene.load.on('loaderror', () => {});
 
     for (const char of CHARACTERS_DATA) {
-      scene.load.spritesheet(char.spriteKey, `assets/sprites/${char.spriteKey}.png`, {
-        frameWidth: 64,
-        frameHeight: 64
-      });
+      this.loadSheet(scene, char.spriteKey, SHEETS.mage);
     }
 
-    scene.load.image('petrus_rock_arm', 'assets/sprites/petrus_rock_arm.png');
-
     for (const pet of PETS_DATA) {
-      scene.load.spritesheet(pet.spriteKey, `assets/sprites/${pet.spriteKey}.png`, {
-        frameWidth: 48,
-        frameHeight: 48
-      });
+      this.loadSheet(scene, pet.spriteKey, SHEETS.pet);
     }
 
     for (const enemy of ENEMY_TYPES) {
-      scene.load.spritesheet(enemy.spriteKey, `assets/sprites/${enemy.spriteKey}.png`, {
-        frameWidth: 64,
-        frameHeight: 64
-      });
+      this.loadSheet(scene, enemy.spriteKey, SHEETS.enemy);
     }
 
     const bossKeys = new Set([
-      'boss_archon',
       FINAL_BOSS_TEMPLATE.spriteKey,
       ...MINI_BOSS_TEMPLATES.map((b) => b.spriteKey).filter(Boolean),
       ...MAIN_BOSS_TEMPLATES.map((b) => b.spriteKey).filter(Boolean)
     ]);
     for (const bossKey of bossKeys) {
-      scene.load.spritesheet(bossKey, `assets/sprites/${bossKey}.png`, {
-        frameWidth: 96,
-        frameHeight: 96
-      });
+      this.loadSheet(scene, bossKey, SHEETS.boss);
     }
 
-    scene.load.image('treasure_chest', 'assets/sprites/treasure_chest.png');
-    scene.load.image('pet_cage', 'assets/sprites/pet_cage.png');
-    scene.load.image('arcane_floor', 'assets/sprites/arcane_floor.png');
+    for (const key of IMAGES) scene.load.image(key, `assets/sprites/${key}.png`);
+    scene.load.spritesheet('biome_torch', 'assets/sprites/biome_torch.png', { frameWidth: 28, frameHeight: 52 });
     for (const biome of BIOMES) {
       scene.load.image(biome.floorKey, `assets/sprites/${biome.floorKey}.png`);
+      scene.load.spritesheet(biome.decorKey, `assets/sprites/${biome.decorKey}.png`, { frameWidth: 64, frameHeight: 64 });
     }
   }
 
   static ensureAllAssets(scene) {
     for (const char of CHARACTERS_DATA) {
-      this.ensureFourFrameSheet(scene, char.spriteKey, 64, 64, char.primaryColor, char.accentColor);
+      this.ensureSheet(scene, char.spriteKey, SHEETS.mage, char.primaryColor, char.accentColor);
     }
 
     for (const pet of PETS_DATA) {
-      this.ensureFourFrameSheet(scene, pet.spriteKey, 48, 48, pet.color, 0xffffff);
+      this.ensureSheet(scene, pet.spriteKey, SHEETS.pet, pet.color, 0xffffff);
     }
 
     for (const enemy of ENEMY_TYPES) {
-      this.ensureFourFrameSheet(scene, enemy.spriteKey, 64, 64, enemy.color, 0xef4444);
+      this.ensureSheet(scene, enemy.spriteKey, SHEETS.enemy, enemy.color, 0xef4444);
     }
 
-    this.ensureFourFrameSheet(scene, 'boss_archon', 96, 96, 0x4c1d95, 0xf97316);
     for (const mb of MINI_BOSS_TEMPLATES) {
       if (mb.spriteKey) {
-        this.ensureFourFrameSheet(scene, mb.spriteKey, 96, 96, mb.tint || 0x4c1d95, 0xfbbf24);
+        this.ensureSheet(scene, mb.spriteKey, SHEETS.boss, mb.tint || 0x4c1d95, 0xfbbf24);
       }
     }
     for (const b of [...MAIN_BOSS_TEMPLATES, FINAL_BOSS_TEMPLATE]) {
       if (b.spriteKey) {
-        this.ensureFourFrameSheet(scene, b.spriteKey, 96, 96, b.tint || 0x991b1b, 0xfef08a);
+        this.ensureSheet(scene, b.spriteKey, SHEETS.boss, b.tint || 0x991b1b, 0xfef08a);
       }
     }
 
@@ -471,6 +470,15 @@ export class AssetManager {
       ctx.fill();
     });
 
+    for (const key of ['particle_dust', 'decal_splat']) {
+      this.ensureSingleTexture(scene, key, 16, 16, (ctx) => {
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(8, 8, 6, 0, Math.PI * 2);
+        ctx.fill();
+      });
+    }
+
     this.ensureSingleTexture(scene, 'hazard_crystal', 40, 40, (ctx) => {
       ctx.clearRect(0, 0, 40, 40);
       ctx.fillStyle = '#ec4899';
@@ -628,12 +636,15 @@ export class AssetManager {
     canvasTex.refresh();
   }
 
-  static ensureFourFrameSheet(scene, key, fw, fh, primaryHexInt, accentHexInt) {
-    if (this.isValidTexture(scene, key, 4)) return;
+  static ensureSheet(scene, key, spec, primaryHexInt, accentHexInt) {
+    if (this.isValidTexture(scene, key, FRAME_COUNT)) return;
     if (scene.textures.exists(key)) scene.textures.remove(key);
 
-    const width = fw * 4;
-    const height = fh;
+    const size = frameSize(spec);
+    const fw = spec.box * spec.px;
+    const fh = fw;
+    const width = size * FRAME_COUNT;
+    const height = size;
     const canvasTex = scene.textures.createCanvas(key, width, height);
     const ctx = canvasTex.getContext();
     ctx.clearRect(0, 0, width, height);
@@ -641,11 +652,11 @@ export class AssetManager {
     const primary = `#${primaryHexInt.toString(16).padStart(6, '0')}`;
     const accent = `#${accentHexInt.toString(16).padStart(6, '0')}`;
 
-    for (let f = 0; f < 4; f++) {
-      const ox = f * fw;
-      const cx = ox + fw / 2;
-      const cy = fh / 2 + (f === 1 || f === 2 ? -2 : 0);
-      const legShift = f === 1 ? -3 : f === 2 ? 3 : 0;
+    for (let f = 0; f < FRAME_COUNT; f++) {
+      const ox = f * size;
+      const cx = ox + size / 2;
+      const cy = size / 2 + (f % 2 ? -2 : 0);
+      const legShift = f % 2 ? 3 : -3;
 
       // Legs
       ctx.fillStyle = '#1e293b';
@@ -673,10 +684,10 @@ export class AssetManager {
       // Accent Rune / Cast Glow
       ctx.fillStyle = accent;
       ctx.beginPath();
-      ctx.arc(cx + (f === 3 ? fw * 0.22 : 0), cy, fw * (f === 3 ? 0.1 : 0.06), 0, Math.PI * 2);
+      ctx.arc(cx, cy, fw * 0.06, 0, Math.PI * 2);
       ctx.fill();
 
-      canvasTex.add(f, 0, ox, 0, fw, fh);
+      canvasTex.add(f, 0, ox, 0, size, size);
     }
 
     canvasTex.refresh();

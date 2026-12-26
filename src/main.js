@@ -11,6 +11,7 @@ const config = {
   width: window.innerWidth || 1280,
   height: window.innerHeight || 720,
   backgroundColor: '#0d0f18',
+  render: { smoothPixelArt: true }, // pixels nítidos mesmo com zoom quebrado
   scale: {
     mode: Phaser.Scale.RESIZE,
     autoCenter: Phaser.Scale.CENTER_BOTH

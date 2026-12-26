@@ -32,13 +32,17 @@ export class BiomeSystem {
 
     if (first) {
       scene.floorTile?.setTexture(floorKey);
+      scene.setDecor?.(this.current.decorKey);
     } else {
       scene.tweens.add({
         targets: scene.floorTile,
         alpha: 0,
         duration: 450,
         yoyo: true,
-        onYoyo: () => scene.floorTile.setTexture(floorKey)
+        onYoyo: () => {
+          scene.floorTile.setTexture(floorKey);
+          scene.setDecor?.(this.current.decorKey);
+        }
       });
     }
     scene.uiManager?.showBanner(`🗺️ ${name.toUpperCase()}: ${tip}`, hexColor);
@@ -54,6 +58,9 @@ export class BiomeSystem {
       spot.left -= deltaMs;
       if (spot.kind === 'falling') {
         spot.fill.setScale(1 - Math.max(0, spot.left) / FALL_MS);
+        // a coluna só entra em cena no fim: o círculo avisa antes
+        const drop = Math.max(0, spot.left) / 320;
+        spot.column.setVisible(drop < 1).setPosition(spot.x + drop * 60, spot.y - 40 - drop * drop * 460).setAngle(8 + drop * 20);
         if (spot.left <= 0) this.crash(spot, player);
       } else if (spot.left <= 0 || Math.hypot(spot.x - x, spot.y - y) > 1300) {
         this.remove(spot);
@@ -85,7 +92,7 @@ export class BiomeSystem {
   }
 
   remove(spot) {
-    for (const node of [spot.node, spot.fill]) node?.destroy();
+    for (const node of [spot.node, spot.fill, spot.column]) node?.destroy();
     const i = this.spots.indexOf(spot);
     if (i !== -1) this.spots.splice(i, 1);
   }
@@ -109,7 +116,8 @@ export class BiomeSystem {
     this.add({
       kind: 'falling', x, y, radius, left: FALL_MS,
       node: this.scene.add.circle(x, y, radius, color, 0.14).setStrokeStyle(3, color, 0.9).setDepth(4),
-      fill: this.scene.add.circle(x, y, radius, color, 0.3).setDepth(4).setScale(0)
+      fill: this.scene.add.circle(x, y, radius, color, 0.3).setDepth(4).setScale(0),
+      column: this.scene.add.image(x, y, 'biome_column').setDepth(19).setVisible(false)
     });
     this.scene.events.emit('biome:telegraph', { biomeId: this.current.id, x, y, radius, durationMs: FALL_MS });
   }
@@ -120,7 +128,9 @@ export class BiomeSystem {
     this.scene.combatSystem.triggerAoEExplosion(x, y, radius, Math.round(90 * force), 'earth', { color: this.current.color });
     if (Math.hypot(player.sprite.x - x, player.sprite.y - y) <= radius) player.takeDamage(20, this.scene.gameTimeMs);
 
-    const node = this.scene.add.star(x, y, 7, 22, 34, 0x57534e, 1).setStrokeStyle(3, this.current.color, 0.9).setDepth(8);
+    this.scene.impactFx?.puff(x, y + 20, 14);
+    this.scene.impactFx?.shake(160, 0.005);
+    const node = this.scene.add.image(x, y - 8, 'biome_rubble').setDepth(8);
     this.add({ kind: 'rubble', x, y, radius: 32, left: RUBBLE_MS, node });
   }
 
@@ -157,13 +167,13 @@ export class BiomeSystem {
     // Nunca nasce embaixo do jogador
     const x = player.sprite.x + Math.cos(angle) * dist;
     const y = player.sprite.y + Math.sin(angle) * dist;
-    const { color } = this.current;
     const node = this.scene.add
-      .circle(x, y, radius, kind === 'mud' ? 0x3f4a1a : 0xbae6fd, kind === 'mud' ? 0.6 : 0.24)
-      .setStrokeStyle(3, color, 0.7)
-      .setDepth(3)
+      .image(x, y, kind === 'mud' ? 'biome_mud' : 'biome_ice')
+      .setAlpha(kind === 'mud' ? 0.92 : 0.7)
+      .setAngle(this.roll() * 360)
+      .setDepth(0.5)
       .setScale(0.1);
-    this.scene.tweens.add({ targets: node, scale: 1, duration: 500 });
+    this.scene.tweens.add({ targets: node, scale: radius / 160, duration: 500, ease: 'Back.easeOut' });
     this.add({ kind, x, y, radius, left: PATCH_MS, node });
     if (kind === 'mud') this.scene.events.emit('biome:zone', { biomeId: this.current.id, x, y, radius, durationMs: PATCH_MS });
   }
